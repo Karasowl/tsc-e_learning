@@ -59,7 +59,7 @@ export function detectFileType(head: Buffer, fileName: string): FileType | null 
     // Los .mov de iPhone se reproducen igual que un mp4 si se anuncian como tal.
     return brand.startsWith("M4A") ? { kind: "AUDIO", mimeType: "audio/mp4" } : { kind: "VIDEO", mimeType: "video/mp4" };
   }
-  if (head.readUInt32BE?.(0) === 0x1a45dfa3 && head.byteLength > 4) {
+  if (head.byteLength > 4 && head.readUInt32BE(0) === 0x1a45dfa3) {
     return ascii(0, 64).includes("webm") ? { kind: "VIDEO", mimeType: "video/webm" } : null;
   }
   if (ascii(0, 3) === "ID3" || (head[0] === 0xff && [0xfb, 0xf3, 0xf2].includes(head[1] ?? 0))) {

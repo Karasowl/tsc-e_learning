@@ -1,59 +1,100 @@
+/**
+ * Bitácora: quién hizo qué, a quién y cuándo. La tabla guarda la acción como texto, así
+ * que agregar una nueva aquí no pide cambiar la base.
+ */
 import { getPrisma } from "@tsc-capacita/db";
 import type { Prisma } from "@prisma/client";
+import type { AuditRow } from "../contract.js";
 
-/**
- * Canonical set of audited privileged actions. Kept as a string union (the DB
- * column is a plain String) so adding a new action never needs a migration.
- */
-export type AuditActionName =
-  | "USER_CREATED"
-  | "USER_INVITED"
-  | "USER_INVITE_ACTIVATED"
-  | "USER_STATUS_CHANGED"
-  | "USER_ROLE_GRANTED"
-  | "USER_ROLE_REVOKED"
-  | "USER_PASSWORD_RESET"
-  | "ENROLLMENT_GRANTED"
-  | "ENROLLMENT_REVOKED"
-  | "ENROLLMENT_BULK_UPDATED"
-  | "ANNOUNCEMENT_PUBLISHED"
-  | "NOTIFICATION_RULE_UPDATED"
-  | "NOTIFICATION_RULE_DELETED"
-  | "CERTIFICATE_ISSUED_BY_ADMIN"
-  | "CERTIFICATE_REVOKED"
-  | "CERTIFICATE_TRACKED"
-  | "CERTIFICATE_DESIGN_CHANGED"
-  | "USER_UPDATED"
-  | "USER_ACCESS_SENT"
-  | "USER_PERMISSIONS_CHANGED"
-  | "USER_SESSIONS_CLOSED"
-  | "USERS_IMPORTED"
-  | "SETTINGS_CHANGED"
-  | "JOB_PROFILE_CHANGED"
-  | "CLIENT_CHANGED"
-  | "SERVICE_CHANGED"
-  | "SERVICE_PEOPLE_CHANGED"
-  | "TRAINING_SESSION_CHANGED"
-  | "EXAM_RELEASED"
-  | "COURSE_CREATED"
-  | "COURSE_PUBLISHED"
-  | "COURSE_ARCHIVED"
-  | "COURSE_DELETED"
-  | "COURSE_REVIEW_REQUESTED"
-  | "COURSE_REVIEW_RETURNED"
-  | "SURVEY_CHANGED"
-  | "CLIENT_REPORT_CREATED"
-  | "CLIENT_REPORT_SENT"
-  | "CLIENT_REPORT_DELETED"
-  | "REPORT_EXPORTED"
-  | "ANNOUNCEMENT_CHANGED"
-  | "NOTIFICATION_RULE_CREATED";
+/** Cada acción y cómo se lee en la bitácora. */
+export const AUDIT_ACTIONS = {
+  USER_CREATED: "Alta de persona",
+  USER_INVITED: "Invitación",
+  USER_INVITE_ACTIVATED: "Cuenta activada",
+  USER_UPDATED: "Datos de una persona",
+  USER_STATUS_CHANGED: "Alta o baja de cuenta",
+  USER_ROLE_GRANTED: "Rol agregado",
+  USER_ROLE_REVOKED: "Rol retirado",
+  USER_PASSWORD_RESET: "Contraseña",
+  USER_ACCESS_SENT: "Enlace de acceso",
+  USER_PERMISSIONS_CHANGED: "Permisos",
+  USER_SESSIONS_CLOSED: "Sesiones cerradas",
+  USER_DELETED: "Cuenta eliminada",
+  USERS_IMPORTED: "Alta por archivo",
+  ENROLLMENT_GRANTED: "Asignación",
+  ENROLLMENT_REVOKED: "Asignación retirada",
+  ENROLLMENT_BULK_UPDATED: "Cambio en asignaciones",
+  TRAINING_SESSION_CHANGED: "Capacitación en sitio",
+  EXAM_RELEASED: "Examen liberado",
+  REINFORCEMENT_CHANGED: "Refuerzo",
+  COURSE_CREATED: "Curso creado",
+  COURSE_UPDATED: "Curso modificado",
+  COURSE_PUBLISHED: "Curso publicado",
+  COURSE_UNPUBLISHED: "Curso retirado",
+  COURSE_ARCHIVED: "Curso archivado",
+  COURSE_DELETED: "Curso eliminado",
+  COURSE_REVIEW_REQUESTED: "Curso enviado a revisión",
+  COURSE_REVIEW_RETURNED: "Curso regresado con comentarios",
+  SURVEY_CHANGED: "Encuesta a instructores",
+  CERTIFICATE_ISSUED_BY_ADMIN: "Constancia emitida",
+  CERTIFICATE_REVOKED: "Constancia revocada",
+  CERTIFICATE_TRACKED: "Entrega de constancias",
+  CERTIFICATE_DESIGN_CHANGED: "Diseño de constancias",
+  CLIENT_CHANGED: "Cliente",
+  SERVICE_CHANGED: "Servicio",
+  SERVICE_PEOPLE_CHANGED: "Gente de un servicio",
+  JOB_PROFILE_CHANGED: "Puesto",
+  CLIENT_REPORT_CREATED: "Reporte para cliente",
+  CLIENT_REPORT_SENT: "Reporte enviado al cliente",
+  CLIENT_REPORT_DELETED: "Reporte eliminado",
+  CLIENT_REPORT_DOWNLOADED: "Reporte descargado",
+  REPORT_EXPORTED: "Reporte descargado",
+  ANNOUNCEMENT_PUBLISHED: "Anuncio publicado",
+  ANNOUNCEMENT_CHANGED: "Anuncio",
+  NOTIFICATION_RULE_CREATED: "Regla de correo",
+  NOTIFICATION_RULE_UPDATED: "Regla de correo",
+  NOTIFICATION_RULE_DELETED: "Regla de correo eliminada",
+  SETTINGS_CHANGED: "Ajustes"
+} as const;
+export type AuditActionName = keyof typeof AUDIT_ACTIONS;
+
+export const auditSelect = {
+  id: true,
+  createdAt: true,
+  action: true,
+  summary: true,
+  targetType: true,
+  targetId: true,
+  actor: { select: { displayName: true } }
+} satisfies Prisma.AuditEventSelect;
+
+export function auditRow(row: Prisma.AuditEventGetPayload<{ select: typeof auditSelect }>): AuditRow {
+  return {
+    id: row.id,
+    date: row.createdAt.toISOString(),
+    actorName: row.actor?.displayName ?? null,
+    action: row.action,
+    actionLabel: (AUDIT_ACTIONS as Record<string, string>)[row.action] ?? "Otro cambio",
+    summary: row.summary,
+    targetType: row.targetType,
+    targetId: row.targetId
+  };
+}
+
+/** Todo lo que le ha pasado a una persona, también en los cambios de muchos a la vez. */
+export const auditAboutPerson = (userId: string): Prisma.AuditEventWhereInput => ({
+  OR: [{ targetId: userId }, { metadata: { path: ["userIds"], array_contains: userId } }]
+});
 
 type AuditLogger = { warn: (obj: unknown, msg?: string) => void };
 
 /**
- * Best-effort append to the audit trail. Auditing must never break the mutation
- * it records, so any failure is swallowed (and logged if a logger is provided).
+ * Anota una acción. Anotar nunca debe tumbar lo que ya se hizo: si falla, solo queda en el
+ * registro del servidor.
+ *
+ * `summary` se lee tal cual en la bitácora: nombra a la persona y el curso, y dice el valor
+ * de antes y el nuevo. Si el cambio es de muchas personas, `metadata.userIds` lleva la lista
+ * completa, para que salga en la historia de cada una.
  */
 export async function logAdminAction(input: {
   actorId: string | null;
