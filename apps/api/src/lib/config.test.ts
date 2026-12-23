@@ -29,3 +29,24 @@ describe("config · rate limit", () => {
     assert.equal(readConfig({ ...base, RATE_LIMIT_MAX: "100000" }).rateLimitMax, 100000);
   });
 });
+
+describe("config · llave de sesión en producción", () => {
+  const base = { DATABASE_URL: "postgresql://localhost:5433/tsc", NODE_ENV: "production" };
+
+  it("no arranca con los valores de ejemplo que están en el repositorio", () => {
+    for (const secret of [
+      "dev-secret-change-this-before-production",
+      "replace-with-a-long-random-secret",
+      "CHANGE-ME-long-random-secret-min-32-chars"
+    ]) {
+      assert.throws(() => readConfig({ ...base, JWT_SECRET: secret }), /JWT_SECRET/);
+    }
+    assert.throws(() => readConfig({ ...base }), /JWT_SECRET/);
+  });
+
+  it("detrás del servidor intermedio usa la dirección real de cada persona", () => {
+    const secret = "k9Zr2vQe7Lm4Xc8Tn1Wb6Yp3Hd5Sg0Jf";
+    assert.equal(readConfig({ ...base, JWT_SECRET: secret }).trustProxyHops, 1);
+    assert.equal(readConfig({ DATABASE_URL: base.DATABASE_URL }).trustProxyHops, 0);
+  });
+});

@@ -51,6 +51,10 @@ describe("WordPress password compatibility", () => {
   it("creates modern application hashes", async () => {
     const hash = await hashApplicationPassword("secret-password");
     assert.equal(hash.startsWith("$2"), true);
-    assert.equal((await verifyWordPressPassword("secret-password", hash)).ok, true);
+    assert.deepEqual(await verifyWordPressPassword("secret-password", hash), {
+      ok: true,
+      algorithm: "bcrypt",
+      needsRehash: false
+    });
   });
 });

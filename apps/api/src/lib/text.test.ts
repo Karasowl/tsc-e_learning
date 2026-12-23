@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listText, normalizePhone, percentText, plural, whatsappUrl } from "./text.js";
+
+test("cuenta y enumera como se habla", () => {
+  assert.equal(plural(1, "persona", "personas"), "1 persona");
+  assert.equal(plural(0, "persona", "personas"), "0 personas");
+  assert.equal(listText(["Bitácora", "Rondines"]), "Bitácora y Rondines");
+  assert.equal(listText(["A", "B", "C", "D"], 2), "A, B y 2 más");
+});
+
+test("un porcentaje nunca se redondea a favor", () => {
+  assert.equal(percentText(80), "80 %");
+  assert.equal(percentText(79.99), "79.9 %");
+  assert.equal(percentText(66.67), "66.6 %");
+  assert.equal(percentText(92.3), "92.3 %");
+});
+
+test("reconoce un celular como lo escriba cada quien", () => {
+  for (const written of ["7221234567", "722 123 4567", "(722) 123-4567", "+52 722 123 4567", "5217221234567", "0052 7221234567"]) {
+    assert.equal(normalizePhone(written), "7221234567", written);
+  }
+  assert.equal(normalizePhone("+1 305 555 0100"), "13055550100");
+  assert.equal(normalizePhone("123"), null);
+  assert.equal(normalizePhone(null), null);
+});
+
+test("el enlace de WhatsApp lleva la lada de México", () => {
+  assert.equal(whatsappUrl("722 123 4567", "Hola, ¿ya?"), "https://wa.me/527221234567?text=Hola%2C%20%C2%BFya%3F");
+  assert.equal(whatsappUrl("", "Hola"), null);
+});

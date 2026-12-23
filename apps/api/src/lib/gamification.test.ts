@@ -15,8 +15,8 @@ import {
 // ---------------------------------------------------------------------------
 // Fake Prisma (solo AchievementEvent) que replica la restriccion unica
 // @@unique([sourceSystem, sourceId]) en memoria, para probar la idempotencia
-// del ledger sin depender de una base de datos viva. Un create duplicado lanza
-// un error con code "P2002", igual que Prisma/Postgres.
+// del ledger sin depender de una base de datos viva. Un duplicado se omite, igual
+// que createMany con skipDuplicates.
 // ---------------------------------------------------------------------------
 type Row = { id: string; userId: string; points: number; title: string; sourceSystem: string; sourceId: string };
 
@@ -37,15 +37,15 @@ function makeFakePrisma(seedRows: Array<{ userId: string; points: number; title?
   }
 
   const achievementEvent = {
-    create: async ({ data }: { data: Omit<Row, "id"> }) => {
-      const clash = rows.find((row) => row.sourceSystem === data.sourceSystem && row.sourceId === data.sourceId);
-      if (clash) {
-        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+    createMany: async ({ data }: { data: Array<Omit<Row, "id">> }) => {
+      const fresh = data.filter(
+        (item) => !rows.some((row) => row.sourceSystem === item.sourceSystem && row.sourceId === item.sourceId)
+      );
+      for (const item of fresh) {
+        seq += 1;
+        rows.push({ id: `evt-${seq}`, ...item });
       }
-      seq += 1;
-      const row: Row = { id: `evt-${seq}`, ...data };
-      rows.push(row);
-      return row;
+      return { count: fresh.length };
     },
     findUnique: async ({
       where
@@ -69,22 +69,21 @@ describe("rankInfo", () => {
     const info = rankInfo(450);
     assert.equal(info.name, "Guardia");
     assert.equal(info.level, 2);
-    assert.equal(info.floor, 400);
     assert.equal(info.next, 1000);
+    assert.equal(info.nextName, "Guardia 1ª");
     assert.equal(info.toNext, 550);
     assert.equal(info.xp, 450);
     // (450 - 400) / (1000 - 400) = 50/600 = 8.33%
-    assert.equal(info.pct, 8.33);
+    assert.equal(info.percent, 8.33);
   });
 
   it("ubica 0 XP en Aspirante con 0% de avance", () => {
     const info = rankInfo(0);
     assert.equal(info.name, "Aspirante");
     assert.equal(info.level, 1);
-    assert.equal(info.floor, 0);
     assert.equal(info.next, 400);
     assert.equal(info.toNext, 400);
-    assert.equal(info.pct, 0);
+    assert.equal(info.percent, 0);
   });
 
   it("trata cada umbral exacto como inicio del nuevo rango", () => {
@@ -100,32 +99,31 @@ describe("rankInfo", () => {
       const info = rankInfo(rank.floor);
       assert.equal(info.name, rank.name, `nombre en ${rank.floor}`);
       assert.equal(info.level, rank.level, `nivel en ${rank.floor}`);
-      assert.equal(info.floor, rank.floor, `floor en ${rank.floor}`);
       // Al inicio de un rango intermedio el avance es 0%; el rango maximo satura en 100%.
-      assert.equal(info.pct, rank.terminal ? 100 : 0, `pct en el umbral ${rank.floor}`);
+      assert.equal(info.percent, rank.terminal ? 100 : 0, `percent en el umbral ${rank.floor}`);
     }
   });
 
   it("un XP por debajo de un umbral sigue en el rango anterior", () => {
     assert.equal(rankInfo(399).name, "Aspirante");
-    assert.equal(rankInfo(399).pct, 99.75); // 399/400
+    assert.equal(rankInfo(399).percent, 99.75); // 399/400
     assert.equal(rankInfo(999).name, "Guardia");
     assert.equal(rankInfo(1499).name, "Guardia 1ª");
     assert.equal(rankInfo(3599).name, "Jefe de Turno");
   });
 
-  it("satura en el rango maximo: next/toNext null y pct 100", () => {
+  it("satura en el rango maximo: next/toNext null y percent 100", () => {
     const top = rankInfo(3600);
     assert.equal(top.name, "Comandante");
     assert.equal(top.level, 6);
     assert.equal(top.next, null);
     assert.equal(top.toNext, null);
-    assert.equal(top.pct, 100);
+    assert.equal(top.percent, 100);
 
     const beyond = rankInfo(99999);
     assert.equal(beyond.name, "Comandante");
     assert.equal(beyond.next, null);
-    assert.equal(beyond.pct, 100);
+    assert.equal(beyond.percent, 100);
   });
 
   it("es total ante entradas invalidas (negativo / NaN => Aspirante 0)", () => {

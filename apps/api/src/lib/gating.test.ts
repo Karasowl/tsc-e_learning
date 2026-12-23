@@ -5,7 +5,7 @@ import {
   computeExamLocked,
   computeSequentialLessons,
   computeStreak,
-  isEnrollmentExpired
+  visibleStreak
 } from "./gating.js";
 
 // ---------------------------------------------------------------------------
@@ -94,15 +94,17 @@ describe("computeSequentialLessons", () => {
     assert.equal(out[2]!.available, true); // disponible porque las 2 anteriores estan completas
   });
 
-  it("un hueco bloquea todo lo posterior aunque este completado mas adelante", () => {
+  it("si agregan una clase en medio, lo ya visto sigue abierto y lo demas espera", () => {
     const out = computeSequentialLessons([
       { id: "l1", completed: true },
-      { id: "l2", completed: false }, // hueco
-      { id: "l3", completed: true }
+      { id: "nueva", completed: false },
+      { id: "l3", completed: true },
+      { id: "l4", completed: false }
     ]);
-    assert.equal(out[1]!.available, true); // l2 disponible (l1 completa)
-    assert.equal(out[2]!.available, false); // l3 bloqueada (l2 incompleta)
-    assert.equal(out[2]!.locked, true);
+    assert.deepEqual(
+      out.map((item) => item.available),
+      [true, true, true, false]
+    );
   });
 
   it("lista vacia => arreglo vacio", () => {
@@ -132,70 +134,46 @@ describe("computeExamLocked", () => {
 });
 
 // ---------------------------------------------------------------------------
-// isEnrollmentExpired: vencimiento de inscripcion
-// ---------------------------------------------------------------------------
-describe("isEnrollmentExpired", () => {
-  const now = new Date("2026-07-17T12:00:00.000Z");
-
-  it("sin fecha de expiracion => no vencida", () => {
-    assert.equal(isEnrollmentExpired(null, now), false);
-    assert.equal(isEnrollmentExpired(undefined, now), false);
-  });
-
-  it("expiracion en el futuro => no vencida", () => {
-    assert.equal(isEnrollmentExpired(new Date("2026-08-01T00:00:00.000Z"), now), false);
-  });
-
-  it("expiracion en el pasado => vencida", () => {
-    assert.equal(isEnrollmentExpired(new Date("2026-07-01T00:00:00.000Z"), now), true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// computeStreak: racha diaria (null / hoy / ayer / hueco)
+// Racha: dias seguidos en la hora de Mexico (seis horas menos que la universal)
 // ---------------------------------------------------------------------------
 describe("computeStreak", () => {
-  // Fechas construidas en hora LOCAL (new Date(anio, mesBase0, dia, hora)) para
-  // que la comparacion por dia-calendario (tambien local) sea determinista en
-  // cualquier zona horaria de la maquina de pruebas.
-  it("sin actividad previa (null) => racha 1 y cambia", () => {
-    const now = new Date(2026, 6, 17, 12);
-    const result = computeStreak({ lastActiveDate: null, currentStreak: 0, now });
+  const at = (iso: string) => new Date(iso);
+  const after = (last: string | null, streak: number, now: string) =>
+    computeStreak({ lastActiveDate: last ? at(last) : null, currentStreak: streak, now: at(now) });
+
+  it("la primera actividad empieza la racha en 1", () => {
+    const result = after(null, 0, "2026-07-17T18:00:00Z");
     assert.equal(result.currentStreak, 1);
     assert.equal(result.changed, true);
-    assert.equal(result.lastActiveDate, now);
+    assert.deepEqual(result.lastActiveDate, at("2026-07-17T18:00:00Z"));
   });
 
-  it("actividad hoy (mismo dia) => sin cambio", () => {
-    const now = new Date(2026, 6, 17, 20);
-    const last = new Date(2026, 6, 17, 8);
-    const result = computeStreak({ lastActiveDate: last, currentStreak: 5, now });
+  it("otra actividad el mismo dia no suma", () => {
+    const result = after("2026-07-17T14:00:00Z", 5, "2026-07-18T03:00:00Z"); // 8:00 y 21:00 del 17
     assert.equal(result.currentStreak, 5);
     assert.equal(result.changed, false);
   });
 
-  it("actividad ayer => racha + 1", () => {
-    const now = new Date(2026, 6, 17, 9);
-    const last = new Date(2026, 6, 16, 22);
-    const result = computeStreak({ lastActiveDate: last, currentStreak: 3, now });
+  it("al dia siguiente suma uno, aunque en hora universal ya sean dos dias", () => {
+    const result = after("2026-07-17T04:00:00Z", 3, "2026-07-18T02:00:00Z"); // 16 a las 22:00 y 17 a las 20:00
     assert.equal(result.currentStreak, 4);
     assert.equal(result.changed, true);
-    assert.equal(result.lastActiveDate, now);
   });
 
-  it("hueco de dos o mas dias => racha se reinicia a 1", () => {
-    const now = new Date(2026, 6, 17, 9);
-    const last = new Date(2026, 6, 14, 9);
-    const result = computeStreak({ lastActiveDate: last, currentStreak: 8, now });
-    assert.equal(result.currentStreak, 1);
-    assert.equal(result.changed, true);
+  it("con un dia en blanco vuelve a empezar", () => {
+    assert.equal(after("2026-07-14T15:00:00Z", 8, "2026-07-17T15:00:00Z").currentStreak, 1);
   });
 
-  it("fecha previa en el futuro (reloj movido) => reinicia a 1 sin romperse", () => {
-    const now = new Date(2026, 6, 17, 9);
-    const last = new Date(2026, 6, 20, 9);
-    const result = computeStreak({ lastActiveDate: last, currentStreak: 8, now });
-    assert.equal(result.currentStreak, 1);
-    assert.equal(result.changed, true);
+  it("una fecha en el futuro no la rompe", () => {
+    assert.equal(after("2026-07-20T15:00:00Z", 8, "2026-07-17T15:00:00Z").currentStreak, 1);
+  });
+
+  it("lo que se ensena se apaga solo si ni ayer ni hoy hubo actividad", () => {
+    const show = (last: string | null, now: string) =>
+      visibleStreak({ lastActiveDate: last ? at(last) : null, currentStreak: 6, now: at(now) });
+    assert.deepEqual(show("2026-07-17T15:00:00Z", "2026-07-17T20:00:00Z"), { days: 6, activeToday: true });
+    assert.deepEqual(show("2026-07-17T15:00:00Z", "2026-07-18T20:00:00Z"), { days: 6, activeToday: false });
+    assert.deepEqual(show("2026-07-17T15:00:00Z", "2026-07-19T20:00:00Z"), { days: 0, activeToday: false });
+    assert.deepEqual(show(null, "2026-07-19T20:00:00Z"), { days: 0, activeToday: false });
   });
 });

@@ -1,89 +1,62 @@
 /**
- * Reglas de acceso progresivo del estudiante ("candados"), como funciones puras
- * y totales para poder probarlas sin base de datos y reutilizarlas en las rutas.
- *
- * IMPORTANTE (Ola 2, Fase A): este modulo SOLO computa el estado informativo
- * (locked / lockReason / available / examLocked / expired). NO aplica rechazos.
- * El bloqueo duro (409) y su UI llegan en la fase del guardia. Mantener estas
- * funciones libres de efectos hace trivial activarlas mas adelante en el
- * enforcement sin reescribir la logica.
+ * Lo que se va abriendo conforme la persona avanza: cursos, clases, examen y racha.
+ * No leen la base: reciben los datos y regresan la respuesta.
  */
+import { daysUntil } from "./time.js";
 
 // ---------------------------------------------------------------------------
-// Candado por prerrequisitos de curso
+// Curso que pide otro antes
 // ---------------------------------------------------------------------------
 export type CoursePrereq = { requiresId: string; requiresTitle: string };
 
 export type CourseLock = { locked: boolean; lockReason: string | null };
 
-/**
- * Un curso queda bloqueado si tiene prerrequisitos que el usuario aun no ha
- * COMPLETADO. `completedCourseIds` es el conjunto de courseId con inscripcion
- * COMPLETED del usuario. El texto es de cara al estudiante, en espanol.
- */
-export function computeCourseLock(
-  prerequisites: CoursePrereq[],
-  completedCourseIds: Set<string>
-): CourseLock {
-  const missing = prerequisites.filter((prereq) => !completedCourseIds.has(prereq.requiresId));
-  if (missing.length === 0) {
+/** `completedCourseIds`: los cursos que la persona ya acreditó. */
+export function computeCourseLock(prerequisites: CoursePrereq[], completedCourseIds: ReadonlySet<string>): CourseLock {
+  const titles = prerequisites
+    .filter((prereq) => !completedCourseIds.has(prereq.requiresId))
+    .map((prereq) => prereq.requiresTitle);
+  if (titles.length === 0) {
     return { locked: false, lockReason: null };
   }
-
-  const titles = missing.map((prereq) => prereq.requiresTitle);
-  const lockReason =
-    titles.length === 1
-      ? `Completa antes el curso "${titles[0]}" para desbloquear este.`
-      : `Completa antes estos cursos para desbloquear este: ${titles.join(", ")}.`;
-
-  return { locked: true, lockReason };
+  return {
+    locked: true,
+    lockReason:
+      titles.length === 1
+        ? `Completa antes el curso "${titles[0]}" para desbloquear este.`
+        : `Completa antes estos cursos para desbloquear este: ${titles.join(", ")}.`
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Bloqueo secuencial de lecciones
+// Clases en orden
 // ---------------------------------------------------------------------------
 /**
- * Marca cada leccion (en orden de lectura del curso) como `available`/`locked`.
- * Una leccion esta disponible solo si TODAS las anteriores estan completas; la
- * primera siempre esta disponible. `items` debe venir ya ordenado.
+ * Una clase se abre cuando ya están vistas todas las anteriores. Lo que la persona ya
+ * vio se queda abierto siempre, para poder consultarlo, aunque después agreguen una
+ * clase antes. `items` viene en el orden del curso.
  */
 export function computeSequentialLessons<T extends { id: string; completed: boolean }>(
   items: T[]
 ): Array<T & { available: boolean; locked: boolean }> {
   let previousAllComplete = true;
   return items.map((item) => {
-    const available = previousAllComplete;
-    if (!item.completed) {
-      previousAllComplete = false;
-    }
+    const available = previousAllComplete || item.completed;
+    previousAllComplete &&= item.completed;
     return { ...item, available, locked: !available };
   });
 }
 
 // ---------------------------------------------------------------------------
-// Candado del examen
+// Examen
 // ---------------------------------------------------------------------------
-/**
- * El examen del curso queda bloqueado hasta completar TODAS sus lecciones. Un
- * curso sin lecciones no bloquea el examen (nada que exigir).
- */
+/** El examen se abre al terminar todas las clases. Sin clases no hay nada que esperar. */
 export function computeExamLocked(totalLessons: number, completedLessons: number): boolean {
-  if (totalLessons <= 0) {
-    return false;
-  }
-  return completedLessons < totalLessons;
+  return totalLessons > 0 && completedLessons < totalLessons;
 }
 
 // ---------------------------------------------------------------------------
-// Vencimiento de inscripcion
-// ---------------------------------------------------------------------------
-/** Una inscripcion esta vencida si tiene fecha de expiracion ya pasada. */
-export function isEnrollmentExpired(expiresAt: Date | null | undefined, now: Date): boolean {
-  return expiresAt != null && expiresAt.getTime() < now.getTime();
-}
-
-// ---------------------------------------------------------------------------
-// Racha diaria (streak)
+// Racha: días seguidos con alguna actividad, en días de México
 // ---------------------------------------------------------------------------
 export type StreakState = {
   lastActiveDate: Date | null;
@@ -94,48 +67,24 @@ export type StreakState = {
 export type StreakResult = {
   currentStreak: number;
   lastActiveDate: Date;
-  /** true si el estado cambio y hay que persistirlo. */
+  /** Verdadero si hay algo nuevo que guardar. */
   changed: boolean;
 };
 
 /**
- * Diferencia en dias-calendario (hora local del servidor) entre dos fechas.
- * Se normaliza a medianoche local y se redondea para absorber cambios de horario
- * de verano (offsets de +/- 1h). Positivo si `a` es un dia posterior a `b`.
+ * Racha después de una actividad en `now`. Otra el mismo día no suma, un día después
+ * suma uno, y con un día en blanco (o un reloj movido) empieza otra vez en 1.
  */
-function calendarDaysBetween(a: Date, b: Date): number {
-  const startA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
-  const startB = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
-  return Math.round((startA - startB) / 86_400_000);
-}
-
-/**
- * Calcula la racha tras una actividad "hoy" (la primera vez que se completa una
- * leccion en el dia). Reglas:
- *  - sin actividad previa (null)      => racha = 1
- *  - misma fecha que hoy (delta 0)    => sin cambio
- *  - fue ayer (delta 1)               => racha + 1
- *  - hueco (delta >= 2) o fecha rara  => racha = 1
- * Funcion pura: no lee reloj ni base de datos, todo entra por `input`.
- */
-export function computeStreak(input: StreakState): StreakResult {
-  const { lastActiveDate, currentStreak, now } = input;
-
-  if (!lastActiveDate) {
-    return { currentStreak: 1, lastActiveDate: now, changed: true };
-  }
-
-  const delta = calendarDaysBetween(now, lastActiveDate);
-
-  if (delta === 0) {
+export function computeStreak({ lastActiveDate, currentStreak, now }: StreakState): StreakResult {
+  const gap = lastActiveDate ? daysUntil(now, lastActiveDate) : null;
+  if (lastActiveDate && gap === 0 && currentStreak > 0) {
     return { currentStreak, lastActiveDate, changed: false };
   }
+  return { currentStreak: gap === 1 ? currentStreak + 1 : 1, lastActiveDate: now, changed: true };
+}
 
-  if (delta === 1) {
-    return { currentStreak: currentStreak + 1, lastActiveDate: now, changed: true };
-  }
-
-  // Hueco de dos o mas dias, o una fecha previa en el futuro (reloj cambiado):
-  // la racha se reinicia a 1.
-  return { currentStreak: 1, lastActiveDate: now, changed: true };
+/** Racha que se le enseña: si ayer y hoy no hizo nada, ya se perdió aunque la base guarde la anterior. */
+export function visibleStreak({ lastActiveDate, currentStreak, now }: StreakState): { days: number; activeToday: boolean } {
+  const gap = lastActiveDate ? daysUntil(now, lastActiveDate) : null;
+  return gap === 0 || gap === 1 ? { days: currentStreak, activeToday: gap === 0 } : { days: 0, activeToday: false };
 }

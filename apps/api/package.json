@@ -8,10 +8,11 @@
     "dev": "tsx watch --env-file=../../.env src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/**/*.test.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@fastify/compress": "^9.4.2",
     "@fastify/cors": "^11.1.0",
     "@fastify/jwt": "^10.0.0",
     "@fastify/multipart": "^9.3.0",
@@ -25,11 +26,17 @@
     "google-auth-library": "^10.7.0",
     "nodemailer": "^7.0.10",
     "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "sanitize-html": "^2.19.0",
+    "web-push": "^4.0.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/nodemailer": "^7.0.4",
+    "@types/qrcode": "^1.5.6",
+    "@types/sanitize-html": "^2.16.2",
+    "@types/web-push": "^3.6.4",
     "tsx": "^4.20.6"
   }
 }

@@ -20,7 +20,8 @@
     "wp:export-users": "pnpm --filter @tsc-capacita/wp-audit run export-users",
     "wp:export-catalog": "pnpm --filter @tsc-capacita/wp-audit run export-catalog",
     "wp:import": "pnpm --filter @tsc-capacita/wp-import run import",
-    "hostinger:discover": "pnpm --filter @tsc-capacita/hostinger-tools run discover"
+    "hostinger:discover": "pnpm --filter @tsc-capacita/hostinger-tools run discover",
+    "contract": "node -e \"require('node:fs').copyFileSync('apps/api/src/contract.ts','apps/web/src/lib/contract.ts')\""
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",

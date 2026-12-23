@@ -6,7 +6,7 @@ import {
   effectivePassingPercent,
   parseRulesSnapshot,
   snapshotGradingQuestions,
-  snapshotSeal,
+  withLiveTexts,
   DEFAULT_PASSING_PERCENT
 } from "./rules-snapshot.js";
 
@@ -86,8 +86,7 @@ describe("evaluation seal - snapshot capture", () => {
     assert.ok(parsed);
     assert.equal(parsed?.passingScorePercent, 40);
     assert.equal(parsed?.questions.length, 2);
-    // A stored snapshot yields a stable integrity tag.
-    assert.equal(snapshotSeal(snapshot), snapshotSeal(parsed!));
+    assert.deepEqual(parsed, JSON.parse(JSON.stringify(snapshot)));
   });
 });
 
@@ -166,5 +165,39 @@ describe("evaluation seal - fallback without a snapshot", () => {
 
     // And a null live threshold falls back to the platform minimum.
     assert.equal(effectivePassingPercent(noSnapshot, null), DEFAULT_PASSING_PERCENT);
+  });
+});
+
+describe("evaluation seal - the texts the person saw", () => {
+  it("keeps prompt, topic, explanation and image as they were", () => {
+    const [first] = originalQuestions;
+    const snapshot = buildRulesSnapshot({
+      courseVersion: 1,
+      passingScorePercent: 80,
+      timeLimitSec: null,
+      questions: [{ ...first!, prompt: "¿Qué haces primero?", topic: " Conato de incendio ", explanation: "Avisar.", imageAssetId: "img" }]
+    });
+    const [question] = roundTrip(snapshot)!.questions;
+    assert.equal(question!.prompt, "¿Qué haces primero?");
+    assert.equal(question!.topic, "Conato de incendio");
+    assert.equal(question!.explanation, "Avisar.");
+    assert.equal(question!.imageAssetId, "img");
+  });
+
+  it("completes an old seal with the live question, and says so when it no longer exists", () => {
+    const old = parseRulesSnapshot({
+      format: 1,
+      passingScorePercent: 80,
+      questions: [
+        { id: "q1", type: "TRUE_FALSE", points: 1, options: [] },
+        { id: "borrada", type: "TRUE_FALSE", points: 1, options: [] }
+      ]
+    })!;
+    const complete = withLiveTexts(old, [
+      { id: "q1", prompt: "¿Verdad?", description: null, explanation: "Porque sí.", topic: "Bitácora", imageAssetId: null }
+    ]);
+    assert.equal(complete.questions[0]!.prompt, "¿Verdad?");
+    assert.equal(complete.questions[0]!.topic, "Bitácora");
+    assert.equal(complete.questions[1]!.prompt, "Pregunta retirada del examen");
   });
 });

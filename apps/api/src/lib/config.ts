@@ -8,6 +8,9 @@ const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(24).default("dev-secret-change-this-before-production"),
   JWT_EXPIRES_IN: z.string().default("30d"),
+  // Llave de los sellos de las constancias. Sin indicarla se usa la de las sesiones, y
+  // entonces cambiar aquella deja sin sello válido a las constancias ya emitidas.
+  SEAL_SECRET: z.string().min(24).optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   // Only the local filesystem driver is implemented. "s3" was never wired, so it
   // is not an accepted value: setting STORAGE_DRIVER=s3 fails config validation
@@ -19,16 +22,21 @@ const configSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().default("TSC Capacita <capacitacion@tscseguridadprivada.com.mx>"),
-  CERTIFICATE_BACKGROUND_URL: z.string().optional(),
-  CERTIFICATE_BACKGROUND_PATH: z.string().optional(),
   NOTIFICATIONS_WORKER_ENABLED: z.string().optional(),
   NOTIFICATIONS_WORKER_INTERVAL_MS: z.coerce.number().int().min(5000).default(60000),
   NOTIFICATIONS_WORKER_BATCH: z.coerce.number().int().positive().max(200).default(25),
-  // Límite global de peticiones por IP y minuto (protección de abuso). El valor de
-  // producción es 300; se deja configurable para poder elevarlo en la suite e2e,
-  // que dispara todo el tráfico desde una sola IP en poco tiempo y, si no, roza el
-  // tope y provoca 429 intermitentes ajenos a lo que se está verificando.
+  // Peticiones por minuto de cada persona con sesión, o de cada dirección sin ella. Las
+  // pruebas de punta a punta lo suben porque mandan todo desde una sola dirección.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  // Cuántos servidores intermedios hay delante de la API (en producción, uno). Con 0
+  // se usa la dirección de la conexión y no se cree lo que diga X-Forwarded-For.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
+  // Claves para mandar avisos al teléfono. Sin ellas, los avisos solo se ven en la app.
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
+  // Correo de la persona que será superadministradora si todavía no hay ninguna.
+  SUPERADMIN_EMAIL: z.string().optional(),
   CORS_ORIGINS: z.string().optional()
 });
 
@@ -40,6 +48,7 @@ export type AppConfig = {
   databaseUrl: string;
   jwtSecret: string;
   jwtExpiresIn: string;
+  sealSecret: string;
   googleClientId: string | undefined;
   storageDriver: "local";
   localStorageRoot: string;
@@ -50,22 +59,37 @@ export type AppConfig = {
     password: string | undefined;
     from: string;
   };
-  certificateBackgroundUrl: string | undefined;
-  certificateBackgroundPath: string | undefined;
   notificationsWorker: {
     enabled: boolean;
     intervalMs: number;
     batch: number;
   };
   rateLimitMax: number;
+  trustProxyHops: number;
+  push: { publicKey: string; privateKey: string; subject: string } | null;
+  superadminEmail: string | undefined;
   corsOrigins: string[];
 };
+
+let current: AppConfig | null = null;
+
+/** La deja lista para quien la necesite fuera de las rutas (sellos, enlaces, avisos). */
+export function setConfig(config: AppConfig) {
+  current = config;
+}
+
+export function getConfig(): AppConfig {
+  current ??= readConfig();
+  return current;
+}
 
 export function readConfig(env = process.env): AppConfig {
   const parsed = configSchema.parse(env);
 
-  if (parsed.NODE_ENV === "production" && parsed.JWT_SECRET === "dev-secret-change-this-before-production") {
-    throw new Error("JWT_SECRET debe configurarse con un valor seguro en producción (no el valor por defecto).");
+  // Los valores de ejemplo están a la vista en el repositorio: con ellos, cualquiera
+  // podría fabricarse una sesión de administrador.
+  if (parsed.NODE_ENV === "production" && /change|replace|ejemplo|example/i.test(parsed.JWT_SECRET)) {
+    throw new Error("JWT_SECRET debe configurarse con un valor propio en producción, no con el de ejemplo.");
   }
 
   return {
@@ -76,6 +100,7 @@ export function readConfig(env = process.env): AppConfig {
     databaseUrl: parsed.DATABASE_URL,
     jwtSecret: parsed.JWT_SECRET,
     jwtExpiresIn: parsed.JWT_EXPIRES_IN,
+    sealSecret: parsed.SEAL_SECRET ?? parsed.JWT_SECRET,
     googleClientId: parsed.GOOGLE_CLIENT_ID,
     storageDriver: parsed.STORAGE_DRIVER,
     localStorageRoot: parsed.LOCAL_STORAGE_ROOT,
@@ -86,14 +111,22 @@ export function readConfig(env = process.env): AppConfig {
       password: parsed.SMTP_PASSWORD,
       from: parsed.SMTP_FROM
     },
-    certificateBackgroundUrl: parsed.CERTIFICATE_BACKGROUND_URL,
-    certificateBackgroundPath: parsed.CERTIFICATE_BACKGROUND_PATH,
     notificationsWorker: {
       enabled: parsed.NOTIFICATIONS_WORKER_ENABLED !== "false",
       intervalMs: parsed.NOTIFICATIONS_WORKER_INTERVAL_MS,
       batch: parsed.NOTIFICATIONS_WORKER_BATCH
     },
     rateLimitMax: parsed.RATE_LIMIT_MAX,
+    trustProxyHops: parsed.TRUST_PROXY_HOPS ?? (parsed.NODE_ENV === "production" ? 1 : 0),
+    push:
+      parsed.VAPID_PUBLIC_KEY && parsed.VAPID_PRIVATE_KEY
+        ? {
+            publicKey: parsed.VAPID_PUBLIC_KEY,
+            privateKey: parsed.VAPID_PRIVATE_KEY,
+            subject: parsed.VAPID_SUBJECT || parsed.WEB_PUBLIC_URL
+          }
+        : null,
+    superadminEmail: parsed.SUPERADMIN_EMAIL?.trim().toLowerCase() || undefined,
     corsOrigins: parsed.CORS_ORIGINS
       ? parsed.CORS_ORIGINS.split(",").map((value) => value.trim()).filter(Boolean)
       : []

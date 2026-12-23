@@ -1,6 +1,9 @@
 import bcrypt from "bcryptjs";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
+/** Costo con el que se guardan las contraseñas propias de la plataforma. */
+const BCRYPT_COST = 12;
+
 const PHPASS_ITOA64 = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 export type WordPressPasswordAlgorithm =
@@ -56,7 +59,8 @@ export async function verifyWordPressPassword(
     return {
       ok: await bcrypt.compare(password, normalizeBcryptPrefix(storedHash)),
       algorithm: "bcrypt",
-      needsRehash: true
+      // Ya está en el formato propio: solo se vuelve a guardar si se cifró con menos costo.
+      needsRehash: Number(storedHash.slice(4, 6)) < BCRYPT_COST
     };
   }
 
@@ -64,7 +68,7 @@ export async function verifyWordPressPassword(
 }
 
 export async function hashApplicationPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12);
+  return bcrypt.hash(password, BCRYPT_COST);
 }
 
 export function verifyPhpPass(password: string, storedHash: string): boolean {
