@@ -1,0 +1,200 @@
+/* Texto de clases, consignas y avisos. Lo escribe cada instructor: aquí se asegura que se lea bien en cualquier pantalla. */
+.text {
+  color: var(--text);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.text > * + * {
+  margin-top: 0.95em;
+}
+.text :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1.5em;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+.text > :first-child {
+  margin-top: 0;
+}
+.text :is(h1, h2) {
+  font-size: 1.5rem;
+}
+.text :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.text ul {
+  list-style: disc;
+}
+.text ol {
+  list-style: decimal;
+}
+.text li + li {
+  margin-top: 0.4em;
+}
+.text li > p {
+  margin: 0;
+}
+.text li::marker {
+  color: var(--red-text);
+  font-weight: 600;
+}
+.text a {
+  color: var(--red-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.text strong,
+.text b {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+.text u {
+  text-underline-offset: 3px;
+}
+.text blockquote {
+  margin: 1.2em 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--mute-wash);
+}
+.text blockquote > * + * {
+  margin-top: 0.6em;
+}
+.text img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--r-lg);
+}
+.text figure {
+  margin: 1.2em 0;
+}
+.text figcaption {
+  margin-top: 8px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  text-align: center;
+}
+.text :is(video, audio) {
+  width: 100%;
+  border-radius: var(--r-lg);
+}
+.text iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: #000;
+}
+.text table {
+  width: 100%;
+  font-size: var(--size);
+}
+.text :is(th, td) {
+  min-width: 96px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  text-align: left;
+  vertical-align: top;
+}
+.text th {
+  background: var(--mute-wash);
+  color: var(--text-strong);
+}
+.text hr {
+  margin: 1.6em 0;
+}
+.text pre {
+  padding: 14px 16px;
+  border-radius: var(--r);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--size-sm);
+  overflow-x: auto;
+}
+.scroll {
+  overflow-x: auto;
+}
+.compact {
+  font-size: var(--size);
+  line-height: 1.55;
+}
+.compact > * + * {
+  margin-top: 0.6em;
+}
+
+/* Editor ------------------------------------------------------------------- */
+.editor {
+  border: 1px solid var(--line-field);
+  border-radius: var(--r-lg);
+  background: var(--field);
+}
+.editor:focus-within {
+  border-color: var(--red-text);
+}
+.bar {
+  position: sticky;
+  top: var(--top-bar);
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--raised);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bar::-webkit-scrollbar {
+  display: none;
+}
+.bar > button {
+  width: 42px;
+  height: 42px;
+}
+.bar > hr {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin: 9px 4px;
+  background: var(--line-strong);
+}
+.area {
+  min-height: 260px;
+  padding: 18px;
+  cursor: text;
+}
+.area :global(.ProseMirror) {
+  min-height: 220px;
+  outline: none;
+}
+.area :global(.ProseMirror-selectednode) {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+.area :global(.ProseMirror-gapcursor) {
+  position: relative;
+  display: none;
+}
+.area :global(.ProseMirror-focused .ProseMirror-gapcursor) {
+  display: block;
+}
+.area iframe,
+.area video {
+  pointer-events: none;
+}
+.placeholder {
+  position: absolute;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.uploading {
+  padding: 8px 18px 14px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}

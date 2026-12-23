@@ -1,0 +1,170 @@
+"use client";
+
+/**
+ * La sesión de quien entró: se guarda en el teléfono, se comparte entre pestañas y se
+ * renueva sola con el uso.
+ *
+ * En un teléfono compartido vive solo mientras la app está abierta (sessionStorage) y dura
+ * un turno. En el propio, se queda guardada.
+ */
+import { useSyncExternalStore } from "react";
+import type { Me, Permission, Role, Session } from "./contract";
+
+const TOKEN = "tsc_token";
+const USER = "tsc_user";
+
+export type SessionState = {
+  /** starting: aún no se sabe. checking: hay sesión guardada y falta confirmar quién es. */
+  status: "starting" | "checking" | "in" | "out";
+  me: Me | null;
+  /** Por qué se cerró sola, para decirlo en la entrada. idle: nadie usó un teléfono compartido. */
+  ended: "expired" | "idle" | null;
+};
+
+const STARTING: SessionState = { status: "starting", me: null, ended: null };
+
+let state: SessionState = STARTING;
+let token: string | null = null;
+let shared = false;
+const listeners = new Set<() => void>();
+const onEnd = new Set<() => void>();
+
+function set(next: SessionState) {
+  state = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Lo que haya que limpiar cuando alguien sale (datos guardados, pendientes por mandar). */
+export function onSessionEnd(clean: () => void) {
+  onEnd.add(clean);
+  return () => {
+    onEnd.delete(clean);
+  };
+}
+
+export const currentToken = () => token;
+export const currentUserId = () => state.me?.id ?? null;
+export const isSharedPhone = () => shared;
+export const sessionState = () => state;
+
+export function useSessionState(): SessionState {
+  return useSyncExternalStore(subscribe, sessionState, () => STARTING);
+}
+
+/** La persona que tiene la sesión. Solo se usa dentro de pantallas que piden sesión. */
+export function useMe(): Me {
+  const { me } = useSessionState();
+  if (!me) {
+    throw new Error("Esta pantalla pide sesión");
+  }
+  return me;
+}
+
+export const hasRole = (me: Me, role: Role) => me.roles.includes(role);
+export const isSuperAdmin = (me: Me) => hasRole(me, "SUPERADMIN");
+export const isAdmin = (me: Me) => hasRole(me, "ADMIN") || isSuperAdmin(me);
+export const isStaff = (me: Me) => isAdmin(me) || hasRole(me, "TEACHER");
+/** Con cualquiera de esos permisos. El superadministrador los tiene todos. */
+export const can = (me: Me, ...permissions: Permission[]) =>
+  isSuperAdmin(me) || permissions.some((permission) => me.permissions.includes(permission));
+
+// ---------------------------------------------------------------------------
+// Guardar y leer
+// ---------------------------------------------------------------------------
+
+/** Hay navegadores que no dejan guardar nada (modo privado, memoria llena). La app sigue. */
+function attempt<T>(work: () => T): T | null {
+  try {
+    return work();
+  } catch {
+    return null;
+  }
+}
+
+function readMe(text: string | null): Me | null {
+  const value = attempt(() => JSON.parse(text ?? "null") as Partial<Me> | null);
+  // Lo guardado por una versión anterior de la app no trae estos datos: se vuelve a pedir.
+  return value && value.id && value.name && Array.isArray(value.roles) && Array.isArray(value.permissions) && value.home
+    ? (value as Me)
+    : null;
+}
+
+function store() {
+  attempt(() => {
+    const place = shared ? sessionStorage : localStorage;
+    const other = shared ? localStorage : sessionStorage;
+    other.removeItem(TOKEN);
+    other.removeItem(USER);
+    if (token) {
+      place.setItem(TOKEN, token);
+      if (state.me) {
+        place.setItem(USER, JSON.stringify(state.me));
+      }
+    } else {
+      place.removeItem(TOKEN);
+      place.removeItem(USER);
+    }
+  });
+}
+
+/** Al abrir la app: recupera la sesión guardada. */
+export function startSession() {
+  const read = () => {
+    const own = attempt(() => localStorage.getItem(TOKEN)) ?? null;
+    const onlyHere = own ? null : attempt(() => sessionStorage.getItem(TOKEN)) ?? null;
+    shared = Boolean(onlyHere);
+    token = own ?? onlyHere;
+    const me = token ? readMe(attempt(() => (shared ? sessionStorage : localStorage).getItem(USER)) ?? null) : null;
+    set({ status: token ? (me ? "in" : "checking") : "out", me, ended: null });
+  };
+  read();
+  // Entrar, salir o cambiar de cuenta en otra pestaña se nota en esta.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || (event.key === TOKEN && event.newValue !== token && !shared)) {
+      read();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+export function openSession(session: Session, options: { shared?: boolean } = {}) {
+  shared = options.shared ?? false;
+  token = session.token;
+  set({ status: "in", me: session.user, ended: null });
+  store();
+}
+
+/** La API manda una sesión nueva al renovarla, al cambiar la contraseña o al cerrar las demás. */
+export function keepToken(next: string | null | undefined) {
+  if (next && token) {
+    token = next;
+    store();
+  }
+}
+
+export function keepMe(me: Me) {
+  if (token) {
+    set({ status: "in", me, ended: null });
+    store();
+  }
+}
+
+export function closeSession(reason: SessionState["ended"] = null) {
+  token = null;
+  set({ status: "out", me: null, ended: reason });
+  store();
+  shared = false;
+  for (const clean of onEnd) {
+    attempt(clean);
+  }
+}

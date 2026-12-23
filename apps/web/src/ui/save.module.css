@@ -1,0 +1,40 @@
+.bar {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: 10px 10px 10px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.text {
+  flex: 1 1 180px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.text small {
+  display: block;
+  color: var(--bad-text);
+  font-size: var(--size-sm);
+  font-weight: 500;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+.state svg {
+  width: 17px;
+  height: 17px;
+}
+.failed {
+  color: var(--bad-text);
+}

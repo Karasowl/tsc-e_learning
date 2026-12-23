@@ -1,0 +1,55 @@
+.tray {
+  position: fixed;
+  inset: auto 0 calc(var(--bottom-bar) + var(--safe-bottom) + 12px) 0;
+  z-index: 90;
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--s-4);
+  border: 0;
+  background: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  max-width: min(520px, 100%);
+  padding: 12px 8px 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: up var(--slow) var(--ease);
+}
+.toast > span {
+  flex: 1;
+  padding-right: var(--s-2);
+}
+.ok > svg {
+  color: var(--ok-text);
+}
+.bad > svg {
+  color: var(--bad-text);
+}
+.info > svg {
+  color: var(--info-text);
+}
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (min-width: 960px) {
+  .tray {
+    justify-items: end;
+    padding-inline: var(--s-6);
+  }
+}

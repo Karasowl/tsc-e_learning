@@ -1,0 +1,83 @@
+.tabs {
+  display: flex;
+  gap: var(--s-1);
+  margin-inline: calc(var(--page-pad) * -1);
+  padding-inline: var(--page-pad);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--page-pad);
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: none;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--text-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tab svg {
+  width: 18px;
+  height: 18px;
+}
+.tab:hover {
+  color: var(--text-strong);
+}
+.tab[aria-selected="true"] {
+  color: var(--text-strong);
+}
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--red-text);
+}
+.tab:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--r-sm);
+}
+.count {
+  color: var(--text-faint);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dos o tres opciones que cambian lo que se ve en una tarjeta. */
+.segments {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--field);
+}
+.segments button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 16px;
+  border-radius: var(--r-pill);
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.segments button svg {
+  width: 16px;
+  height: 16px;
+}
+.segments button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text-strong);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}

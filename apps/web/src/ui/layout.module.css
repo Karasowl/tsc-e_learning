@@ -1,0 +1,355 @@
+/* Espacios entre piezas: se piden con gap, nunca con márgenes sueltos. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* Un botón mide lo suyo, no todo el ancho (para eso está `wide`). */
+:where(.stack) > :where([data-snug]) {
+  align-self: flex-start;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.row.top {
+  align-items: flex-start;
+}
+.row.between {
+  justify-content: space-between;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.row.tight {
+  flex-wrap: nowrap;
+}
+.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min)), 1fr));
+  min-width: 0;
+}
+.grid > *,
+.stack > * {
+  min-width: 0;
+}
+
+/* Contenido principal y una columna al lado. En el teléfono, una debajo de otra. */
+.split {
+  display: grid;
+  gap: var(--s-5);
+  align-items: start;
+}
+.split > * {
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) var(--side);
+    gap: var(--s-6);
+  }
+  .sticky {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+  }
+}
+
+.card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.flush {
+  padding: 0;
+  overflow: hidden;
+}
+.roomy {
+  padding: var(--s-6) var(--s-5);
+}
+@media (min-width: 768px) {
+  .roomy {
+    padding: var(--s-8);
+  }
+}
+.featured {
+  border-color: var(--red-line);
+  background: linear-gradient(var(--red-wash), var(--red-wash)), var(--card);
+}
+.sunken {
+  background: var(--bg-sunken);
+}
+.link {
+  color: inherit;
+  transition:
+    border-color var(--fast),
+    background-color var(--fast);
+}
+@media (hover: hover) {
+  .link:hover {
+    border-color: var(--line-field);
+    background-color: var(--card-hover);
+  }
+}
+
+.section {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.section > * {
+  min-width: 0;
+}
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  min-height: 36px;
+}
+.sectionHead h2,
+.sectionHead h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.sectionHead h2 svg,
+.sectionHead h3 svg {
+  width: 20px;
+  height: 20px;
+  color: var(--red-text);
+}
+.count {
+  color: var(--text-faint);
+  font-family: var(--font-body);
+  font-size: var(--size);
+  font-weight: 500;
+}
+.sectionLead {
+  max-width: 68ch;
+  margin-top: calc(var(--s-2) * -1);
+  color: var(--text-soft);
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  width: 100%;
+  margin-inline: auto;
+}
+.narrow {
+  max-width: 720px;
+}
+.normal {
+  max-width: 1080px;
+}
+.wide {
+  max-width: 1440px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+}
+.headerText {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin: -6px 0 2px -6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: var(--r-sm);
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.back:hover {
+  color: var(--text-strong);
+}
+.back svg {
+  width: 18px;
+  height: 18px;
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.lead {
+  max-width: 68ch;
+  margin-top: 6px;
+  color: var(--text-soft);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* Datos sueltos: nombre a la izquierda, valor a la derecha. */
+.facts {
+  display: grid;
+  gap: 0;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--s-4);
+  padding: 10px 0;
+}
+.facts > div + div {
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--text-soft);
+}
+.facts dd {
+  min-width: 0;
+  color: var(--text-strong);
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Renglones dentro de una tarjeta. */
+.list {
+  display: grid;
+}
+.list > li {
+  min-width: 0;
+}
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 60px;
+  padding: 12px var(--s-5);
+  color: var(--text);
+}
+.item > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-faint);
+}
+.itemText {
+  flex: 1;
+  min-width: 0;
+}
+.itemStatus {
+  flex: none;
+}
+/* En una columna angosta el estado baja en vez de aplastar el nombre. */
+.list > li {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .itemStatus {
+    display: none;
+  }
+}
+.itemStatusBelow {
+  display: none;
+}
+@container (max-width: 460px) {
+  .itemStatusBelow {
+    display: block;
+    margin-top: 6px;
+  }
+}
+.itemText strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.itemText small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+a.item,
+button.item {
+  transition: background-color var(--fast);
+}
+@media (hover: hover) {
+  a.item:hover,
+  button.item:hover {
+    background: var(--card-hover);
+  }
+}
+a.item:focus-visible,
+button.item:focus-visible {
+  outline-offset: -2px;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r);
+  background: var(--mute-wash);
+  color: var(--text-soft);
+}
+.tile svg {
+  width: 20px;
+  height: 20px;
+}
+.tileRed {
+  background: var(--red-wash);
+  color: var(--red-text);
+}
+.tileOk {
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.tileWarn {
+  background: var(--warn-wash);
+  color: var(--warn-text);
+}
+.tileBad {
+  background: var(--bad-wash);
+  color: var(--bad-text);
+}
+.tileInfo {
+  background: var(--info-wash);
+  color: var(--info-text);
+}
+
+.soft {
+  color: var(--text-soft);
+}
+.small {
+  font-size: var(--size-sm);
+}
+.strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}

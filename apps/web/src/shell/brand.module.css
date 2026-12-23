@@ -1,0 +1,43 @@
+/* El escudo es de un solo color: se recorta con su imagen y toma el del tema. */
+.shield {
+  display: inline-block;
+  flex: none;
+  width: calc(var(--height) * 1.347);
+  height: var(--height);
+  background: var(--brand);
+  mask: url("/brand/shield.png") center / contain no-repeat;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-strong);
+}
+.words {
+  display: grid;
+  line-height: 1;
+}
+.words strong {
+  font-family: var(--font-display);
+  font-size: 1.3125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.words small {
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.tall {
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+}
+.tall .words strong {
+  font-size: 2.25rem;
+}
+.tall .words small {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+}

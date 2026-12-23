@@ -1,0 +1,111 @@
+.dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  max-height: min(92dvh, 100dvh - var(--safe-top) - 12px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-width: 1px 0 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dialog:not([open]) {
+  display: none;
+}
+.dialog:focus {
+  outline: none;
+}
+.dialog::backdrop {
+  background: var(--scrim);
+}
+.dialog[open] {
+  animation: sheet var(--slow) var(--ease);
+}
+.dialog[open]::backdrop {
+  animation: fade var(--slow);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-2) var(--s-3) var(--s-5);
+}
+.head > div {
+  flex: 1;
+  min-width: 0;
+  padding-top: 8px;
+}
+.head p {
+  margin-top: 4px;
+  color: var(--text-soft);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s-1) var(--s-5) var(--s-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5) calc(var(--s-4) + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+}
+.foot > * {
+  flex: 1 1 auto;
+}
+
+@keyframes sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .dialog {
+    inset: 0;
+    width: calc(100% - 48px);
+    max-width: 560px;
+    max-height: min(86dvh, 860px);
+    margin: auto;
+    border-width: 1px;
+    border-radius: var(--r-lg);
+  }
+  .small {
+    max-width: 440px;
+  }
+  .large {
+    max-width: 880px;
+  }
+  .foot {
+    justify-content: flex-end;
+    padding-bottom: var(--s-4);
+  }
+  .foot > * {
+    flex: none;
+  }
+}
+/* Ventana que ocupa todo el teléfono, para trabajo largo. */
+@media (max-width: 639px) {
+  .large {
+    height: 100dvh;
+    max-height: calc(100dvh - var(--safe-top) - 8px);
+  }
+}
