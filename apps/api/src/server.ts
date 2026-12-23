@@ -133,7 +133,7 @@ export async function buildServer(
     origin: (origin, callback) => callback(null, !origin || allowedOrigin(origin)),
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-    exposedHeaders: ["Content-Disposition", "Retry-After"],
+    exposedHeaders: ["Content-Disposition", "Retry-After", "X-Session-Token"],
     // El navegador recuerda este permiso dos horas en vez de preguntar en cada petición.
     maxAge: 7200
   });

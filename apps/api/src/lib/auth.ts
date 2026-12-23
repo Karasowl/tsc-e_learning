@@ -25,7 +25,14 @@ type SessionPayload = {
   sub?: string;
   /** Versión de los accesos de la cuenta cuando se entregó este (ver User.tokenVersion). */
   v?: number;
+  /** Se abrió en un teléfono compartido. */
+  shared?: boolean;
+  iat?: number;
 };
+
+/** En un teléfono compartido la sesión dura un turno y no se renueva. */
+const SHARED_SESSION = "12h";
+const RENEW_AFTER_SECONDS = 24 * 60 * 60;
 
 /** Mientras no cambie la contraseña temporal, la persona solo puede llegar aquí. */
 const ALLOWED_BEFORE_PASSWORD_CHANGE = new Set(["/me", "/me/password", "/settings"]);
@@ -164,10 +171,27 @@ export function can(auth: { permissions: ReadonlySet<Permission> }, permission: 
 export function signSession(
   server: FastifyInstance,
   user: { id: string; tokenVersion: number },
-  options: { expiresIn?: string } = {}
+  options: { shared?: boolean } = {}
 ): string {
-  return server.jwt.sign(
-    { sub: user.id, v: user.tokenVersion },
-    options.expiresIn ? { expiresIn: options.expiresIn } : undefined
-  );
+  const payload = { sub: user.id, v: user.tokenVersion };
+  return options.shared
+    ? server.jwt.sign({ ...payload, shared: true }, { expiresIn: SHARED_SESSION })
+    : server.jwt.sign(payload);
+}
+
+/** Otra sesión del mismo tipo que la que trae, para después de cerrar las anteriores. */
+export function replaceSession(request: FastifyRequest, user: { id: string; tokenVersion: number }): string {
+  return signSession(request.server, user, { shared: readSession(request)?.shared === true });
+}
+
+/**
+ * Sesión con la fecha al día para quien sigue usando la app, o null si todavía no hace
+ * falta. Así nadie pierde su acceso a media capacitación por no haber salido y entrado.
+ */
+export function renewedSession(request: FastifyRequest): string | null {
+  const session = readSession(request);
+  if (!session || session.shared || Date.now() / 1000 - (session.iat ?? 0) < RENEW_AFTER_SECONDS) {
+    return null;
+  }
+  return signSession(request.server, { id: session.sub, tokenVersion: session.v ?? 0 });
 }

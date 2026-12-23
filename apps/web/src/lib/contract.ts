@@ -94,6 +94,8 @@ export type FileLink = { id: string; title: string; url: string; mimeType: strin
 // POST   /me/password        {currentPassword?, newPassword}     → {token}
 // POST   /me/logout-others                                       → {token}
 // Con mustChangePassword, todo lo demás regresa 403 PASSWORD_CHANGE_REQUIRED.
+// GET /me trae el encabezado X-Session-Token cuando la sesión lleva más de un día: la web
+// guarda esa en lugar de la anterior. En un teléfono compartido no se renueva.
 
 export const PASSWORD_MIN = 8;
 
