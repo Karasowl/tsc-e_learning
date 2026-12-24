@@ -20,7 +20,7 @@ cp .env.example .env
 ```
 
 ```bash
-pnpm prisma:generate && pnpm prisma:push && pnpm db:seed
+pnpm preparar
 ```
 
 ```bash
@@ -29,9 +29,10 @@ pnpm dev
 
 La web queda en `http://localhost:3000` y la API en `http://localhost:4000`.
 
-`pnpm db:seed` cuenta un año de una empresa inventada: cursos con sus exámenes, gente que aprobó, que
-reprobó y que va tarde, constancias, servicios y reportes. Tarda un par de minutos y solo escribe en
-una base vacía. Para empezar de nuevo, borrando lo que haya:
+`pnpm preparar` crea las tablas y siembra los datos de ejemplo: un año de una empresa inventada, con
+cursos y exámenes, gente que aprobó, que reprobó y que va tarde, constancias, servicios y reportes.
+Tarda dos o tres minutos y nunca escribe sobre una base con gente. Para empezar de nuevo, borrando lo
+que haya:
 
 ```bash
 pnpm db:seed --desde-cero

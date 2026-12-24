@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
+    "preparar": "pnpm prisma:generate && pnpm --filter \"./packages/*\" run build && pnpm prisma:push && pnpm db:seed",
     "dev": "pnpm -r --parallel dev",
     "dev:api": "pnpm --filter @tsc-capacita/api dev",
     "dev:web": "pnpm --filter @tsc-capacita/web dev",
