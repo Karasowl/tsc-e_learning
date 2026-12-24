@@ -31,6 +31,8 @@ export type AssignmentRequest = {
   serviceId?: string | null | undefined;
   /** Quién le dio la capacitación en sitio, que es quien firma la constancia. Sin indicar: quien asigna. */
   trainedById?: string | undefined;
+  /** Solo se retoma lo que estaba en pausa. Nadie lo pide de nuevo, y sigue siendo de quien lo asignó. */
+  resume?: boolean | undefined;
 };
 
 export type AssignmentResult = {
@@ -153,6 +155,7 @@ export async function applyAssignments(
 
   const toCreate: Prisma.EnrollmentCreateManyInput[] = [];
   const toRefresh: Array<{ userId: string; courseId: string }> = [];
+  const claimed: string[] = [];
   const news = new Map<string, Array<{ id: string; title: string; dueAt: Date | null }>>();
 
   for (const [key, request] of unique) {
@@ -167,6 +170,11 @@ export async function applyAssignments(
     // Quien ya tomó la capacitación de esta vuelta no la vuelve a esperar: su plazo corre desde hoy.
     const due = dueDates(course, request, trainedAt ?? (current?.trainedAt && !finished ? now : null), now);
     const trainedById = request.trainedById ?? options.assignedById;
+    // Lo había empezado por su cuenta y ahora sí se lo piden: desde hoy cuenta en su cumplimiento.
+    const asked = current?.assignedById === request.userId && options.assignedById !== request.userId && !request.resume;
+    if (current && asked) {
+      claimed.push(current.id);
+    }
 
     if (!current) {
       toCreate.push({
@@ -191,7 +199,7 @@ export async function applyAssignments(
           pauseReason: null,
           ...due,
           ...(trainedAt ? { trainedAt, trainedById } : {}),
-          assignedById: options.assignedById,
+          assignedById: request.resume ? current.assignedById : options.assignedById,
           serviceId: request.serviceId ?? current.serviceId
         }
       });
@@ -215,12 +223,13 @@ export async function applyAssignments(
       result.renewed += 1;
     } else {
       result.already += 1;
-      // Un servicio que pide un curso que la persona ya llevaba por su cuenta: se liga
-      // al servicio y se le pone plazo solo si no tenía.
-      if (current.status !== "COMPLETED" && request.serviceId && !current.serviceId) {
+      // Le piden un curso que ya llevaba por su cuenta: se liga al servicio, si es de uno, y se
+      // le pone plazo solo si no tenía.
+      const serviceId = current.serviceId ?? request.serviceId ?? null;
+      if (current.status !== "COMPLETED" && (asked || serviceId !== current.serviceId)) {
         await tx.enrollment.update({
           where: { id: current.id },
-          data: { serviceId: request.serviceId, ...(current.expiresAt || current.dueDays ? {} : due) }
+          data: { serviceId, ...(current.expiresAt || current.dueDays ? {} : due) }
         });
       }
       continue;
@@ -230,6 +239,9 @@ export async function applyAssignments(
     news.set(request.userId, mine);
   }
 
+  if (claimed.length > 0) {
+    await tx.enrollment.updateMany({ where: { id: { in: claimed } }, data: { assignedById: options.assignedById } });
+  }
   if (toCreate.length > 0) {
     await tx.enrollment.createMany({ data: toCreate, skipDuplicates: true });
     // Pudo tenerlo antes: sus clases vistas siguen guardadas y tienen que contar.
@@ -531,7 +543,7 @@ export async function syncCourse(
       .flat()
       .filter((request) => request.courseId === input.courseId)
       .map((request) => ({ ...request, ...dates.get(request.userId) })),
-    ...[...dates].map(([userId, due]) => ({ userId, courseId: input.courseId, ...due }))
+    ...[...dates].map(([userId, due]) => ({ userId, courseId: input.courseId, ...due, resume: true }))
   ];
   return applyAssignments(tx, requests, { assignedById: input.actorId, automatic: true, now: input.now });
 }

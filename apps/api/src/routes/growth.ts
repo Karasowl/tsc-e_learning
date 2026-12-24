@@ -107,8 +107,13 @@ export async function registerGrowthRoutes(server: FastifyInstance) {
         throw conflict("Tienes este curso en pausa. Pregúntale a tu supervisor.", "PAUSED");
       }
       // Lo que alguien adelanta por gusto no lleva plazo: nadie queda fuera de tiempo por querer crecer.
-      const dueDays = step.state === "NEXT" ? null : undefined;
-      await applyAssignments(tx, [{ userId, courseId, dueDays }], { assignedById: userId, notify: false, now });
+      // Queda a su nombre para no bajarle el cumplimiento. Lo de su puesto se lo pide TSC, aunque él lo abra.
+      const ahead = step.state === "NEXT";
+      await applyAssignments(tx, [{ userId, courseId, ...(ahead ? { dueDays: null } : {}) }], {
+        assignedById: ahead ? userId : null,
+        notify: false,
+        now
+      });
     });
     await closeExpiredAttempts(now, userId);
     const [course] = await learnerCourses(getPrisma(), { userId, courseId, now });

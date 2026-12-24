@@ -267,7 +267,7 @@ export async function courseEditor(auth: AuthContext, courseId: string): Promise
     })),
     prerequisites: course.prerequisites.map((item) => courseRef(item.requires)),
     services: course.serviceCourses.map((item) => serviceRef(item.service)),
-    people: countsOf(people, courseId).assigned,
+    people: countsOf(people, courseId).enrolled,
     checklist,
     canEdit,
     canPublish: canEdit && can(auth, "COURSES_PUBLISH")

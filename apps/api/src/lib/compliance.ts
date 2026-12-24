@@ -4,6 +4,8 @@
  * otro.
  *
  *  - No cuentan las asignaciones en pausa ni las cuentas dadas de baja.
+ *  - Lo que alguien adelanta por su cuenta cuenta hasta que lo acredita: querer crecer no
+ *    le baja el número.
  *  - Está acreditado quien tiene vigente el curso, aunque ya lo esté renovando.
  *  - En un servicio se cuenta a cada persona que trabaja ahí por cada curso publicado que
  *    el servicio le pide según su puesto, lo tenga asignado o no: lo que nadie le ha
@@ -28,20 +30,41 @@ import {
 
 export type Counts = { assigned: number; accredited: number };
 export type TrainingCounts = Counts & {
+  /** Los que lo llevan, también quien lo adelanta por su cuenta. */
+  enrolled: number;
   /** Se les pasó el plazo, esperen o no refuerzo. */
   overdue: number;
   reinforcement: number;
 };
 
-const NONE: TrainingCounts = { assigned: 0, accredited: 0, overdue: 0, reinforcement: 0 };
+const NONE: TrainingCounts = { assigned: 0, accredited: 0, enrolled: 0, overdue: 0, reinforcement: 0 };
 
 export function toCompliance(counts: Counts, light: OrgSettings["light"]): Compliance {
   const percent = compliancePercent(counts.accredited, counts.assigned);
   return { assigned: counts.assigned, accredited: counts.accredited, percent, light: trafficLight(percent, light) };
 }
 
-/** Asignaciones que cuentan para los números. */
-export const countedEnrollments: Prisma.EnrollmentWhereInput = {
+/**
+ * Lo que la persona tiene que acreditar. Deja fuera lo que ella misma empezó sin que nadie se lo
+ * pidiera (POST /me/growth/start), mientras no lo acredite. Si después se lo pide TSC, su servicio o
+ * su puesto, applyAssignments cambia quién lo asignó y ya cuenta.
+ */
+export function expectedWhere(now: Date): Prisma.EnrollmentWhereInput {
+  const { userId } = getPrisma().enrollment.fields;
+  return {
+    OR: [
+      { assignedById: null },
+      { assignedById: { not: { equals: userId } } },
+      { serviceId: { not: null } },
+      { expiresAt: { not: null } },
+      { dueDays: { not: null } },
+      accreditedWhere(now)
+    ]
+  };
+}
+
+/** Asignaciones abiertas o terminadas de cuentas vigentes. */
+const countedEnrollments: Prisma.EnrollmentWhereInput = {
   status: { not: "SUSPENDED" },
   user: { status: { not: "DISABLED" } }
 };
@@ -63,8 +86,9 @@ export async function countBy(
       where: { AND: [countedEnrollments, where, extra] },
       _count: { _all: true }
     });
-  const [assigned, accredited, overdue, reinforcement] = await Promise.all([
+  const [enrolled, assigned, accredited, overdue, reinforcement] = await Promise.all([
     group({}),
+    group(expectedWhere(now)),
     group(accreditedWhere(now)),
     group(overdueWhere(now)),
     group(trainingStatusWhere("REINFORCEMENT", now))
@@ -77,6 +101,7 @@ export async function countBy(
       result.set(row[field], counts);
     }
   };
+  add(enrolled, "enrolled");
   add(assigned, "assigned");
   add(accredited, "accredited");
   add(overdue, "overdue");
@@ -96,14 +121,15 @@ export async function countAll(
   const prisma = getPrisma();
   const count = (extra: Prisma.EnrollmentWhereInput) =>
     prisma.enrollment.count({ where: { AND: [countedEnrollments, where, extra] } });
-  const [assigned, accredited, overdue, reinforcement, people] = await Promise.all([
+  const [enrolled, assigned, accredited, overdue, reinforcement, people] = await Promise.all([
     count({}),
+    count(expectedWhere(now)),
     count(accreditedWhere(now)),
     count(overdueWhere(now)),
     count(trainingStatusWhere("REINFORCEMENT", now)),
     prisma.enrollment.groupBy({ by: ["userId"], where: { AND: [countedEnrollments, where] } })
   ]);
-  return { assigned, accredited, overdue, reinforcement, people: people.length };
+  return { assigned, accredited, enrolled, overdue, reinforcement, people: people.length };
 }
 
 // ---------------------------------------------------------------------------

@@ -71,7 +71,7 @@ export async function courseAdminRows(
       updatedAt: iso(course.updatedAt),
       lessons: course._count.lessons,
       questions: course.quizzes.reduce((sum, quiz) => sum + quiz._count.questions, 0),
-      people: mine.assigned,
+      people: mine.enrolled,
       compliance: toCompliance(mine, settings.light),
       serviceNames: course.serviceCourses.map((item) => item.service.name),
       pending: pendingCount(checklists.get(course.id)),

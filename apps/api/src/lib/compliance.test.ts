@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startApp } from "../test/harness.js";
+import { applyAssignments } from "./assignments.js";
 import { countAll, countBy, countsOf, courseAppliesTo, mergeServices, serviceStats, toCompliance } from "./compliance.js";
+import { transaction } from "./notify.js";
+import { trainingFilter } from "./people.js";
 
 test("el semáforo sale del porcentaje", () => {
   const light = { green: 90, yellow: 86 };
@@ -82,9 +85,43 @@ if (app) {
     await app.enroll(people[1]!.id, course.id, { reinforcementPending: true, expiresAt: past });
     await app.enroll(people[2]!.id, course.id, { status: "SUSPENDED" });
     await app.enroll(people[3]!.id, course.id, { expiresAt: past });
-    const expected = { assigned: 2, accredited: 1, overdue: 1, reinforcement: 1 };
+    const expected = { assigned: 2, accredited: 1, enrolled: 2, overdue: 1, reinforcement: 1 };
     assert.deepEqual(countsOf(await countBy("courseId", { courseId: course.id }, now), course.id), expected);
     assert.deepEqual(await countAll({ courseId: course.id }, now), { ...expected, people: 2 });
-    assert.deepEqual(countsOf(new Map(), "nadie"), { assigned: 0, accredited: 0, overdue: 0, reinforcement: 0 });
+    assert.deepEqual(countsOf(new Map(), "nadie"), { assigned: 0, accredited: 0, enrolled: 0, overdue: 0, reinforcement: 0 });
+  });
+
+  test("lo que alguien adelanta por su cuenta cuenta hasta que lo acredita o se lo piden", async () => {
+    const [asked, extra] = [await app.course(), await app.course()];
+    const [guard, boss] = [await app.user(), await app.user({ roles: ["ADMIN"] })];
+    await app.enroll(guard.id, asked.id, { status: "COMPLETED", accreditedAt: past, assignedById: boss.id });
+    const { id } = await app.enroll(guard.id, extra.id, { assignedById: guard.id });
+    const mine = async () => {
+      const counts = countsOf(await countBy("userId", { userId: guard.id }, now), guard.id);
+      const people = (filter: "READY" | "NONE") =>
+        app.prisma.user.count({ where: { AND: [{ id: guard.id }, trainingFilter(filter, now)] } });
+      const all = await countAll({ userId: guard.id }, now);
+      assert.deepEqual([all.assigned, all.accredited, all.enrolled], [counts.assigned, counts.accredited, counts.enrolled]);
+      return [counts.accredited, counts.assigned, counts.enrolled, await people("READY")];
+    };
+    const ask = (request: { dueDays?: number; resume?: boolean }) =>
+      transaction((tx) =>
+        applyAssignments(tx, [{ userId: guard.id, courseId: extra.id, ...request }], { assignedById: boss.id, notify: false, now })
+      );
+    assert.deepEqual(await mine(), [1, 1, 2, 1]);
+
+    // Ponerlo en pausa y retomarlo no lo vuelve obligatorio.
+    await app.prisma.enrollment.update({ where: { id }, data: { status: "SUSPENDED", pauseReason: "MANUAL" } });
+    await ask({ resume: true });
+    assert.deepEqual(await mine(), [1, 1, 2, 1]);
+
+    await app.prisma.enrollment.update({ where: { id }, data: { status: "COMPLETED", accreditedAt: past } });
+    assert.deepEqual(await mine(), [2, 2, 2, 1]);
+
+    await app.prisma.enrollment.update({ where: { id }, data: { status: "ACTIVE", accreditedAt: null } });
+    await ask({ dueDays: 5 });
+    assert.deepEqual(await mine(), [1, 2, 2, 0]);
+    const taken = await app.prisma.enrollment.findUniqueOrThrow({ where: { id } });
+    assert.deepEqual([taken.assignedById, taken.dueDays], [boss.id, 5]);
   });
 }

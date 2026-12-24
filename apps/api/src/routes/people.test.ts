@@ -349,7 +349,7 @@ if (app) {
     assert.equal([one, two].filter((answer) => answer.status === 200).length, 1);
     assert.equal([one, two].find((answer) => answer.status !== 200)!.body.code, "LAST_SUPERADMIN");
     assert.equal(await prisma.user.count({ where: { status: "ACTIVE", roles: { some: { role: "SUPERADMIN" } } } }), 1);
-    await prisma.user.update({ where: { id: root.id }, data: { roles: { deleteMany: {}, create: { role: "SUPERADMIN" } }, status: "ACTIVE" } });
+    await prisma.user.update({ where: { id: root.id }, data: { roles: { deleteMany: {}, create: { role: "SUPERADMIN" } }, status: "ACTIVE", tokenVersion: 0 } });
 
     // Un instructor sí lo administra quien tiene ese permiso.
     const people = await app.user({ roles: ["ADMIN"], permissions: ["PEOPLE_VIEW", "PEOPLE_MANAGE"] });

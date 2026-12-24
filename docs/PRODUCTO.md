@@ -95,6 +95,8 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
   lo que ese servicio le pide.
 - Si la constancia de un curso caduca, se puede renovar desde antes. La acreditación anterior
   sigue valiendo hasta su fecha.
+- Lo que alguien adelanta por su cuenta cuenta en su cumplimiento hasta que lo acredita. Si
+  después se lo pide TSC, su servicio o su puesto, cuenta desde ese día.
 - Cumplimiento es acreditados entre asignados, sin contar pausas ni bajas, y se redondea hacia
   abajo. Verde desde 90%, amarillo desde 86% y rojo por debajo. Se ajusta en Ajustes.
 

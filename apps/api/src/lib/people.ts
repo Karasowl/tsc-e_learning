@@ -4,7 +4,7 @@ import { getPrisma } from "@tsc-capacita/db";
 import { z } from "zod";
 import type { PersonRow } from "../contract.js";
 import { can, isSuperAdmin, type AuthContext } from "./auth.js";
-import { countBy, countsOf, overdueWhere, toCompliance } from "./compliance.js";
+import { countBy, countsOf, expectedWhere, overdueWhere, toCompliance } from "./compliance.js";
 import { forbidden, notFound } from "./http.js";
 import {
   canManageAccount,
@@ -80,9 +80,9 @@ export async function personRows(people: PersonRowData[], now: Date): Promise<Pe
 
 export const TRAINING_FILTERS = ["OVERDUE", "REINFORCEMENT", "READY", "NONE"] as const;
 
-/** Personas según cómo van. Cuenta lo mismo que PersonRow.training: ni pausas ni cuentas suspendidas. */
+/** Personas según cómo van. Cuenta lo mismo que PersonRow.training: ver compliance.ts. */
 export function trainingFilter(filter: (typeof TRAINING_FILTERS)[number], now: Date): Prisma.UserWhereInput {
-  const counted: Prisma.EnrollmentWhereInput = { status: { not: "SUSPENDED" } };
+  const counted: Prisma.EnrollmentWhereInput = { AND: [{ status: { not: "SUSPENDED" } }, expectedWhere(now)] };
   const enrollments = {
     OVERDUE: { some: overdueWhere(now) },
     REINFORCEMENT: { some: trainingStatusWhere("REINFORCEMENT", now) },

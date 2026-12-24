@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CourseCard, Growth, MyCertificates, SessionRow } from "../contract.js";
+import { syncPeople } from "../lib/assignments.js";
 import { BADGES } from "../lib/gamification.js";
+import { transaction } from "../lib/notify.js";
 import { endOfLocalDay, formatLongDate } from "../lib/time.js";
 import { startApp } from "../test/harness.js";
 
@@ -184,7 +186,16 @@ if (app) {
     // Lo que su puesto ya le pide sí lleva el plazo del curso.
     assert.equal((await start(mine.id)).body.dueAt, endOfLocalDay(new Date(), 15).toISOString());
     assert.equal(await prisma.enrollment.count({ where: { userId: guard.id } }), 2);
-    assert.equal(await prisma.notification.count(), 0);
+    // Solo lo de su puesto entra en su cumplimiento. Al subir de puesto, lo que adelantó se le pide.
+    assert.equal((await app.as(guard).get("/me/home")).body.summary.assigned, 1);
+    const ahead = { userId_courseId: { userId: guard.id, courseId: next.id } };
+    assert.equal((await prisma.enrollment.findUniqueOrThrow({ where: ahead })).assignedById, guard.id);
+    const promoted = await app.user({ jobProfileId: chiefJob!.id });
+    await prisma.enrollment.create({ data: { userId: promoted.id, courseId: next.id, assignedById: promoted.id } });
+    await transaction((tx) => syncPeople(tx, { userIds: [promoted.id], actorId: null, now: new Date() }));
+    const asked = await prisma.enrollment.findUniqueOrThrow({ where: { userId_courseId: { userId: promoted.id, courseId: next.id } } });
+    assert.deepEqual([asked.assignedById, asked.dueDays], [null, 15]);
+    assert.equal(await prisma.notification.count({ where: { userId: guard.id } }), 0);
     const { path }: Growth = (await app.as(guard).get("/me/growth")).body;
     assert.deepEqual(path[1]!.courses.map((course) => [course.title, course.assigned]), [["Manejo de personal", true]]);
 

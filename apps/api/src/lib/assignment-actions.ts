@@ -113,7 +113,7 @@ const ACTIONS: Record<AssignmentAction, (tx: Db, rows: Target[], input: ActionIn
     const open = suspended.filter((row) => row.completedAt === null && isCurrent(row));
     await applyAssignments(
       tx,
-      open.map((row) => ({ userId: row.user.id, courseId: row.course.id, ...dueAfterPause(row, now) })),
+      open.map((row) => ({ userId: row.user.id, courseId: row.course.id, ...dueAfterPause(row, now), resume: true })),
       { assignedById: auth.userId, now }
     );
     return { done: [...finished, ...open], paused: [] };
