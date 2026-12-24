@@ -76,7 +76,7 @@ const ruleText = (rule: NotificationRule) =>
   `${EMAIL_EVENT_LABELS[rule.eventType]} a ${listText(rule.recipients)}, ${rule.enabled ? "encendida" : "apagada"}`;
 
 const note = (request: FastifyRequest, auth: AuthContext, action: AuditActionName, rule: NotificationRule, summary: string) =>
-  logAdminAction({ actorId: auth.userId, action, summary, targetType: "email-rule", targetId: rule.id, logger: request.log });
+  logAdminAction({ actorId: auth.userId, action, summary, targetType: "EMAIL_RULE", targetId: rule.id, logger: request.log });
 
 export async function registerEmailRoutes(server: FastifyInstance) {
   server.get("/email-rules", async (request): Promise<EmailRule[]> => {

@@ -50,6 +50,9 @@ if (app) {
       targetId: null
     });
 
+    // Lo que guardaron las versiones anteriores se lee igual que lo de hoy.
+    assert.deepEqual(all.items.map((row) => row.targetType), [null, "COURSE", null, "USER"]);
+
     // En lo que pasó, en quién lo hizo y en los dos a la vez, sin acentos.
     assert.deepEqual(await summaries("?search=pena"), ["Asignó Bitácora a Luis Peña"]);
     assert.equal((await find("?search=NUNEZ")).total, 2);

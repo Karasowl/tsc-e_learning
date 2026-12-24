@@ -175,7 +175,7 @@ const note = (request: FastifyRequest, auth: AuthContext, row: AnnouncementData,
     actorId: auth.userId,
     action,
     summary,
-    targetType: "announcement",
+    targetType: "ANNOUNCEMENT",
     targetId: row.id,
     metadata: { before: { title: before.title, body: before.body }, after: { title: row.title, body: row.body } },
     logger: request.log

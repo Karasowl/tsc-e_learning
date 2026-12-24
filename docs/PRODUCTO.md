@@ -85,6 +85,8 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 - En pausa cierra el curso, sin borrar nada y sin contar en el cumplimiento.
 - Entrar a un servicio asigna los cursos que ese servicio pide para su puesto. Salir pone en
   pausa lo que no se ha acreditado, y volver lo retoma con los días que le quedaban.
+- Archivar un curso pone en pausa a quien no lo ha terminado y lo quita de su lista. Quien ya
+  acreditó conserva su constancia. Al volver a publicarlo cada quien retoma donde iba.
 - Lo que una persona pone en pausa solo lo retoma otra persona.
 - Una persona puede trabajar en varios servicios. Está lista para uno cuando tiene al día todo
   lo que ese servicio le pide.
@@ -109,6 +111,10 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 - Se elige cliente, servicios, periodo y qué bloques se incluyen. De costumbre lleva nombre,
   puesto, curso, fecha, folio y vigencia.
 - Calificaciones, pendientes y personas en refuerzo solo aparecen si alguien los enciende.
+- Puede llevar un plan de trabajo escrito por TSC, para presentar lo pendiente con lo que se
+  va a hacer y cuándo.
+- Los apartados sin movimiento no salen, y de lo pendiente se dice cuántos siguen dentro de su
+  plazo.
 - Se revisa antes de guardarlo. Al guardarse, los números quedan fijos y se registra quién lo
   preparó y cuándo se mandó.
 

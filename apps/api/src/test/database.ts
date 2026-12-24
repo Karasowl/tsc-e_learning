@@ -90,3 +90,19 @@ export async function copyDatabase(admin: PrismaClient, name: string, template: 
     }
   }
 }
+
+/**
+ * Borra una base desechable. Si justo la está limpiando el servidor hay que esperar un momento,
+ * y si no se puede se queda ahí: una prueba que pasó no se da por fallida por eso.
+ */
+export async function dropDatabase(admin: PrismaClient, name: string): Promise<void> {
+  for (let attempt = 1; attempt <= 20; attempt += 1) {
+    try {
+      await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    }
+  }
+  console.warn(`Quedó sin borrar la base de pruebas ${name}`);
+}

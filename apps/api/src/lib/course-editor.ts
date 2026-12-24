@@ -109,7 +109,7 @@ async function noteEdit(auth: AuthContext, course: OpenedCourse): Promise<void> 
       actorId: auth.userId,
       action: "COURSE_UPDATED",
       summary: `Hizo cambios al contenido de "${course.title}".`,
-      targetType: "course",
+      targetType: "COURSE",
       targetId: course.id,
       metadata: { edits: true }
     });

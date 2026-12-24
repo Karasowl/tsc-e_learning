@@ -635,6 +635,7 @@ export type ReinforcementRow = {
 export type ReinforcementDetail = ReinforcementRow & {
   history: AttemptRow[];
   previous: Array<{ id: string; resolvedAt: IsoDate; resolvedByName: string | null; method: ReinforcementMethod | null; notes: string | null }>;
+  /** Vacío para quien reprobó un curso de otra persona: todavía va a presentar ese examen. */
   wrongQuestions: Array<{ prompt: string; topic: string | null; given: string; expected: string; explanation: string | null }>;
   lessons: Array<{ id: string; title: string }>;
   assignees: PersonRef[];
@@ -1059,8 +1060,8 @@ export type SurveySummary = {
 // POST   /admin/courses/:id/request-review {note?}  [personal] → CourseEditor
 // POST   /admin/courses/:id/return {note}       [COURSES_PUBLISH]  → CourseEditor (regresa a borrador con comentario)
 // POST   /admin/courses/:id/unpublish           [COURSES_PUBLISH]  → CourseEditor
-// POST   /admin/courses/:id/archive  [personal] → CourseEditor
-// POST   /admin/courses/:id/restore  [personal] → CourseEditor (de archivado a borrador)
+// POST   /admin/courses/:id/archive  [personal] → CourseEditor (quien no lo ha terminado queda en pausa)
+// POST   /admin/courses/:id/restore  [personal] → CourseEditor (de archivado a borrador; al publicarlo cada quien retoma)
 // POST   /admin/courses/:id/duplicate {title?}  [COURSES_CREATE]   → 201 CourseEditor
 // DELETE /admin/courses/:id  [personal] → Ok   409 si alguien lo tiene asignado
 // PUT    /admin/courses/:id/order {modules: Array<{id, lessonIds}>}  [personal] → CourseEditor   409 OUTDATED (cambió mientras se ordenaba)
@@ -1580,6 +1581,22 @@ export type SuperadminDashboard = AdminDashboard & {
   status: SystemStatus;
 };
 
+/** De qué habla un renglón de la bitácora, para poder abrirlo. */
+export type AuditTarget =
+  | "USER"
+  | "COURSE"
+  | "ENROLLMENT"
+  | "SESSION"
+  | "CLIENT"
+  | "SERVICE"
+  | "JOB_PROFILE"
+  | "CLIENT_REPORT"
+  | "SIGNATORY"
+  | "CERTIFICATE_TEMPLATE"
+  | "ANNOUNCEMENT"
+  | "EMAIL_RULE"
+  | "SETTINGS";
+
 export type AuditRow = {
   id: string;
   date: IsoDate;
@@ -1587,7 +1604,7 @@ export type AuditRow = {
   action: string;
   actionLabel: string;
   summary: string;
-  targetType: string | null;
+  targetType: AuditTarget | null;
   targetId: string | null;
 };
 

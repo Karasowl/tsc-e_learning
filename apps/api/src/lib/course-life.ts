@@ -32,7 +32,7 @@ const STATUS_TEXT: Record<CourseStatus, string> = {
 
 /** Anota en la bitácora algo que le pasó a un curso. */
 export const logCourse = (auth: AuthContext, courseId: string, action: AuditActionName, summary: string) =>
-  logAdminAction({ actorId: auth.userId, action, summary, targetType: "course", targetId: courseId });
+  logAdminAction({ actorId: auth.userId, action, summary, targetType: "COURSE", targetId: courseId });
 
 const editorPath = (courseId: string) => `/gestion/cursos/${courseId}`;
 

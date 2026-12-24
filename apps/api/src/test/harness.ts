@@ -22,7 +22,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import type { Permission, Prisma, PrismaClient, QuestionType, Role } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
-import { LOCAL_DATABASE, adminClient, copyDatabase, isLocal, tablesTemplate, withDatabase } from "./database.js";
+import { LOCAL_DATABASE, adminClient, copyDatabase, dropDatabase, isLocal, tablesTemplate, withDatabase } from "./database.js";
 
 export type TestUser = { id: string; displayName: string; token: string };
 
@@ -79,7 +79,7 @@ async function createApp(admin: PrismaClient, url: string, name: string) {
   after(async () => {
     await server.close();
     await prisma.$disconnect();
-    await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await dropDatabase(admin, name);
     await admin.$disconnect();
     await rm(storageRoot, { recursive: true, force: true });
   });

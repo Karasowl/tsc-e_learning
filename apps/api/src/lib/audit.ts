@@ -4,7 +4,7 @@
  */
 import { getPrisma } from "@tsc-capacita/db";
 import type { Prisma } from "@prisma/client";
-import type { AuditRow } from "../contract.js";
+import type { AuditRow, AuditTarget } from "../contract.js";
 
 /** Cada acción y cómo se lee en la bitácora. */
 export const AUDIT_ACTIONS = {
@@ -58,6 +58,28 @@ export const AUDIT_ACTIONS = {
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTIONS;
 
+const AUDIT_TARGETS: Record<AuditTarget, true> = {
+  USER: true,
+  COURSE: true,
+  ENROLLMENT: true,
+  SESSION: true,
+  CLIENT: true,
+  SERVICE: true,
+  JOB_PROFILE: true,
+  CLIENT_REPORT: true,
+  SIGNATORY: true,
+  CERTIFICATE_TEMPLATE: true,
+  ANNOUNCEMENT: true,
+  EMAIL_RULE: true,
+  SETTINGS: true
+};
+
+/** Las versiones anteriores lo guardaban en minúsculas, y algunas cosas ya no se anotan así. */
+function readTarget(stored: string | null): AuditTarget | null {
+  const name = (stored ?? "").toUpperCase().replaceAll("-", "_");
+  return name in AUDIT_TARGETS ? (name as AuditTarget) : null;
+}
+
 export const auditSelect = {
   id: true,
   createdAt: true,
@@ -76,7 +98,7 @@ export function auditRow(row: Prisma.AuditEventGetPayload<{ select: typeof audit
     action: row.action,
     actionLabel: (AUDIT_ACTIONS as Record<string, string>)[row.action] ?? "Otro cambio",
     summary: row.summary,
-    targetType: row.targetType,
+    targetType: readTarget(row.targetType),
     targetId: row.targetId
   };
 }
@@ -100,7 +122,7 @@ export async function logAdminAction(input: {
   actorId: string | null;
   action: AuditActionName;
   summary: string;
-  targetType?: string;
+  targetType?: AuditTarget;
   targetId?: string;
   metadata?: Prisma.InputJsonValue;
   logger?: AuditLogger;

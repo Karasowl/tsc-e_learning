@@ -123,7 +123,8 @@ if (app) {
     assert.deepEqual([await state(done), await listed(done)], [["COMPLETED", null], 1]);
     assert.equal((await history(course.id)).at(-1), 'Archivó "Extintores", que estaba publicado. Quedó en pausa para 3 colaboradores.');
     // Mientras estaba archivado salió del servicio que lo pedía.
-    await app.as(admin).put(`/people/${moved.id}`, { serviceId: null });
+    assert.equal((await app.as(admin).put(`/people/${moved.id}`, { name: moved.displayName, serviceId: null })).status, 200);
+    assert.deepEqual(await state(moved), ["SUSPENDED", "LEFT_SERVICE"]);
 
     await step("restore");
     assert.deepEqual(await state(halfway), ["SUSPENDED", "COURSE_ARCHIVED"]);
