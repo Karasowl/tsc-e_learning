@@ -14,7 +14,7 @@ import { cp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import webPush from "web-push";
+import { generateVAPIDKeys } from "web-push";
 import { localDayKey } from "../src/lib/time.js";
 import { LOCAL_DATABASE, SCHEMA_FILE, adminClient, copyDatabase, ensureTemplate, isLocal, shortHash, tablesTemplate, withDatabase } from "../src/test/database.js";
 
@@ -73,7 +73,7 @@ await admin.$disconnect();
 await rm(files, { recursive: true, force: true });
 await cp(templateFiles, files, { recursive: true });
 
-const push = webPush.generateVAPIDKeys();
+const push = generateVAPIDKeys();
 Object.assign(process.env, {
   NODE_ENV: "development",
   API_PORT: String(port),
