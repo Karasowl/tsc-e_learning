@@ -32,6 +32,9 @@ if (app) {
       courseId: course.id,
       publish: true
     };
+    // Antes de publicar se sabe a cuántas personas les va a llegar.
+    const reach = await app.as(teacher).get(`/announcements/reach?scope=COURSE&courseId=${course.id}`);
+    assert.deepEqual([reach.status, reach.body], [200, { people: 3 }]);
     // Doble toque en Publicar.
     const [first, second] = await Promise.all([1, 2].map(() => app.as(teacher).post("/announcements", input)));
     assert.deepEqual([first!.status, second!.status], [201, 201]);
@@ -144,6 +147,15 @@ if (app) {
     assert.equal((await send(teacher, { scope: "COURSE" })).body.fields.courseId, "Elige un curso.");
     assert.equal((await send(teacher, { scope: "SERVICE" })).body.fields.serviceId, "Elige un servicio.");
     assert.equal((await send(here, { scope: "COURSE", courseId: mine.id })).status, 403);
+
+    // Preguntar a cuántos les llegaría obedece las mismas reglas que publicar.
+    const reach = (user: TestUser, query: string) => app.as(user).get(`/announcements/reach?${query}`);
+    assert.equal((await reach(teacher, "scope=GLOBAL")).status, 403);
+    assert.equal((await reach(teacher, `scope=SERVICE&serviceId=${foreign.id}`)).status, 404);
+    assert.equal((await reach(teacher, "scope=SERVICE")).body.fields.serviceId, "Elige un servicio.");
+    assert.equal((await reach(here, "scope=GLOBAL")).status, 403);
+    assert.deepEqual((await reach(teacher, `scope=SERVICE&serviceId=${guarded.id}`)).body, { people: 2 });
+    assert.deepEqual((await reach(admin, "scope=GLOBAL")).body, { people: await prisma.user.count({ where: { status: "ACTIVE" } }) });
 
     const sent = await send(teacher, { scope: "SERVICE", serviceId: guarded.id });
     assert.deepEqual([sent.status, sent.body.scopeLabel, sent.body.reached], [201, "Torre Sur", 2]);

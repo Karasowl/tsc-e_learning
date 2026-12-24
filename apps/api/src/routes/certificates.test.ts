@@ -291,6 +291,14 @@ if (app) {
     assert.deepEqual(await list("search=zamudio&stage=ISSUED"), [c.id]);
     assert.deepEqual(await list("search=zamudio&status=REVOKED"), [b.id]);
 
+    // Cuántas hay en cada paso no cambia con el paso que se está viendo, y sí con lo demás.
+    const counts = async (query: string) => (await as(admin).get(`/certificates?${query}`)).body.counts;
+    const all = { ISSUED: 1, PRINTED: 0, SIGNED: 0, DELIVERED: 1, REVOKED: 1 };
+    assert.deepEqual(await counts("search=zamudio"), all);
+    assert.deepEqual(await counts("search=zamudio&stage=PRINTED"), all);
+    const inCourse = await as(admin).get(`/certificates?courseId=${access.id}&status=REVOKED`);
+    assert.deepEqual([inCourse.body.total, inCourse.body.counts], [1, { ...all, ISSUED: 0 }]);
+
     const page = await as(admin).get("/certificates?search=zamudio&pageSize=2&page=2");
     assert.deepEqual([page.body.total, page.body.page, page.body.items.length], [3, 2, 1]);
     // Quien está a cargo del servicio ve la de su gente.
@@ -371,10 +379,11 @@ if (app) {
     const left = await graduate(course.id, "Rita Soto");
     await prisma.user.update({ where: { id: left.id }, data: { status: "DISABLED" } });
 
-    const pending = async (): Promise<string[]> => {
+    const waitingFor = async (): Promise<PendingCertificate[]> => {
       const { body } = await as(admin).get("/certificates/pending");
-      return body.filter((row: PendingCertificate) => row.course.id === course.id || row.course.id === off.id).map((row: PendingCertificate) => row.person.name);
+      return body.filter((row: PendingCertificate) => row.course.id === course.id || row.course.id === off.id);
     };
+    const pending = async () => (await waitingFor()).map((row) => row.person.name);
     assert.deepEqual(await pending(), ["Mara Gil", "Noé Lira"]);
 
     const first = await issue(admin, renewing, course.id);
@@ -386,7 +395,11 @@ if (app) {
     );
     assert.deepEqual(await pending(), ["Mara Gil"]);
     await as(admin).post(`/certificates/${first.id}/revoke`, { reason: "Nombre equivocado" });
-    assert.deepEqual(await pending(), ["Mara Gil", "Noé Lira"]);
+    // Se dice por qué se le revocó, para que no salga otra igual sin haberlo corregido.
+    assert.deepEqual(
+      (await waitingFor()).map((row) => [row.person.name, row.revoked?.folio, row.revoked?.reason]),
+      [["Mara Gil", undefined, undefined], ["Noé Lira", first.folio, "Nombre equivocado"]]
+    );
     await issue(admin, renewing, course.id);
     await issue(admin, waiting, course.id);
     assert.deepEqual(await pending(), []);
@@ -395,7 +408,8 @@ if (app) {
       where: { id: enrollment.id },
       data: { status: "COMPLETED", completedAt: new Date(), accreditedAt: new Date() }
     });
-    assert.deepEqual(await pending(), ["Noé Lira"]);
+    // Aquella revocada era de la acreditación anterior.
+    assert.deepEqual((await waitingFor()).map((row) => [row.person.name, row.revoked]), [["Noé Lira", null]]);
     await issue(admin, renewing, course.id);
     const all = (await as(admin).get("/certificates?search=noe%20lira")).body.items as CertificateRow[];
     assert.deepEqual(all.map((row) => [row.status, row.current]), [["ISSUED", true], ["ISSUED", false], ["REVOKED", false]]);

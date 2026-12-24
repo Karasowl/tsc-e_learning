@@ -404,6 +404,10 @@ export async function certificateCards(rows: CertificateData[], now: Date): Prom
   return rows.map((row) => toCard(row, now, latest));
 }
 
+/** El último paso que dio el papel. */
+export const certificateStage = (row: Pick<CertificateData, "printedAt" | "signedAt" | "deliveredAt">): CertificateRow["stage"] =>
+  row.deliveredAt ? "DELIVERED" : row.signedAt ? "SIGNED" : row.printedAt ? "PRINTED" : "ISSUED";
+
 /** Como las ve TSC: con la persona, el servicio y en qué va el papel. */
 export async function certificateRows(rows: CertificateData[], now: Date): Promise<CertificateRow[]> {
   const issuerIds = [...new Set(rows.flatMap((row) => (row.issuedById ? [row.issuedById] : [])))];
@@ -419,7 +423,7 @@ export async function certificateRows(rows: CertificateData[], now: Date): Promi
       ...toCard(row, now, latest),
       person: { ...personRef(row.user), employeeCode: row.user.employeeCode },
       service: currentServiceRef(row.user),
-      stage: row.deliveredAt ? "DELIVERED" : row.signedAt ? "SIGNED" : row.printedAt ? "PRINTED" : "ISSUED",
+      stage: certificateStage(row),
       printedAt: isoOrNull(row.printedAt),
       signedAt: isoOrNull(row.signedAt),
       deliveredAt: isoOrNull(row.deliveredAt),

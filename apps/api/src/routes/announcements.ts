@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { AnnouncementItem, AnnouncementRow, Ok, Page } from "../contract.js";
+import type { AnnouncementItem, AnnouncementReach, AnnouncementRow, Ok, Page } from "../contract.js";
 import { announcementAudience, announcementItem, announcementSelect, announcementsFor, RECENT, type AnnouncementData } from "../lib/announcements.js";
 import { logAdminAction, type AuditActionName } from "../lib/audit.js";
 import { authenticate, authorize, isAdmin, type AuthContext } from "../lib/auth.js";
@@ -26,6 +26,7 @@ const announcementInput = z.object({
   serviceId: z.string().max(60).nullish(),
   publish: z.boolean()
 });
+const reachQuery = announcementInput.pick({ scope: true, courseId: true, serviceId: true });
 const listQuery = pageQuery.extend({ courseId: z.string().max(60).optional() });
 type Input = z.output<typeof announcementInput>;
 type Target = Pick<AnnouncementData, "scope" | "courseId" | "serviceId">;
@@ -55,7 +56,7 @@ const findVisible = (auth: AuthContext, id: string) =>
   getPrisma().announcement.findFirst({ where: { AND: [{ id }, announcementScope(auth)] }, select: announcementSelect });
 
 /** A quién va, si le toca a quien lo escribe. */
-async function resolveTarget(auth: AuthContext, input: Input): Promise<Target> {
+async function resolveTarget(auth: AuthContext, input: z.output<typeof reachQuery>): Promise<Target> {
   if (input.scope === "GLOBAL") {
     if (!isAdmin(auth)) {
       throw forbidden("Solo la administración publica anuncios para todos. Elige un curso o un servicio.");
@@ -214,6 +215,12 @@ export async function registerAnnouncementRoutes(server: FastifyInstance) {
       getPrisma().announcement.count({ where })
     ]);
     return pageResult(await announcementRows(auth, rows), total, query);
+  });
+
+  server.get("/announcements/reach", async (request): Promise<AnnouncementReach> => {
+    const auth = await authorize(request, "ANNOUNCEMENTS_PUBLISH");
+    const target = await resolveTarget(auth, parse(reachQuery, request.query));
+    return { people: (await announcementAudience(getPrisma(), target)).length };
   });
 
   server.post("/announcements", async (request, reply): Promise<AnnouncementRow> => {

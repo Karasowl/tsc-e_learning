@@ -2,7 +2,7 @@
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { CourseCard, Growth, MyCertificates, SessionRow } from "../contract.js";
+import type { AttemptRow, CourseCard, Growth, MyCertificates, SessionRow } from "../contract.js";
 import { applyAssignments } from "../lib/assignments.js";
 import { authenticate } from "../lib/auth.js";
 import { learnerCourses } from "../lib/course-cards.js";
@@ -12,6 +12,7 @@ import { holdEnrollment } from "../lib/hold-enrollment.js";
 import { conflict, forbidden, parse } from "../lib/http.js";
 import { transaction } from "../lib/notify.js";
 import { jobPath, personStats } from "../lib/person-progress.js";
+import { DEFAULT_PASSING_PERCENT } from "../lib/rules-snapshot.js";
 import { timeline } from "../lib/timeline.js";
 import { topicsOf } from "../lib/topics.js";
 import { upcomingSessions } from "../lib/upcoming-sessions.js";
@@ -26,6 +27,15 @@ import {
 } from "../lib/views.js";
 
 const startInput = z.object({ courseId: z.string().min(1).max(60) });
+
+/** Cada examen tiene su mínimo. Si dos se repiten igual, el de su examen más reciente. */
+function usualPassing(attempts: AttemptRow[]): number {
+  const times = new Map<number, number>();
+  for (const { passingPercent } of attempts) {
+    times.set(passingPercent, (times.get(passingPercent) ?? 0) + 1);
+  }
+  return [...times].sort((a, b) => b[1] - a[1])[0]?.[0] ?? DEFAULT_PASSING_PERCENT;
+}
 
 export async function registerGrowthRoutes(server: FastifyInstance) {
   server.get("/me/growth", async (request): Promise<Growth> => {
@@ -62,6 +72,7 @@ export async function registerGrowthRoutes(server: FastifyInstance) {
             : [{ date: submittedAt ?? startedAt, courseTitle, scorePercent, passed: status === "PASSED" }]
         )
         .sort((a, b) => Date.parse(a.date) - Date.parse(b.date)),
+      passingPercent: usualPassing(attempts),
       topics,
       badges: BADGES.map(({ slug, title, description }) => ({
         slug,

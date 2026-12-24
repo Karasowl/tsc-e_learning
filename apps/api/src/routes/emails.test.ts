@@ -75,6 +75,7 @@ if (app) {
 
     const page = await admin.get("/email-log?pageSize=2");
     assert.deepEqual([page.body.total, page.body.items.length], [3, 2]);
+    assert.deepEqual(page.body.counts, { PENDING: 1, SENT: 0, FAILED: 1, SKIPPED: 1 });
     const [first, second]: EmailLogRow[] = page.body.items;
     assert.deepEqual(first, {
       id: own.id,
@@ -85,11 +86,14 @@ if (app) {
       status: "SKIPPED",
       date: own.createdAt.toISOString(),
       attempts: 0,
-      problem: "Ana no tiene un correo registrado."
+      problem: "Ana no tiene un correo registrado.",
+      personId: ana.id
     });
+    assert.equal(second!.personId, null, "la copia de TSC no es de nadie");
     assert.deepEqual([second!.subject, second!.to, second!.problem], ["Ana reprobó Rondines: 60%", ["rh-mal@pruebas.local"], null]);
     const failed = await admin.get("/email-log?status=FAILED");
     assert.deepEqual(failed.body.items.map((item: EmailLogRow) => [item.subject, item.problem]), [["Anuncio publicado: Viejo", "No se pudo entregar."]]);
+    assert.deepEqual([failed.body.total, failed.body.counts], [1, page.body.counts], "las cuentas no dependen del estado que se pide");
     assert.equal((await admin.get("/email-log?status=OTRO")).status, 400);
 
     // Todavía no hay por dónde mandarlos.

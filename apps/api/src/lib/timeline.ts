@@ -1,7 +1,7 @@
 /** La historia de una persona en TSC, de lo último a lo primero. */
 import { getPrisma } from "@tsc-capacita/db";
 import type { AttemptRow, Growth } from "../contract.js";
-import { percentText, plural } from "./text.js";
+import { listText, percentText, plural } from "./text.js";
 import { formatLongDate, localDayKey } from "./time.js";
 import { iso } from "./views.js";
 
@@ -57,16 +57,22 @@ export async function timeline(userId: string, attempts: AttemptRow[]): Promise<
     day.titles.push(lesson.title);
     days.set(key, day);
   }
+  // Con su primer examen alguien puede ganar tres o cuatro de golpe.
+  const badgeDays = new Map<string, typeof badges>();
+  for (const badge of badges) {
+    const key = localDayKey(badge.awardedAt);
+    badgeDays.set(key, [...(badgeDays.get(key) ?? []), badge]);
+  }
   const openCourses = new Set(assigned.map((item) => item.courseId));
 
   // Al terminar un curso pasan varias cosas en el mismo instante. El orden se respeta en
   // los empates: arriba lo que se ganó y abajo lo que hizo para ganarlo.
   const moments: Moment[] = [
-    ...badges.map((item) => ({
-      date: iso(item.awardedAt),
+    ...[...badgeDays.values()].map((day) => ({
+      date: iso(day[0]!.awardedAt),
       kind: "BADGE" as const,
-      title: `Ganaste la insignia "${item.achievement.title}"`,
-      detail: item.achievement.description,
+      title: day.length === 1 ? `Ganaste la insignia "${day[0]!.achievement.title}"` : `Ganaste ${day.length} insignias`,
+      detail: day.length === 1 ? day[0]!.achievement.description : `${listText(day.map((item) => item.achievement.title))}.`,
       href: null
     })),
     ...certificates.map((item) => ({
@@ -105,12 +111,14 @@ export async function timeline(userId: string, attempts: AttemptRow[]): Promise<
 
 function examMoment(attempt: AttemptRow): Moment {
   const passed = attempt.status === "PASSED";
-  const score = attempt.scorePercent === null ? null : percentText(attempt.scorePercent);
+  const score = attempt.scorePercent === null ? null : `Sacaste ${percentText(attempt.scorePercent)}.`;
+  const minimum = score && !passed ? `El mínimo era ${percentText(attempt.passingPercent)}.` : null;
   return {
     date: attempt.submittedAt ?? attempt.startedAt,
     kind: passed ? "EXAM_PASSED" : "EXAM_FAILED",
     title: passed ? `Aprobaste "${attempt.quizTitle}"` : `Presentaste "${attempt.quizTitle}"`,
-    detail: score && (passed ? `Sacaste ${score}.` : `Sacaste ${score}. El mínimo era ${percentText(attempt.passingPercent)}.`),
+    // Muchos se llaman "Examen final": sin su curso no se sabe cuál fue.
+    detail: [`${attempt.courseTitle}.`, score, minimum].filter(Boolean).join(" "),
     href: `/resultado/${attempt.id}`
   };
 }

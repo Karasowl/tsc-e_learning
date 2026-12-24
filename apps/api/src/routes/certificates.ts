@@ -2,13 +2,12 @@
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { CertificateCard, CertificateCheck, CertificateRow, Page, PendingCertificate } from "../contract.js";
+import type { CertificateCard, CertificateCheck, CertificateRow, CertificatesPage, PendingCertificate } from "../contract.js";
 import { logAdminAction, type AuditActionName } from "../lib/audit.js";
 import { authenticate, authorize, type AuthContext } from "../lib/auth.js";
 import { checkCertificate } from "../lib/certificate-check.js";
 import { renderCertificates } from "../lib/certificate-pdf.js";
 import {
-  STAGE_WHERE,
   assertNoneRevoked,
   certificateScope,
   findCertificates,
@@ -90,13 +89,11 @@ export async function registerCertificateRoutes(server: FastifyInstance) {
   // Lista y pendientes
   // -------------------------------------------------------------------------
 
-  server.get("/certificates", async (request): Promise<Page<CertificateRow>> => {
+  server.get("/certificates", async (request): Promise<CertificatesPage> => {
     const auth = await authorize(request, "PEOPLE_VIEW");
     const query = parse(listQuery, request.query);
     assertDayOrder(query);
-    const { courseId, serviceId, clientId, stage } = query;
-    // Por imprimir, firmar o entregar solo están las que valen.
-    const status = query.status ?? (stage ? "ISSUED" : undefined);
+    const { courseId, serviceId, clientId } = query;
     const issuedAt = dayFilter(query);
     const where = {
       AND: [
@@ -104,13 +101,11 @@ export async function registerCertificateRoutes(server: FastifyInstance) {
         courseId ? { courseId } : {},
         serviceId ? { user: { serviceAssignments: { some: { endedAt: null, serviceId } } } } : {},
         clientId ? { user: { serviceAssignments: { some: { endedAt: null, service: { clientId } } } } } : {},
-        stage ? STAGE_WHERE[stage] : {},
-        status ? { status } : {},
         issuedAt ? { issuedAt } : {}
       ]
     };
-    const { rows, total } = await findCertificates(where, query.search, pageArgs(query));
-    return pageResult(await certificateRows(rows, new Date()), total, query);
+    const { rows, total, counts } = await findCertificates(where, query, pageArgs(query));
+    return { ...pageResult(await certificateRows(rows, new Date()), total, query), counts };
   });
 
   server.get("/certificates/pending", async (request): Promise<PendingCertificate[]> => {

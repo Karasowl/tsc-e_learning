@@ -863,6 +863,8 @@ export type Growth = {
   stats: { accredited: number; hours: number; averageScore: number | null; examsPassed: number };
   /** Calificaciones en orden de fecha. */
   scores: Array<{ date: IsoDate; courseTitle: string; scorePercent: number; passed: boolean }>;
+  /** El mínimo para aprobar que más se repite en sus exámenes: contra él se comparan sus calificaciones y sus temas. */
+  passingPercent: number;
   topics: TopicScore[];
   badges: Array<{ slug: string; title: string; description: string | null; earnedAt: IsoDate | null }>;
   /** Ruta de puestos, del primero al último. Vacía si TSC no la ha definido. */
@@ -1349,7 +1351,7 @@ export type UploadSession = { id: string; partBytes: number };
 // GET    /certificates/verify/:code           público            → CertificateCheck (acepta el código o el folio)
 // GET    /certificates/:id                                       → CertificateCard (la propia, o con PEOPLE_VIEW)
 // GET    /certificates/:id/pdf ?variant=digital|print&download=1 → PDF
-// GET    /certificates ?search&courseId&serviceId&clientId&stage&status&from&to&page   [PEOPLE_VIEW] → Page<CertificateRow>
+// GET    /certificates ?search&courseId&serviceId&clientId&stage&status&from&to&page   [PEOPLE_VIEW] → CertificatesPage
 // GET    /certificates/pending                [CERTIFICATES_ISSUE] → PendingCertificate[] (acreditados sin constancia)
 // POST   /certificates       {userId, courseId}  [CERTIFICATES_ISSUE] → 201 CertificateRow   409 NOT_ACCREDITED | ALREADY_ISSUED
 //          Si la anterior se revocó, sale otra con folio nuevo y la revocada se queda revocada.
@@ -1406,7 +1408,16 @@ export type CertificateRow = CertificateCard & {
   revokedAt: IsoDate | null;
   issuedByName: string | null;
 };
-export type PendingCertificate = { person: PersonRef; course: CourseRef; completedAt: IsoDate; scorePercent: number | null };
+/** counts: cuántas hay en cada paso con los demás filtros. Las revocadas van aparte, porque su papel ya no avanza. */
+export type CertificatesPage = Page<CertificateRow> & { counts: Record<CertificateStage | "REVOKED", number> };
+export type PendingCertificate = {
+  person: PersonRef;
+  course: CourseRef;
+  completedAt: IsoDate;
+  scorePercent: number | null;
+  /** Tuvo una de esta misma acreditación y se le revocó. Conviene revisar el motivo antes de emitir otra. */
+  revoked: { folio: string; reason: string | null; date: IsoDate | null } | null;
+};
 
 export type CertificateCheck = {
   result: "VALID" | "EXPIRED" | "REVOKED" | "NOT_FOUND";
@@ -1649,6 +1660,7 @@ export type AuditOptions = {
 // DELETE /push/subscriptions {endpoint}                          → Ok
 // POST   /push/test                                              → {sent}
 // GET    /announcements ?courseId&page        [ANNOUNCEMENTS_PUBLISH] → Page<AnnouncementRow>
+// GET    /announcements/reach ?scope&courseId&serviceId  [ANNOUNCEMENTS_PUBLISH] → AnnouncementReach (a cuántas personas les llegaría hoy)
 // POST   /announcements      AnnouncementInput [ANNOUNCEMENTS_PUBLISH] → 201 AnnouncementRow
 // PUT    /announcements/:id  AnnouncementInput [ANNOUNCEMENTS_PUBLISH] → AnnouncementRow
 // DELETE /announcements/:id                   [ANNOUNCEMENTS_PUBLISH] → Ok (se borra de las bandejas)
@@ -1657,7 +1669,7 @@ export type AuditOptions = {
 // POST   /email-rules        EmailRuleInput  administración [ANNOUNCEMENTS_PUBLISH] → 201 EmailRule
 // PUT    /email-rules/:id    EmailRuleInput  administración [ANNOUNCEMENTS_PUBLISH] → EmailRule
 // DELETE /email-rules/:id                    administración [ANNOUNCEMENTS_PUBLISH] → Ok
-// GET    /email-log ?status&page              administración [ANNOUNCEMENTS_PUBLISH] → Page<EmailLogRow>
+// GET    /email-log ?status&page              administración [ANNOUNCEMENTS_PUBLISH] → EmailLogPage
 // POST   /email-log/:id/retry                administración [ANNOUNCEMENTS_PUBLISH] → EmailLogRow
 
 export type NoticeKind =
@@ -1702,6 +1714,7 @@ export type AnnouncementInput = {
   /** Falso: se guarda como borrador. */
   publish: boolean;
 };
+export type AnnouncementReach = { people: number };
 
 export type EmailEvent =
   | "COURSE_ASSIGNED"
@@ -1727,4 +1740,8 @@ export type EmailLogRow = {
   date: IsoDate;
   attempts: number;
   problem: string | null;
+  /** Para ir a corregir su correo. Null si es la copia para TSC. */
+  personId: string | null;
 };
+/** counts: cuántos hay en cada estado, sin importar cuál se pidió. */
+export type EmailLogPage = Page<EmailLogRow> & { counts: Record<EmailLogRow["status"], number> };

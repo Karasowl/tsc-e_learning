@@ -96,11 +96,16 @@ if (app) {
           detail: `Con vigencia hasta el ${formatLongDate(day(363))}.`,
           href: `/constancias/${certificate.id}`
         },
-        { kind: "EXAM_PASSED", title: 'Aprobaste "Examen final"', detail: "Sacaste 92.5%.", href: `/resultado/${passed!.id}` },
+        {
+          kind: "EXAM_PASSED",
+          title: 'Aprobaste "Examen final"',
+          detail: "Control de accesos. Sacaste 92.5%.",
+          href: `/resultado/${passed!.id}`
+        },
         {
           kind: "EXAM_FAILED",
           title: 'Presentaste "Examen final"',
-          detail: "Sacaste 60%. El mínimo era 80%.",
+          detail: "Control de accesos. Sacaste 60%. El mínimo era 80%.",
           href: `/resultado/${failed!.id}`
         },
         { kind: "LESSON", title: 'Terminaste la clase "Clase 3"', detail: "Control de accesos", href: `/cursos/${course.id}` },
@@ -120,6 +125,35 @@ if (app) {
     );
     assert.deepEqual([growth.rank.name, growth.ranks.map((rank) => rank.reached)], ["Aspirante", [true, ...Array(5).fill(false)]]);
     assert.deepEqual([growth.stats.examsPassed, growth.path.map((step) => step.state)], [1, ["CURRENT", "NEXT", "LATER"]]);
+  });
+
+  test("las insignias que ganó el mismo día salen juntas", async () => {
+    const guard = await app.user();
+    const won = await prisma.achievement.findMany({
+      where: { slug: { in: ["examinador-aprobado", "a-la-primera"] } },
+      orderBy: { title: "asc" }
+    });
+    const at = endOfLocalDay(day(-2), 0).getTime();
+    await prisma.achievementAward.createMany({
+      data: won.map(({ id }, index) => ({ userId: guard.id, achievementId: id, awardedAt: new Date(at - index * 1000) }))
+    });
+    const { timeline }: Growth = (await app.as(guard).get("/me/growth")).body;
+    assert.deepEqual(timeline.map((moment) => [moment.title, moment.detail]), [["Ganaste 2 insignias", "A la primera y Primer examen."]]);
+  });
+
+  test("sus calificaciones se comparan con el mínimo que más se repite en sus exámenes", async () => {
+    const guard = await app.user();
+    const course = await app.course({ title: "Manejo de llaves" });
+    const passing = async () => ((await app.as(guard).get("/me/growth")).body as Growth).passingPercent;
+    assert.equal(await passing(), 80);
+    for (const [index, passingPercent] of [90, 70, 70].entries()) {
+      const quiz = await app.quiz(course.id, { title: `Examen ${index}` });
+      const at = day(index - 5);
+      await prisma.quizAttempt.create({
+        data: { quizId: quiz.id, userId: guard.id, passingPercent, status: "PASSED", scorePercent: 95, startedAt: at, submittedAt: at }
+      });
+    }
+    assert.equal(await passing(), 70);
   });
 
   test("puede empezar por su cuenta lo de su puesto y el siguiente, y nada más", async () => {

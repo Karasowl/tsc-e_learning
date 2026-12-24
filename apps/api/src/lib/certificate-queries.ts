@@ -1,7 +1,7 @@
 /** Qué constancias alcanza cada quien, cómo se buscan y a quién le falta la suya. */
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
-import type { CertificateStage, PendingCertificate } from "../contract.js";
+import type { CertificatesPage, CertificateStage, PendingCertificate } from "../contract.js";
 import { can, isAdmin, type AuthContext } from "./auth.js";
 import type { PrintableCertificate } from "./certificate-sheet.js";
 import { gone, notFound } from "./http.js";
@@ -12,9 +12,11 @@ import { listText } from "./text.js";
 import { accreditedWhere } from "./training-status.js";
 import {
   certificateSelect,
+  certificateStage,
   courseRef,
   courseSelect,
   iso,
+  isoOrNull,
   numberOrNull,
   personRef,
   personSelect,
@@ -91,33 +93,69 @@ export async function printableCertificate(row: CertificateData): Promise<Printa
 
 const NEWEST_FIRST = [{ issuedAt: "desc" }, { id: "desc" }] satisfies Prisma.CertificateOrderByWithRelationInput[];
 
-/** Una página de la lista, de la más nueva a la más vieja, y cuántas son en total. */
+/** En qué va el papel, y aparte las revocadas. Cada una está en un solo lugar. */
+type Place = keyof CertificatesPage["counts"];
+
+const placeOf = (row: Parameters<typeof certificateStage>[0] & Pick<CertificateData, "status">): Place =>
+  row.status === "REVOKED" ? "REVOKED" : certificateStage(row);
+
+/** La misma cuenta, dicha como filtro. */
+const IN_PLACE = {
+  ISSUED: { status: "ISSUED", printedAt: null, signedAt: null, deliveredAt: null },
+  PRINTED: { status: "ISSUED", printedAt: { not: null }, signedAt: null, deliveredAt: null },
+  SIGNED: { status: "ISSUED", signedAt: { not: null }, deliveredAt: null },
+  DELIVERED: { status: "ISSUED", deliveredAt: { not: null } },
+  REVOKED: { status: "REVOKED" }
+} satisfies Record<Place, Prisma.CertificateWhereInput>;
+const PLACES: Place[] = ["ISSUED", "PRINTED", "SIGNED", "DELIVERED", "REVOKED"];
+
+type Search = { search?: string | undefined; stage?: CertificateStage | undefined; status?: CertificateData["status"] | undefined };
+
+/** Una página de la lista, de la más nueva a la más vieja, y cuántas hay en cada paso con los demás filtros. */
 export async function findCertificates(
   where: Prisma.CertificateWhereInput,
-  search: string | undefined,
-  page: { skip: number; take: number }
-): Promise<{ rows: CertificateData[]; total: number }> {
+  { search, stage, status }: Search,
+  { skip, take }: { skip: number; take: number }
+): Promise<{ rows: CertificateData[]; total: number; counts: CertificatesPage["counts"] }> {
   const { certificate } = getPrisma();
-  if (!search) {
-    const [rows, total] = await Promise.all([
-      certificate.findMany({ where, select: certificateSelect, orderBy: NEWEST_FIRST, ...page }),
-      certificate.count({ where })
+  // Por imprimir, firmar o entregar solo están las que valen.
+  const shown = PLACES.filter((place) => (!stage || place === stage) && (!status || (place === "REVOKED") === (status === "REVOKED")));
+  const counts: CertificatesPage["counts"] = { ISSUED: 0, PRINTED: 0, SIGNED: 0, DELIVERED: 0, REVOKED: 0 };
+  let rows: CertificateData[];
+  if (search) {
+    // Un nombre común o un curso que todos llevan encuentra miles, más de los que admite una
+    // consulta de la base. Por eso se cruzan aquí y se piden completas solo las de la página.
+    const [allowed, matching] = await Promise.all([
+      certificate.findMany({
+        where,
+        select: { id: true, status: true, printedAt: true, signedAt: true, deliveredAt: true },
+        orderBy: NEWEST_FIRST
+      }),
+      certificatesMatching(search)
     ]);
-    return { rows, total };
+    const found = allowed.filter((row) => matching.has(row.id)).map((row) => ({ id: row.id, place: placeOf(row) }));
+    found.forEach(({ place }) => (counts[place] += 1));
+    const page = found.filter(({ place }) => shown.includes(place)).slice(skip, skip + take);
+    rows = await certificate.findMany({
+      where: { id: { in: page.map((row) => row.id) } },
+      select: certificateSelect,
+      orderBy: NEWEST_FIRST
+    });
+  } else {
+    [rows] = await Promise.all([
+      certificate.findMany({
+        where: { AND: [where, { OR: shown.map((place) => IN_PLACE[place]) }] },
+        select: certificateSelect,
+        orderBy: NEWEST_FIRST,
+        skip,
+        take
+      }),
+      ...PLACES.map(async (place) => {
+        counts[place] = await certificate.count({ where: { AND: [where, IN_PLACE[place]] } });
+      })
+    ]);
   }
-  // Un nombre común o un curso que todos llevan encuentra miles, más de los que admite una
-  // consulta de la base. Por eso se cruzan aquí y se piden completas solo las de la página.
-  const [allowed, matching] = await Promise.all([
-    certificate.findMany({ where, select: { id: true }, orderBy: NEWEST_FIRST }),
-    certificatesMatching(search)
-  ]);
-  const found = allowed.map((row) => row.id).filter((id) => matching.has(id));
-  const rows = await certificate.findMany({
-    where: { id: { in: found.slice(page.skip, page.skip + page.take) } },
-    select: certificateSelect,
-    orderBy: NEWEST_FIRST
-  });
-  return { rows, total: found.length };
+  return { rows, total: shown.reduce((sum, place) => sum + counts[place], 0), counts };
 }
 
 /**
@@ -146,14 +184,6 @@ async function certificatesMatching(search: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.id));
 }
 
-/** En qué va el papel. Es la misma cuenta que hace certificateRows, dicha como filtro. */
-export const STAGE_WHERE: Record<CertificateStage, Prisma.CertificateWhereInput> = {
-  ISSUED: { printedAt: null, signedAt: null, deliveredAt: null },
-  PRINTED: { printedAt: { not: null }, signedAt: null, deliveredAt: null },
-  SIGNED: { signedAt: { not: null }, deliveredAt: null },
-  DELIVERED: { deliveredAt: { not: null } }
-};
-
 // ---------------------------------------------------------------------------
 // Pendientes
 // ---------------------------------------------------------------------------
@@ -168,27 +198,42 @@ export async function pendingCertificates(auth: AuthContext, now: Date): Promise
   const prisma = getPrisma();
   // Quien renueva sigue acreditado con la última vuelta que terminó, la misma que certifica
   // issueCertificate. Una prueba comprueba que lo que sale aquí se pueda emitir.
-  const without = await prisma.$queryRaw<Array<{ id: string }>>`
-    SELECT enrollment.id
+  const without = await prisma.$queryRaw<Array<{ id: string; folio: string | null; reason: string | null; date: Date | null }>>`
+    SELECT enrollment.id, revoked.folio, revoked."revokeReason" AS reason, revoked."revokedAt" AS date
     FROM "Enrollment" enrollment
     JOIN "Course" course ON course.id = enrollment."courseId" AND course."certificateEnabled"
+    CROSS JOIN LATERAL (
+      SELECT CASE
+        WHEN enrollment.status = 'COMPLETED' OR enrollment."completedAt" IS NOT NULL THEN enrollment.cycle
+        ELSE coalesce((
+          SELECT max(past.cycle) FROM "EnrollmentCycle" past
+          WHERE past."userId" = enrollment."userId" AND past."courseId" = enrollment."courseId"
+            AND past."completedAt" IS NOT NULL
+        ), enrollment.cycle)
+      END AS cycle
+    ) accredited
+    LEFT JOIN LATERAL (
+      SELECT certificate.folio, certificate."revokeReason", certificate."revokedAt" FROM "Certificate" certificate
+      WHERE certificate."userId" = enrollment."userId"
+        AND certificate."courseId" = enrollment."courseId"
+        AND certificate.status = 'REVOKED'
+        AND certificate.cycle = accredited.cycle
+      ORDER BY certificate."revokedAt" DESC NULLS LAST, certificate.id
+      LIMIT 1
+    ) revoked ON true
     WHERE (enrollment.status = 'COMPLETED' OR enrollment."accreditedAt" IS NOT NULL)
       AND NOT EXISTS (
         SELECT 1 FROM "Certificate" certificate
         WHERE certificate."userId" = enrollment."userId"
           AND certificate."courseId" = enrollment."courseId"
           AND certificate.status = 'ISSUED'
-          AND certificate.cycle = CASE
-            WHEN enrollment.status = 'COMPLETED' OR enrollment."completedAt" IS NOT NULL THEN enrollment.cycle
-            ELSE coalesce((
-              SELECT max(past.cycle) FROM "EnrollmentCycle" past
-              WHERE past."userId" = enrollment."userId" AND past."courseId" = enrollment."courseId"
-                AND past."completedAt" IS NOT NULL
-            ), enrollment.cycle)
-          END
+          AND certificate.cycle = accredited.cycle
       )
     ORDER BY enrollment."accreditedAt", enrollment.id
     LIMIT 20000`;
+  const revoked = new Map(
+    without.flatMap(({ id, folio, reason, date }) => (folio === null ? [] : [[id, { folio, reason, date: isoOrNull(date) }] as const]))
+  );
   const rows = await prisma.enrollment.findMany({
     where: {
       AND: [
@@ -201,6 +246,7 @@ export async function pendingCertificates(auth: AuthContext, now: Date): Promise
     orderBy: [{ accreditedAt: "asc" }, { id: "asc" }],
     take: MAX_PENDING,
     select: {
+      id: true,
       enrolledAt: true,
       completedAt: true,
       accreditedAt: true,
@@ -213,6 +259,7 @@ export async function pendingCertificates(auth: AuthContext, now: Date): Promise
     person: personRef(row.user),
     course: courseRef(row.course),
     completedAt: iso(row.accreditedAt ?? row.completedAt ?? row.enrolledAt),
-    scorePercent: numberOrNull(row.scorePercent)
+    scorePercent: numberOrNull(row.scorePercent),
+    revoked: revoked.get(row.id) ?? null
   }));
 }

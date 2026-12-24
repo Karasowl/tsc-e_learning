@@ -3,7 +3,7 @@ import { NotificationEventType, type NotificationLog, type NotificationRule, typ
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { EmailLogRow, EmailRule, Ok, Page } from "../contract.js";
+import type { EmailLogPage, EmailLogRow, EmailRule, Ok } from "../contract.js";
 import { logAdminAction, type AuditActionName } from "../lib/audit.js";
 import { authorizeAdmin, type AuthContext } from "../lib/auth.js";
 import { emailProblem, retryEmail } from "../lib/email-queue.js";
@@ -56,18 +56,22 @@ const logSelect = {
   createdAt: true
 } satisfies Prisma.NotificationLogSelect;
 
+const emailStatus = (stored: string): EmailLogRow["status"] => EMAIL_STATUS.find((status) => status === stored) ?? "PENDING";
+
 function emailLogRow(log: Pick<NotificationLog, keyof typeof logSelect>): EmailLogRow {
   const { audience } = payloadOf(log.payload);
+  const forStaff = audience === "STAFF" || !log.userId;
   return {
     id: log.id,
     event: log.eventType,
     eventLabel: EMAIL_EVENT_LABELS[log.eventType],
-    subject: emailText(log, audience === "STAFF" || !log.userId ? "STAFF" : "PERSON").subject,
+    subject: emailText(log, forStaff ? "STAFF" : "PERSON").subject,
     to: log.sentTo,
-    status: EMAIL_STATUS.find((status) => status === log.status) ?? "PENDING",
+    status: emailStatus(log.status),
     date: iso(log.createdAt),
     attempts: log.attempts,
-    problem: emailProblem(log)
+    problem: emailProblem(log),
+    personId: forStaff ? null : log.userId
   };
 }
 
@@ -128,20 +132,24 @@ export async function registerEmailRoutes(server: FastifyInstance) {
     return { ok: true };
   });
 
-  server.get("/email-log", async (request): Promise<Page<EmailLogRow>> => {
+  server.get("/email-log", async (request): Promise<EmailLogPage> => {
     await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
     const { status, ...query } = parse(logQuery, request.query);
-    const where = status ? { status } : {};
-    const [rows, total] = await Promise.all([
+    const [rows, groups] = await Promise.all([
       getPrisma().notificationLog.findMany({
-        where,
+        where: status ? { status } : {},
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         ...pageArgs(query),
         select: logSelect
       }),
-      getPrisma().notificationLog.count({ where })
+      getPrisma().notificationLog.groupBy({ by: ["status"], _count: true })
     ]);
-    return pageResult(rows.map(emailLogRow), total, query);
+    const counts: EmailLogPage["counts"] = { PENDING: 0, SENT: 0, FAILED: 0, SKIPPED: 0 };
+    for (const group of groups) {
+      counts[emailStatus(group.status)] += group._count;
+    }
+    const total = status ? counts[status] : groups.reduce((sum, group) => sum + group._count, 0);
+    return { ...pageResult(rows.map(emailLogRow), total, query), counts };
   });
 
   server.post("/email-log/:id/retry", async (request): Promise<EmailLogRow> => {
