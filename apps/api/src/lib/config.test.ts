@@ -30,8 +30,13 @@ describe("config · rate limit", () => {
   });
 });
 
-describe("config · llave de sesión en producción", () => {
+describe("config · producción", () => {
   const base = { DATABASE_URL: "postgresql://localhost:5433/tsc", NODE_ENV: "production" };
+  const ready = {
+    JWT_SECRET: "k9Zr2vQe7Lm4Xc8Tn1Wb6Yp3Hd5Sg0Jf",
+    API_PUBLIC_URL: "https://api.pruebas.example",
+    WEB_PUBLIC_URL: "https://pruebas.example"
+  };
 
   it("no arranca con los valores de ejemplo que están en el repositorio", () => {
     for (const secret of [
@@ -45,8 +50,12 @@ describe("config · llave de sesión en producción", () => {
   });
 
   it("detrás del servidor intermedio usa la dirección real de cada persona", () => {
-    const secret = "k9Zr2vQe7Lm4Xc8Tn1Wb6Yp3Hd5Sg0Jf";
-    assert.equal(readConfig({ ...base, JWT_SECRET: secret }).trustProxyHops, 1);
+    assert.equal(readConfig({ ...base, ...ready }).trustProxyHops, 1);
     assert.equal(readConfig({ DATABASE_URL: base.DATABASE_URL }).trustProxyHops, 0);
+  });
+
+  it("no arranca si las constancias y los correos fueran a llevar una dirección local", () => {
+    assert.throws(() => readConfig({ ...base, ...ready, WEB_PUBLIC_URL: undefined }), /WEB_PUBLIC_URL/);
+    assert.throws(() => readConfig({ ...base, ...ready, API_PUBLIC_URL: "http://127.0.0.1:4000" }), /API_PUBLIC_URL/);
   });
 });

@@ -91,6 +91,12 @@ export function readConfig(env = process.env): AppConfig {
   if (parsed.NODE_ENV === "production" && /change|replace|ejemplo|example/i.test(parsed.JWT_SECRET)) {
     throw new Error("JWT_SECRET debe configurarse con un valor propio en producción, no con el de ejemplo.");
   }
+  // Salen en los códigos QR de las constancias, en los correos y en las imágenes de las clases.
+  for (const name of ["API_PUBLIC_URL", "WEB_PUBLIC_URL"] as const) {
+    if (parsed.NODE_ENV === "production" && ["localhost", "127.0.0.1"].includes(new URL(parsed[name]).hostname)) {
+      throw new Error(`${name} debe llevar la dirección pública en producción, no la de esta máquina.`);
+    }
+  }
 
   return {
     nodeEnv: parsed.NODE_ENV,

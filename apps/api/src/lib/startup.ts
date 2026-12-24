@@ -8,12 +8,15 @@
  * Los arreglos hechos se anotan en la base, así que encender de nuevo no los repite. Si
  * alguno falla se registra y la API enciende de todos modos. No avisan a nadie, no
  * acreditan a nadie y no borran nada.
+ *
+ * Lo único que impide encender es que la base no tenga las tablas de esta versión.
  */
 import { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyBaseLogger } from "fastify";
 import { getConfig } from "./config.js";
 import { BADGES } from "./gamification.js";
+import { unprovenAccreditations } from "./imported-accreditations.js";
 import { buildSnapshot, certificateSeal } from "./issue-certificate.js";
 import type { Db } from "./notify.js";
 
@@ -52,6 +55,7 @@ const STEPS: Array<{ name: string; run: (tx: Db) => Promise<number> }> = [
 
 export async function prepareData(log?: Pick<FastifyBaseLogger, "info" | "warn" | "error">): Promise<void> {
   const prisma = getPrisma();
+  await assertTables();
   try {
     await spanishOrder(log);
   } catch (error) {
@@ -85,6 +89,13 @@ export async function prepareData(log?: Pick<FastifyBaseLogger, "info" | "warn" 
   try {
     await syncBadges();
     await ensureSuperadmin(log);
+    const unproven = (await unprovenAccreditations()).length;
+    if (unproven > 0) {
+      log?.warn(
+        { unproven },
+        "Hay personas que la importación dejó como acreditadas sin constancia, examen ni clases. Para revisarlas: node dist/scripts/review-imported.js"
+      );
+    }
   } catch (error) {
     log?.error({ err: error }, "No se pudo terminar de preparar la plataforma");
   }
@@ -93,6 +104,23 @@ export async function prepareData(log?: Pick<FastifyBaseLogger, "info" | "warn" 
 // ---------------------------------------------------------------------------
 // Siempre
 // ---------------------------------------------------------------------------
+
+/** Con tablas de otra versión fallaría casi todo, a medias y sin decir por qué. */
+async function assertTables(): Promise<void> {
+  const prisma = getPrisma() as unknown as Record<string, { findFirst: () => Promise<unknown> }>;
+  for (const { name } of Prisma.dmmf.datamodel.models) {
+    try {
+      await prisma[name.charAt(0).toLowerCase() + name.slice(1)]!.findFirst();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2021", "P2022"].includes(error.code)) {
+        throw new Error(
+          `La base de datos no tiene las tablas de esta versión (falta algo en ${name}). Ponla al día con "pnpm prisma:push", o en el servidor como dice docs/PUBLICAR.md.`
+        );
+      }
+      throw error;
+    }
+  }
+}
 
 async function syncBadges(): Promise<void> {
   const prisma = getPrisma();

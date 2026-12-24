@@ -134,6 +134,13 @@ if (app) {
     );
   });
 
+  test("con las tablas de otra versión no enciende y dice qué hacer", async () => {
+    await prisma.$executeRaw`ALTER TABLE "Signatory" RENAME COLUMN "name" TO "antes"`;
+    await assert.rejects(prepareData(), /prisma:push/);
+    await prisma.$executeRaw`ALTER TABLE "Signatory" RENAME COLUMN "antes" TO "name"`;
+    await prepareData();
+  });
+
   test("nombra a la primera persona superadministradora solo si no hay ninguna", async () => {
     const boss = await app.user({ roles: ["ADMIN"], email: "direccion@pruebas.local" });
     const other = await app.user({ roles: ["ADMIN"], email: "otra@pruebas.local" });
