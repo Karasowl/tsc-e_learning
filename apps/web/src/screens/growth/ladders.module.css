@@ -1,0 +1,264 @@
+/* El rango y la ruta de puestos: dos escaleras que comparten sus números y la forma de abrirse. */
+.rankCard {
+  display: grid;
+  gap: var(--s-4);
+}
+.rank {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.rankName {
+  display: grid;
+  gap: var(--s-2);
+}
+.eyebrow {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 600;
+}
+.rank h2 {
+  font-size: var(--size-3xl);
+  text-transform: uppercase;
+}
+.points {
+  color: var(--text-soft);
+}
+.points strong {
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: var(--size-3xl);
+  font-weight: 600;
+  line-height: 1;
+}
+.streak {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.streak svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--red-text);
+}
+.streak strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.streak small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.start {
+  max-width: 48ch;
+  color: var(--text);
+}
+
+.ladder {
+  min-width: 0;
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--red-line);
+}
+.ladder summary,
+.path summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+}
+.ladder summary {
+  margin-bottom: calc(var(--s-3) * -1);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.ladder[open] summary {
+  margin-bottom: 0;
+}
+.ladder summary::-webkit-details-marker,
+.path summary::-webkit-details-marker {
+  display: none;
+}
+.ladder summary > svg,
+.path summary > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-soft);
+  transition: transform var(--fast);
+}
+.ladder[open] summary > svg,
+.path details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.ladder h3 {
+  font-size: var(--size-lg);
+}
+.ranks li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 40px;
+  color: var(--text-soft);
+}
+.ranks li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.ranks small {
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ranks .reached {
+  color: var(--text);
+}
+.ranks .here {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.node {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--line-field);
+  border-radius: 50%;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+.node svg {
+  width: 15px;
+  height: 15px;
+}
+.reached .node {
+  border-color: var(--red-line);
+  color: var(--red-text);
+}
+.ranks .here .node,
+.current .node {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.aside {
+  max-width: 68ch;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.ranks + .aside {
+  margin-top: var(--s-2);
+}
+
+@media (min-width: 768px) {
+  .rankCard {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: var(--s-8);
+    padding: var(--s-6);
+  }
+  /* La escalera es más alta: lo que sobra queda entre los puntos y la barra, no debajo. */
+  .spread {
+    align-content: space-between;
+  }
+  .ladder {
+    padding: 0 0 0 var(--s-8);
+    border-top: 0;
+    border-left: 1px solid var(--red-line);
+  }
+  .ranks {
+    margin-top: var(--s-2);
+  }
+  .ranks li {
+    min-height: 34px;
+  }
+}
+
+/* La ruta: un puesto debajo de otro, unidos por una línea. */
+.path > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+}
+.path > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--s-4) + 40px);
+  bottom: calc(var(--s-4) * -1 + 4px);
+  left: calc(var(--s-5) + 13px);
+  width: 2px;
+  background: var(--line-strong);
+}
+.path > li > .node {
+  margin-top: 6px;
+}
+.next .node {
+  border-color: var(--red-text);
+  color: var(--red-text);
+}
+.stepHead {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.stepHead small,
+.stepBody small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.stepBody {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-2);
+}
+.stepBody > p {
+  color: var(--text-soft);
+}
+.stepBody li + li {
+  border-top: 1px solid var(--line);
+}
+.stepBody li > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-height: 56px;
+  padding-block: var(--s-2);
+}
+.stepBody li > a {
+  flex-wrap: nowrap;
+}
+.stepBody li span:first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.stepBody strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.stepBody li > a > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-faint);
+}
+.stepBody .accredited {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ok-text);
+}
+.accredited svg {
+  width: 15px;
+  height: 15px;
+}

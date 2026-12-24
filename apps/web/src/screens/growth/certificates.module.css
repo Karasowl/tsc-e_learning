@@ -1,0 +1,205 @@
+/* Las que valen: papelitos claros en los dos temas, como la hoja que abren. */
+.diplomas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+  gap: var(--s-4);
+}
+.diploma {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+.diploma > a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: var(--text);
+}
+.diploma > a:focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .diploma:hover {
+    border-color: var(--line-field);
+  }
+}
+/* Las de un mismo renglón terminan el papel a la misma altura, tengan o no botón. */
+@supports (grid-template-rows: subgrid) {
+  .diploma,
+  .diploma > a {
+    display: grid;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+  .diploma {
+    grid-row: span 3;
+  }
+  .diploma > a {
+    grid-row: span 2;
+  }
+}
+.paper {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 172px;
+  padding: 26px 30px;
+  background: #fffdf8;
+  color: #3b4449;
+  text-align: center;
+  overflow: hidden;
+  --brand: #1b2529;
+}
+.paper::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid #c99a3f;
+}
+.paper > * {
+  position: relative;
+}
+.paper > .corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26%;
+  max-width: 96px;
+}
+.paper > .corner + .corner {
+  inset: auto 0 0 auto;
+  width: 20%;
+  max-width: 72px;
+  transform: rotate(180deg);
+}
+.paper small {
+  color: #8c1d29;
+  font-family: var(--font-display);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.paper h3 {
+  color: #15191c;
+  font-size: var(--size-xl);
+  overflow-wrap: anywhere;
+}
+.paper p {
+  font-size: var(--size-sm);
+  line-height: 1.35;
+}
+.until {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 2px;
+  padding: var(--s-4) var(--s-5);
+}
+.until strong {
+  margin-top: var(--s-1);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.until small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.action {
+  padding: 0 var(--s-5) var(--s-4);
+}
+
+/* Todavía no tiene ninguna */
+.earn {
+  display: grid;
+  gap: var(--s-6);
+}
+.sample {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.steps {
+  display: grid;
+  gap: var(--s-6);
+  justify-items: start;
+}
+.steps ol {
+  display: grid;
+  gap: var(--s-4);
+}
+.steps li {
+  display: flex;
+  gap: var(--s-4);
+}
+.steps li p {
+  margin-top: 2px;
+  color: var(--text-soft);
+}
+@media (min-width: 768px) {
+  .earn {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+  }
+}
+
+/* Una constancia: lo que se hace con ella */
+.buttons,
+.dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.buttons > *,
+.dock > * {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+/* Lo principal, siempre a la mano. La hoja pasa por debajo. */
+.dock {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  padding: var(--s-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.details h2 {
+  font-size: var(--size-xl);
+}
+.details p {
+  color: var(--text-soft);
+}
+.details h2 + p {
+  margin-bottom: var(--s-2);
+  color: var(--text);
+}
+.details dl + p {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.details p + p {
+  margin-top: var(--s-2);
+}
+.code {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.code strong {
+  margin-top: var(--s-4);
+  color: var(--text-strong);
+  font-size: var(--size-lg);
+  line-height: 1.3;
+}

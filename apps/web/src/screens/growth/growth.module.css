@@ -1,0 +1,171 @@
+/* Exámenes */
+.exams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+.known {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.known li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 12px 5px 9px;
+  border-radius: var(--r-pill);
+  background: var(--ok-wash);
+  color: var(--text);
+  font-size: var(--size-sm);
+  line-height: 1.35;
+}
+.known svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ok-text);
+}
+/* Alto de sobra para el dedo, sin mover los renglones. */
+.textLink {
+  padding-block: 12px;
+  color: var(--text-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--line-field);
+  text-underline-offset: 3px;
+}
+
+/* Insignias */
+.medals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--s-1);
+  padding: var(--s-3);
+}
+.medals button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: var(--s-2) 2px;
+  border-radius: var(--r);
+  text-align: center;
+}
+.medals strong {
+  margin-top: var(--s-1);
+  color: var(--text-strong);
+  font-size: var(--size-sm);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.medals small {
+  color: var(--text-soft);
+  font-size: var(--size-xs);
+}
+@media (hover: hover) {
+  .medals button:hover {
+    background: var(--card-hover);
+  }
+}
+.emblem {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  color: var(--text-faint);
+}
+.emblem > :first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--line-field);
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+.emblem > :last-child {
+  width: 44%;
+  height: 44%;
+}
+.earned {
+  width: 60px;
+  height: 66px;
+  color: var(--red-text);
+}
+.earned > :first-child {
+  fill: var(--red-wash);
+  stroke: var(--red-text);
+  stroke-dasharray: none;
+}
+.nextBadges {
+  border-top: 1px solid var(--line);
+}
+.nextBadges h3 {
+  padding: var(--s-4) var(--s-5) 0;
+}
+.badge {
+  align-items: center;
+  text-align: center;
+}
+.badge .emblem {
+  width: 112px;
+  height: 122px;
+}
+.badge small {
+  color: var(--text-soft);
+}
+
+/* Historia */
+.days {
+  display: grid;
+  gap: var(--s-5);
+}
+.days > section {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.days h3 {
+  color: var(--text-soft);
+  font-family: var(--font-body);
+  font-size: var(--size);
+  font-weight: 600;
+}
+
+/* Para quien empieza */
+.first {
+  display: grid;
+  gap: var(--s-3);
+}
+.first strong {
+  color: var(--text-strong);
+}
+/* Los nombres de botón largos caben en un renglón en casi todos los teléfonos. */
+.first > a {
+  padding-inline: var(--s-4);
+}
+@media (min-width: 768px) {
+  .first > a {
+    justify-self: start;
+    width: auto;
+    padding-inline: var(--s-6);
+  }
+}
+.coming {
+  display: grid;
+  gap: var(--s-5);
+}
+.coming li {
+  display: flex;
+  gap: var(--s-4);
+}
+.coming h3 + p {
+  margin-top: 2px;
+  color: var(--text-soft);
+}
