@@ -87,6 +87,7 @@ export function homeNext(courses: LearnerCourse[]): LearnerHome["next"] {
   const done = courses.filter((course) => course.step.kind === "DONE").length;
   if (!pending && done > 0) {
     return {
+      kind: "DONE",
       label: "Ver mis constancias",
       href: "/constancias",
       title: "Vas al día",

@@ -102,6 +102,25 @@ if (app) {
     assert.equal(await statusOf(other.id, asked.id), undefined);
   });
 
+  test("el último reporte de un cliente es el que se le mandó, no el que se guardó", async () => {
+    const admin = await app.user({ roles: ["ADMIN"], permissions: ["CLIENTS_MANAGE", "CLIENT_REPORTS"] });
+    const { clientId } = await app.service({ clientName: "Museo del Agua" });
+    const last = async () => (await app.as(admin).get(`/clients/${clientId}`)).body.lastReportAt as string | null;
+    const report = { periodFrom: new Date(), periodTo: new Date(), options: {}, data: {}, clientId };
+    await prisma.clientReport.createMany({
+      data: [
+        { ...report, title: "Octubre", sentAt: new Date("2026-11-03T17:00:00Z"), sentVia: "Correo" },
+        { ...report, title: "Septiembre", sentAt: new Date("2026-10-02T17:00:00Z"), sentVia: "Correo" },
+        { ...report, title: "Noviembre" }
+      ]
+    });
+    assert.equal(await last(), "2026-11-03T17:00:00.000Z");
+    const row = (await app.as(admin).get("/clients?search=museo%20del%20agua")).body[0];
+    assert.equal(row.lastReportAt, "2026-11-03T17:00:00.000Z");
+    await prisma.clientReport.deleteMany({ where: { clientId, sentAt: { not: null } } });
+    assert.equal(await last(), null);
+  });
+
   test("un instructor que hace reportes solo ve a los clientes de sus servicios, y con sus números", async () => {
     const teacher = await app.user({ roles: ["TEACHER"], permissions: ["CLIENT_REPORTS"] });
     const course = await app.course();

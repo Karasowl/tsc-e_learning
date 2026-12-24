@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { ImportResult, Page, PersonCreated, PersonFile, PersonOption, PersonRow } from "../contract.js";
+import type { ImportResult, MovePreview, Page, PersonCreated, PersonFile, PersonOption, PersonRow } from "../contract.js";
 import { accessLink, trySendLink } from "../lib/access-links.js";
 import { logAdminAction } from "../lib/audit.js";
 import { authorize, authorizeStaff } from "../lib/auth.js";
@@ -27,7 +27,7 @@ import {
   visiblePerson
 } from "../lib/people.js";
 import { grantableRoles } from "../lib/permissions.js";
-import { createPerson, serviceText, updatePerson } from "../lib/person-changes.js";
+import { createPerson, previewMove, serviceText, updatePerson } from "../lib/person-changes.js";
 import { personFile } from "../lib/person-file.js";
 import { personScope } from "../lib/scope.js";
 import { matchesSearch, peopleMatching } from "../lib/search.js";
@@ -70,6 +70,7 @@ const personInput = z.object({
   serviceId: optionalText(60),
   position: optionalText(80)
 });
+const moveQuery = personInput.pick({ serviceId: true, position: true, jobProfileId: true });
 const newPersonInput = personInput.extend({ roles: z.array(roleSchema).min(1).max(4).default(["STUDENT"]).transform(sortRoles) });
 
 export async function registerPeopleRoutes(server: FastifyInstance) {
@@ -183,6 +184,12 @@ export async function registerPeopleRoutes(server: FastifyInstance) {
       });
     }
     return personFile(auth, person.id, now);
+  });
+
+  server.get("/people/:id/move", async (request): Promise<MovePreview> => {
+    const auth = await authorize(request, "PEOPLE_MANAGE");
+    const person = await manageablePerson(auth, parse(idParams, request.params).id);
+    return previewMove(person, parse(moveQuery, request.query), { auth, now: new Date() });
   });
 
   server.post("/people/import", async (request): Promise<ImportResult> => {

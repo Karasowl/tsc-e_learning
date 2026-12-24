@@ -50,7 +50,8 @@ const STEPS: Array<{ name: string; run: (tx: Db) => Promise<number> }> = [
   { name: "attempt-rules", run: attemptRules },
   { name: "accreditations", run: accreditations },
   { name: "progress-with-exams", run: progressWithExams },
-  { name: "certificate-snapshots", run: certificateSnapshots }
+  { name: "certificate-snapshots", run: certificateSnapshots },
+  { name: "archived-courses", run: archivedCourses }
 ];
 
 export async function prepareData(log?: Pick<FastifyBaseLogger, "info" | "warn" | "error">): Promise<void> {
@@ -410,4 +411,11 @@ async function certificateSnapshots(tx: Db): Promise<number> {
     });
   }
   return rows.length;
+}
+
+/** Lo que seguía abierto en un curso archivado queda en pausa, igual que cuando se archiva uno hoy. */
+function archivedCourses(tx: Db): Promise<number> {
+  return tx.$executeRaw`
+    UPDATE "Enrollment" e SET status = 'SUSPENDED', "pauseReason" = 'COURSE_ARCHIVED'
+    FROM "Course" c WHERE c.id = e."courseId" AND c.status = 'ARCHIVED' AND e.status IN ('ACTIVE', 'EXPIRED')`;
 }

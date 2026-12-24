@@ -148,7 +148,7 @@ if (app) {
     const guard = await app.user({ email: "google@pruebas.local" });
     await app.user({ email: "invitado-g@pruebas.local", status: "INVITED" });
     await app.user({ email: "baja-g@pruebas.local", status: "DISABLED" });
-    const says = (payload: object | null) => {
+    const says = (payload: object | null, shared = false) => {
       mock.restoreAll();
       mock.method(OAuth2Client.prototype, "verifyIdToken", async () => {
         if (!payload) {
@@ -156,12 +156,16 @@ if (app) {
         }
         return { getPayload: () => payload };
       });
-      return from().post("/auth/google", { credential: "x" });
+      return from().post("/auth/google", { credential: "x", shared });
     };
     const session = await says({ email: "Google@pruebas.local", email_verified: true });
     assert.equal(session.status, 200);
     assert.equal(session.body.user.id, guard.id);
     assert.equal(session.body.user.hasPassword, false);
+    // En un teléfono compartido dura un turno, igual que con contraseña.
+    const onDuty = await says({ email: "google@pruebas.local", email_verified: true }, true);
+    const { exp, iat } = app.server.jwt.decode<{ exp: number; iat: number }>(onDuty.body.token)!;
+    assert.equal((exp - iat) / 3600, 12);
     assert.equal((await says({ email: "google@pruebas.local", email_verified: false })).status, 401);
     assert.equal((await says(null)).status, 401);
     for (const email of ["nadie@pruebas.local", "invitado-g@pruebas.local"]) {

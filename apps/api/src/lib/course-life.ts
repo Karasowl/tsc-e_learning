@@ -5,13 +5,13 @@
 import type { CourseStatus } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { CourseKind } from "../contract.js";
-import { syncCourse } from "./assignments.js";
+import { pauseCourse, syncCourse } from "./assignments.js";
 import { logAdminAction, type AuditActionName } from "./audit.js";
 import { can, type AuthContext } from "./auth.js";
 import { granted, takeTurn } from "./batches.js";
 import { courseChecklists, pendingCount } from "./course-check.js";
 import { lockCourse, type OpenedCourse } from "./course-editor.js";
-import { recalculate } from "./course-recalc.js";
+import { finishRecalculation, withRecalculation } from "./course-recalc.js";
 import { TITLE_MAX, newSlug, syncLessonKinds } from "./course-structure.js";
 import { COURSE_TEMPLATES } from "./course-templates.js";
 import { HttpError, badRequest, conflict } from "./http.js";
@@ -162,14 +162,16 @@ async function step(
   courseId: string,
   work: (tx: Db, course: OpenedCourse, now: Date) => Promise<Entry | null>
 ): Promise<void> {
-  const entry = await transaction(async (tx) => {
+  const { result: entry, next } = await transaction(async (tx) => {
     const now = new Date();
     await takeTurn(tx);
-    return work(tx, await lockCourse(tx, auth, courseId, now), now);
+    const course = await lockCourse(tx, auth, courseId, now);
+    return withRecalculation(tx, { courseId, now }, () => work(tx, course, now));
   });
   if (entry) {
     await logCourse(auth, courseId, entry.action, entry.summary);
   }
+  await finishRecalculation(courseId, next);
 }
 
 /** Le avisa a quien imparte el curso, si no fue quien dio el paso. */
@@ -214,7 +216,6 @@ export const publishCourse = (auth: AuthContext, courseId: string) =>
     });
     await syncLessonKinds(tx, course.id);
     const people = granted(await syncCourse(tx, { courseId: course.id, actorId: auth.userId, now }));
-    await recalculate(tx, { courseId: course.id, now });
     if (course.status === "IN_REVIEW") {
       await tellTeacher(tx, auth, course, {
         title: `Tu curso "${course.title}" ya está publicado`,
@@ -222,7 +223,7 @@ export const publishCourse = (auth: AuthContext, courseId: string) =>
         now
       });
     }
-    const assigned = people > 0 ? ` y se asignó a ${plural(people, "colaborador", "colaboradores")}` : "";
+    const assigned = people > 0 ? `, y se asignó a ${plural(people, "colaborador", "colaboradores")}` : "";
     return { action: "COURSE_PUBLISHED", summary: `Publicó "${course.title}", versión ${version}${assigned}.` };
   });
 
@@ -283,8 +284,9 @@ export const unpublishCourse = (auth: AuthContext, courseId: string) =>
     return { action: "COURSE_UNPUBLISHED", summary: `Retiró "${course.title}": estaba publicado y quedó en borrador.` };
   });
 
+/** Quien no lo ha terminado queda en pausa, con su avance guardado. Lo acreditado sigue valiendo. */
 export const archiveCourse = (auth: AuthContext, courseId: string) =>
-  step(auth, courseId, async (tx, course) => {
+  step(auth, courseId, async (tx, course, now) => {
     if (course.status === "ARCHIVED") {
       return null;
     }
@@ -292,7 +294,9 @@ export const archiveCourse = (auth: AuthContext, courseId: string) =>
       where: { id: course.id },
       data: { status: "ARCHIVED", ...(course.status === "IN_REVIEW" ? { reviewRequestedAt: null, reviewNote: null } : {}) }
     });
-    return { action: "COURSE_ARCHIVED", summary: `Archivó "${course.title}", que estaba ${STATUS_TEXT[course.status]}.` };
+    const people = await pauseCourse(tx, { courseId: course.id, now });
+    const paused = people > 0 ? ` Quedó en pausa para ${plural(people, "colaborador", "colaboradores")}.` : "";
+    return { action: "COURSE_ARCHIVED", summary: `Archivó "${course.title}", que estaba ${STATUS_TEXT[course.status]}.${paused}` };
   });
 
 export const restoreCourse = (auth: AuthContext, courseId: string) =>

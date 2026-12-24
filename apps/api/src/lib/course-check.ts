@@ -68,8 +68,9 @@ export function questionProblem(question: CheckedQuestion): string | null {
         ? "Hay una pareja incompleta."
         : null;
     case "ORDERING":
-      if (filled.length < 2) {
-        return "Necesita al menos dos pasos por ordenar.";
+      // Con dos, basta con verlos volteados para saber la respuesta.
+      if (filled.length < 3) {
+        return "Necesita al menos tres pasos por ordenar.";
       }
       return labels.size < filled.length ? "Hay dos pasos iguales: no se sabría cuál va primero." : null;
     case "OPEN_ENDED":

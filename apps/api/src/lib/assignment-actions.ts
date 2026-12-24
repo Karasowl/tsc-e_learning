@@ -5,7 +5,7 @@
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { AssignmentAction } from "../contract.js";
-import { applyAssignments, pauseEnrollments, registerTraining, renewEnrollment } from "./assignments.js";
+import { applyAssignments, dueAfterPause, pauseEnrollments, registerTraining, renewEnrollment } from "./assignments.js";
 import type { AuthContext } from "./auth.js";
 import { inBatches } from "./batches.js";
 import { coursesAssigned } from "./events.js";
@@ -164,18 +164,6 @@ const ACTIONS: Record<AssignmentAction, (tx: Db, rows: Target[], input: ActionIn
     return { done, paused: [] };
   }
 };
-
-/** Al quitar la pausa conserva su fecha límite. Si ya pasó, sus días corren desde hoy. */
-function dueAfterPause(row: Target, now: Date): { dueAt?: Date; dueDays?: number | null } {
-  if (row.expiresAt && row.expiresAt > now) {
-    return { dueAt: row.expiresAt };
-  }
-  if (row.dueDays !== null) {
-    return { dueDays: row.dueDays };
-  }
-  // Tenía una fecha exacta y ya pasó: valen los días del curso.
-  return row.expiresAt ? {} : { dueDays: null };
-}
 
 /** Las que ya tienen historia: clases abiertas, intentos, constancia, otra vuelta o capacitación tomada. */
 async function withHistory(tx: Db, ids: string[]): Promise<Set<string>> {

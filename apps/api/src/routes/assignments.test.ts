@@ -96,6 +96,118 @@ if (app) {
     assert.equal((await app.as(admin).post("/assignments", future)).status, 400);
   });
 
+  test("antes de asignar dice a cuántos les llega, y son los mismos a los que les llega", async () => {
+    const [admin, manager] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"], permissions: ["ASSIGNMENTS_MANAGE"] })];
+    const [course, second, draft] = [await app.course(), await app.course(), await app.course({ status: "DRAFT" })];
+    const [one, two] = [await app.service({ managerIds: [manager.id] }), await app.service()];
+    const people: Record<string, string> = {};
+    const cases = {
+      nuevo: null,
+      abierto: { status: "ACTIVE" },
+      tarde: { status: "EXPIRED", expiresAt: daysFromNow(-3) },
+      vigente: { status: "COMPLETED", completedAt: daysFromNow(-9), accreditedUntil: daysFromNow(90) },
+      vencido: { status: "COMPLETED", completedAt: daysFromNow(-400), accreditedUntil: daysFromNow(-35) },
+      pausa: { status: "SUSPENDED" }
+    } as const;
+    for (const [name, enrollment] of Object.entries(cases)) {
+      const person = await app.user({ name });
+      people[name] = person.id;
+      // Trabaja en los dos servicios y cuenta una vez.
+      await prisma.serviceAssignment.createMany({ data: [one, two].map((service) => ({ userId: person.id, serviceId: service.id })) });
+      if (enrollment) {
+        await app.enroll(person.id, course.id, enrollment);
+      }
+    }
+    const reach = (user: TestUser, courses: Array<{ id: string }>, services: Array<{ id: string }>) =>
+      app.as(user).get(`/assignments/reach?courseIds=${courses.map((item) => item.id)}&serviceIds=${services.map((item) => item.id)}`);
+
+    assert.deepEqual((await reach(admin, [course], [one, two])).body, { people: 6, receive: 3 });
+    const chosen = `/assignments/reach?courseIds=${course.id}&userIds=${people.nuevo},${people.abierto}`;
+    assert.deepEqual((await app.as(admin).get(chosen)).body, { people: 2, receive: 1 });
+    // Con otro curso que nadie tiene, a todos les llega algo. Uno sin publicar no se le asigna a nadie.
+    assert.deepEqual((await reach(admin, [course, second], [one])).body, { people: 6, receive: 6 });
+    assert.deepEqual((await reach(admin, [draft], [one])).body, { people: 6, receive: 0 });
+    assert.deepEqual([(await reach(manager, [course], [one])).status, (await reach(manager, [course], [two])).status], [200, 404]);
+    assert.equal((await app.as(manager).get(`/assignments/reach?courseIds=${course.id}&everyone=1`)).status, 403);
+
+    const { created, resumed, renewed } = (await app.as(admin).post("/assignments", { courseIds: [course.id], serviceIds: [one.id, two.id] })).body;
+    assert.deepEqual([created, resumed, renewed], [1, 1, 1]);
+    assert.deepEqual((await reach(admin, [course], [one, two])).body, { people: 6, receive: 0 });
+    const everyone = (await app.as(admin).get(`/assignments/reach?courseIds=${second.id}&everyone=1`)).body;
+    assert.deepEqual([everyone.people, everyone.receive], [everyone.people, everyone.people]);
+  });
+
+  test("quien tiene gente a su cargo escoge cualquier curso publicado y abre sus clases, y quien no, solo los suyos", async () => {
+    const [boss, loner] = [await app.user({ roles: ["TEACHER"] }), await app.user({ roles: ["TEACHER"] })];
+    const reader = await app.user({ roles: ["TEACHER"], permissions: ["PEOPLE_VIEW"] });
+    await app.service({ managerIds: [boss.id, reader.id] });
+    const [mine, theirs, draft] = [
+      await app.course({ title: "Propio en borrador", status: "DRAFT", teacherId: boss.id }),
+      await app.course({ title: "Ajeno publicado" }),
+      await app.course({ title: "Ajeno en borrador", status: "DRAFT" })
+    ];
+    const options = async (user: TestUser, query: string) => {
+      const found = (await app.as(user).get(`/admin/courses/options?${query}`)).body as Array<{ id: string }>;
+      return [mine, theirs, draft].map((course) => found.some((item) => item.id === course.id));
+    };
+    assert.deepEqual(await options(boss, "give=1"), [true, true, false]);
+    assert.deepEqual(await options(boss, "give=1&published=1"), [false, true, false]);
+    assert.deepEqual(await options(boss, ""), [true, false, false]);
+    assert.deepEqual(await options(loner, "give=1"), [false, false, false]);
+    assert.deepEqual(await options(reader, "give=1"), [false, false, false]);
+
+    const open = async (user: TestUser, course: typeof theirs) => {
+      const lesson = await app.as(user).get(`/lessons/${course.lessonIds[0]}`);
+      return [(await app.as(user).get(`/courses/${course.id}`)).status, lesson.status, lesson.body.preview];
+    };
+    assert.deepEqual(await open(boss, theirs), [200, 200, true]);
+    assert.deepEqual(await open(boss, draft), [404, 404, undefined]);
+    assert.deepEqual(await open(loner, theirs), [404, 404, undefined]);
+    assert.deepEqual(await open(reader, theirs), [404, 404, undefined]);
+  });
+
+  test("cada asignación dice quién la sigue pidiendo, que es lo mismo que la vuelve a poner", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const [guards, bosses, job, free, off] = [
+      await app.course({ title: "Accesos" }),
+      await app.course({ title: "Mando" }),
+      await app.course({ title: "Radio" }),
+      await app.course({ title: "Extra" }),
+      await app.course({ title: "Retirado", status: "ARCHIVED" })
+    ];
+    const service = await app.service({ name: "Torre Norte" });
+    await prisma.serviceCourse.createMany({
+      data: [
+        { serviceId: service.id, courseId: guards.id, positions: ["Guardia"] },
+        { serviceId: service.id, courseId: bosses.id, positions: ["Jefe de turno"] },
+        { serviceId: service.id, courseId: off.id }
+      ]
+    });
+    const profile = await prisma.jobProfile.create({ data: { name: "Guardia", courses: { create: [{ courseId: job.id }] } } });
+    const person = await app.user({ name: "Ana Paz", jobProfileId: profile.id });
+    await prisma.serviceAssignment.create({ data: { userId: person.id, serviceId: service.id } });
+    for (const course of [guards, bosses, job, free, off]) {
+      await app.enroll(person.id, course.id);
+    }
+    const rows = async () => {
+      const page: AssignmentsPage = (await app.as(admin).get(`/assignments?userId=${person.id}`)).body;
+      return Object.fromEntries(page.items.map((row) => [row.course.title, row.requiredText]));
+    };
+    assert.deepEqual(await rows(), {
+      Accesos: "Lo pide su servicio, Torre Norte.",
+      Mando: null,
+      Radio: "Lo pide su puesto, Guardia.",
+      Extra: null,
+      Retirado: null
+    });
+
+    const page: AssignmentsPage = (await app.as(admin).get(`/assignments?userId=${person.id}`)).body;
+    await bulk(admin, "REMOVE", page.items.map((row) => row.id));
+    assert.deepEqual(await rows(), {});
+    await transaction((tx) => syncPeople(tx, { userIds: [person.id], actorId: null, now: new Date() }));
+    assert.deepEqual(Object.keys(await rows()).sort(), ["Accesos", "Radio"]);
+  });
+
   test("la lista combina filtros, cuenta por estado y encuentra por persona y por curso", async () => {
     const [admin, teacher] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"], permissions: [] })];
     const [night, fire] = [await app.course({ title: "Turno nocturno", teacherId: teacher.id }), await app.course({ title: "Evacuación" })];

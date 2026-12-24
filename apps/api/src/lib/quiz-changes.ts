@@ -6,7 +6,6 @@ import type { Prisma } from "@prisma/client";
 import { changed, changesText } from "./changes.js";
 import { questionProblem } from "./course-check.js";
 import { minutesOf, type OpenedCourse } from "./course-editor.js";
-import { recalculate } from "./course-recalc.js";
 import { newSlug } from "./course-structure.js";
 import { HttpError, notFound } from "./http.js";
 import type { Db } from "./notify.js";
@@ -74,9 +73,9 @@ function describeRules(quiz: Rules): Array<{ label: string; text: string }> {
 /** Regresa lo que vale la pena anotar: si se publicó o se retiró y con qué reglas quedó. */
 export async function changeQuiz(
   tx: Db,
-  input: { course: OpenedCourse; quizId: string; changes: QuizChanges & { status?: "DRAFT" | "PUBLISHED" }; now: Date }
+  input: { course: OpenedCourse; quizId: string; changes: QuizChanges & { status?: "DRAFT" | "PUBLISHED" } }
 ): Promise<string[]> {
-  const { course, quizId, now } = input;
+  const { course, quizId } = input;
   const { status, ...changes } = input.changes;
   const before = await tx.quiz.findUnique({ where: { id: quizId }, select: rulesSelect });
   if (!before) {
@@ -91,9 +90,6 @@ export async function changeQuiz(
     data: { ...quizData(changes), ...(moved ? { status } : {}) },
     select: rulesSelect
   });
-  if (moved) {
-    await recalculate(tx, { courseId: course.id, now });
-  }
 
   const old = describeRules(before);
   const rules = changed(describeRules(after).map(({ label, text }, index) => ({ label, before: old[index]!.text, after: text })));
@@ -140,9 +136,9 @@ async function assertComplete(tx: Db, quizId: string): Promise<void> {
  */
 export async function removeQuiz(
   tx: Db,
-  input: { course: OpenedCourse; quizId: string; now: Date }
+  course: OpenedCourse,
+  quizId: string
 ): Promise<{ files: string[]; summary: string | null }> {
-  const { course, quizId, now } = input;
   // Que nadie empiece un intento mientras se cuenta: se iría con el examen.
   await tx.$executeRaw`SELECT id FROM "Quiz" WHERE id = ${quizId} FOR UPDATE`;
   const quiz = await tx.quiz.findUnique({
@@ -156,13 +152,11 @@ export async function removeQuiz(
   const attempts = await tx.quizAttempt.count({ where: { quizId, preview: false } });
   if (attempts === 0) {
     await tx.quiz.delete({ where: { id: quizId } });
-    await recalculate(tx, { courseId: course.id, now });
     return { files: quiz.questions.flatMap((question) => question.imageAssetId ?? []), summary: `Borró el ${name}.` };
   }
   if (quiz.status === "ARCHIVED") {
     return { files: [], summary: null };
   }
   await tx.quiz.update({ where: { id: quizId }, data: { status: "ARCHIVED" } });
-  await recalculate(tx, { courseId: course.id, now });
   return { files: [], summary: `Archivó el ${name}, que ya tenía ${plural(attempts, "intento", "intentos")}.` };
 }

@@ -241,6 +241,44 @@ if (app) {
     assert.match((await app.as(admin).put(`/people/${guard.id}`, { name: "Mario Muda Ríos", phone: "" })).body.error, /Falta con qué entrar/);
   });
 
+  test("antes de cambiar a alguien de servicio dice qué cursos entran y cuáles quedan en pausa, sin tocar nada", async () => {
+    const [left, shared, entering, forAll, own] = [
+      await app.course({ title: "Solo de la bodega" }),
+      await app.course({ title: "De los dos lados" }),
+      await app.course({ title: "Solo del patio" }),
+      await app.course({ title: "De toda la empresa", audience: "EVERYONE" }),
+      await app.course({ title: "Asignado aparte" })
+    ];
+    const from = await app.service({ name: "Bodega Previa", courseIds: [left.id, shared.id, forAll.id] });
+    const to = await app.service({ name: "Patio Previo", courseIds: [shared.id] });
+    await prisma.serviceCourse.create({ data: { serviceId: to.id, courseId: entering.id, positions: ["Jefe de turno"] } });
+    const guard = (await app.as(admin).post("/people", { name: "Petra Previa", phone: "5510000035", serviceId: from.id })).body.person;
+    await app.enroll(guard.id, own.id);
+
+    const titles = (list: Array<{ title: string }>) => list.map((item) => item.title);
+    const preview = async (query: string, who = admin) => {
+      const { body } = await app.as(who).get(`/people/${guard.id}/move?${query}`);
+      return [titles(body.enter), titles(body.pause)];
+    };
+    const state = async () => ({
+      courses: await prisma.enrollment.findMany({ where: { userId: guard.id }, orderBy: { id: "asc" } }),
+      services: (await person(guard.id)).serviceAssignments,
+      notices: await prisma.notification.count({ where: { userId: guard.id } }),
+      emails: await prisma.notificationLog.count()
+    });
+    const before = await state();
+    // Lo que es para toda la empresa y lo que se asignó aparte no se va con el servicio.
+    assert.deepEqual(await preview(`serviceId=${to.id}`), [[], ["Solo de la bodega"]]);
+    assert.deepEqual(await preview(`serviceId=${to.id}&position=jefe de turno`), [["Solo del patio"], ["Solo de la bodega"]]);
+    assert.deepEqual(await preview("serviceId="), [[], ["De los dos lados", "Solo de la bodega"]]);
+    assert.deepEqual(await preview(`serviceId=${from.id}`), [[], []]);
+    assert.deepEqual(await state(), before);
+
+    const saved = (await app.as(admin).put(`/people/${guard.id}`, { name: "Petra Previa", serviceId: to.id, position: "Jefe de turno" })).body;
+    const now = new Map(saved.assignments.map((item: { course: { title: string }; status: string }) => [item.course.title, item.status]));
+    assert.deepEqual([now.get("Solo del patio"), now.get("Solo de la bodega"), now.get("De toda la empresa")], ["NOT_STARTED", "SUSPENDED", "NOT_STARTED"]);
+  });
+
   test("suspender cierra todo en el momento y reactivar lo regresa como estaba", async () => {
     const course = await app.course();
     const service = await app.service({ courseIds: [course.id] });

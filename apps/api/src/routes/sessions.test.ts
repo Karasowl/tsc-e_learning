@@ -97,6 +97,35 @@ if (app) {
     assert.deepEqual([undone.trainedAt, undone.trainedById, undone.expiresAt, undone.status], [null, null, null, "ACTIVE"]);
   });
 
+  test("la lista dice cómo va cada quien con el curso, y después de cerrarla hasta cuándo tiene", async () => {
+    const teacher = await trainer("Iris Luna");
+    const course = await app.course({ title: "Rondines", teacherId: teacher.id, requiresSession: true, defaultDueDays: 10 });
+    const [ana, beto, caro] = (await people(["Ana", "Beto", "Caro"])) as [TestUser, TestUser, TestUser];
+    await app.enroll(ana.id, course.id, { dueDays: 10 });
+    await app.enroll(beto.id, course.id, { status: "COMPLETED", completedAt: later(-100), progressPercent: 100 });
+    const startsAt = later(-2);
+    const as = app.as(teacher);
+    const input = { title: "Práctica", startsAt: startsAt.toISOString(), userIds: [ana.id, beto.id, caro.id] };
+    const session = (await as.post("/sessions", { ...input, courseId: course.id })).body as SessionDetail;
+    const trainingOf = (detail: SessionDetail) => Object.fromEntries(detail.attendances.map(({ person, training }) => [person.name, training]));
+    assert.deepEqual(trainingOf(session), {
+      Ana: { status: "WAITING_SESSION", dueAt: null },
+      Beto: { status: "COMPLETED", dueAt: null },
+      Caro: null
+    });
+
+    await as.put(`/sessions/${session.id}/attendance`, { items: [ana, beto, caro].map((person) => mark(person, true)) });
+    const dueAt = endOfLocalDay(startsAt, 10).toISOString();
+    assert.deepEqual(trainingOf((await as.post(`/sessions/${session.id}/close`)).body), {
+      Ana: { status: "NOT_STARTED", dueAt },
+      Beto: { status: "COMPLETED", dueAt: null },
+      Caro: { status: "NOT_STARTED", dueAt }
+    });
+    // Sin curso no hay nada que contar.
+    const plain = (await as.post("/sessions", { ...input, title: "Plática" })).body as SessionDetail;
+    assert.deepEqual(trainingOf(plain), { Ana: null, Beto: null, Caro: null });
+  });
+
   test("cada quien ve y cambia las sesiones que le tocan", async () => {
     const [admin, outsider] = [await app.user({ roles: ["ADMIN"] }), await trainer("Otra persona")];
     const [giver, author, manager] = [

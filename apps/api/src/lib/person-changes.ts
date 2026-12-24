@@ -1,5 +1,6 @@
 /** Alta y cambios de una persona: sus datos, su puesto, su servicio y los cursos que por eso le tocan. */
 import type { Prisma, Role, UserStatus } from "@prisma/client";
+import type { MovePreview } from "../contract.js";
 import { createLinks, expireLinks, LINK_LIFETIME, type NewLink } from "./access-links.js";
 import { syncPeople } from "./assignments.js";
 import { isAdmin, type AuthContext } from "./auth.js";
@@ -12,6 +13,7 @@ import { startingPermissions } from "./people.js";
 import { serviceScope } from "./scope.js";
 import { listText } from "./text.js";
 import { formatShortDate } from "./time.js";
+import { courseRef, courseSelect } from "./views.js";
 
 /** Lo que no viene se queda como está. Null lo deja vacío. */
 export type PersonData = { [Field in keyof Identity]?: string | null | undefined } & {
@@ -81,23 +83,72 @@ export function createPerson(
   });
 }
 
+type Existing = { id: string; status: UserStatus };
+
 /** Corrige sus datos o lo cambia de lugar, y le pone al día los cursos. Regresa qué cambió. */
-export function updatePerson(
-  person: { id: string; status: UserStatus },
+export function updatePerson(person: Existing, input: PersonData & Workplace, options: Options): Promise<Change[]> {
+  return transaction(async (tx) => {
+    await takeTurn(tx);
+    return applyChanges(tx, person, input, options);
+  });
+}
+
+async function applyChanges(
+  tx: Db,
+  person: Existing,
   { serviceId, position, ...data }: PersonData & Workplace,
   options: Options
 ): Promise<Change[]> {
-  return transaction(async (tx) => {
-    await takeTurn(tx);
-    const own = await savePerson(tx, person.id, data, options);
-    const place = await moveToService(tx, person.id, { serviceId, position }, options);
-    // A una cuenta suspendida no se le asigna nada. Se pone al día cuando vuelva.
-    if (person.status !== "DISABLED" && (place.length > 0 || own.some((change) => change.label === LABEL.jobProfile))) {
-      await syncPeople(tx, { userIds: [person.id], actorId: options.auth.userId, now: options.now });
-    }
-    return [...own, ...place];
-  });
+  const own = await savePerson(tx, person.id, data, options);
+  const place = await moveToService(tx, person.id, { serviceId, position }, options);
+  // A una cuenta suspendida no se le asigna nada. Se pone al día cuando vuelva.
+  if (person.status !== "DISABLED" && (place.length > 0 || own.some((change) => change.label === LABEL.jobProfile))) {
+    await syncPeople(tx, { userIds: [person.id], actorId: options.auth.userId, now: options.now });
+  }
+  return [...own, ...place];
 }
+
+/**
+ * Qué pasaría con sus cursos con ese cambio. Lo hace completo y lo deshace, para que diga
+ * exactamente lo que va a pasar al guardar.
+ */
+export async function previewMove(
+  person: Existing,
+  to: Workplace & Pick<PersonData, "jobProfileId">,
+  options: Options
+): Promise<MovePreview> {
+  const undo = new Error("Solo era para ver qué pasaría.");
+  let preview: MovePreview = { enter: [], pause: [], keep: [] };
+  try {
+    await transaction(async (tx) => {
+      await takeTurn(tx);
+      const before = await openCourses(tx, person.id);
+      await applyChanges(tx, person, to, options);
+      const after = await openCourses(tx, person.id);
+      const has = (list: OpenCourse[], one: OpenCourse) => list.some((item) => item.course.id === one.course.id && item.cycle === one.cycle);
+      const refs = (list: OpenCourse[]) => list.map((item) => courseRef(item.course));
+      preview = {
+        enter: refs(after.filter((item) => !has(before, item))),
+        pause: refs(before.filter((item) => !after.some((other) => other.course.id === item.course.id))),
+        keep: refs(after.filter((item) => has(before, item)))
+      };
+      throw undo;
+    });
+  } catch (error) {
+    if (error !== undo) {
+      throw error;
+    }
+  }
+  return preview;
+}
+
+const openCourses = (tx: Db, userId: string) =>
+  tx.enrollment.findMany({
+    where: { userId, status: { not: "SUSPENDED" } },
+    orderBy: { course: { title: "asc" } },
+    select: { cycle: true, course: { select: courseSelect } }
+  });
+type OpenCourse = Awaited<ReturnType<typeof openCourses>>[number];
 
 /** Guarda solo sus datos y regresa qué cambió. */
 export async function savePerson(tx: Db, id: string, data: PersonData, { auth, now }: Options): Promise<Change[]> {

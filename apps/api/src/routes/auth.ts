@@ -23,7 +23,7 @@ const recoveriesByAddress = new AttemptLimiter(30, 15 * MINUTE);
 
 const identifier = z.string().trim().min(1).max(160);
 const loginInput = z.object({ identifier, password: givenPassword, shared: z.boolean().default(false) });
-const googleInput = z.object({ credential: z.string().min(1).max(5000) });
+const googleInput = z.object({ credential: z.string().min(1).max(5000), shared: z.boolean().default(false) });
 const recoverInput = z.object({ identifier });
 const tokenParams = z.object({ token: z.string().min(1).max(100) });
 const activation = z.object({ password: newPassword, phone: phoneField });
@@ -42,7 +42,7 @@ export async function registerAuthRoutes(server: FastifyInstance) {
       const { support } = await getSettings();
       throw new HttpError(
         401,
-        `Tu usuario o tu contraseña no coinciden. Si es tu primera vez, usa el enlace de activación que te mandaron o pide ayuda a ${support.name}.`,
+        `La contraseña no coincide con ese correo, celular o número de empleado. Si es tu primera vez, usa el enlace de activación que te mandaron o pide ayuda a ${support.name}.`,
         { code: "INVALID_CREDENTIALS" }
       );
     }
@@ -50,7 +50,7 @@ export async function registerAuthRoutes(server: FastifyInstance) {
   });
 
   server.post("/auth/google", async (request): Promise<Session> => {
-    const { credential } = parse(googleInput, request.body);
+    const { credential, shared } = parse(googleInput, request.body);
     const email = await googleEmail(credential);
     const account = await findAccount(email);
     // Por correo y nada más: una cuenta invitada se activa con su enlace.
@@ -62,7 +62,7 @@ export async function registerAuthRoutes(server: FastifyInstance) {
         { code: "NO_ACCOUNT" }
       );
     }
-    return enter(server, account);
+    return enter(server, account, { shared });
   });
 
   server.post("/auth/recover", async (request): Promise<Ok> => {

@@ -37,6 +37,7 @@ if (app) {
     const start = await home(guard);
     assert.equal(start.courses[0]!.status, "NOT_STARTED");
     assert.deepEqual(start.next, {
+      kind: "LESSON",
       label: "Empezar el curso",
       href: `/cursos/${course.id}/clase/${first}`,
       title: "Control de accesos",
@@ -51,6 +52,10 @@ if (app) {
     assert.deepEqual([locked.status, locked.body], [409, closed]);
     const skipped = await complete(guard, second);
     assert.deepEqual([skipped.status, skipped.body], [409, closed]);
+    // El teléfono sí se la puede llevar guardada, por si se queda sin señal. Eso no la abre.
+    const ahead = await app.as(guard).get(`/lessons/${second}?ahead=1`);
+    assert.deepEqual([ahead.status, ahead.body.body, ahead.body.done], [200, "<p>Contenido de la clase 2</p>", false]);
+    assert.equal((await app.as(guard).get(`/lessons/${second}`)).status, 409);
 
     const { body: lesson } = await app.as(guard).get(`/lessons/${first}`);
     assert.equal(lesson.body, "<p>Contenido de la clase 1</p>");
@@ -96,7 +101,7 @@ if (app) {
     const done = await home(guard);
     assert.deepEqual([done.next?.tone, done.next?.title], ["DONE", "Vas al día"]);
     assert.equal(done.next?.detail, "Ya acreditaste tu curso. Buen trabajo.");
-    assert.deepEqual(done.courses[0]!.next, { label: "Ver mi constancia", href: `/constancias/${last.certificateId}` });
+    assert.deepEqual(done.courses[0]!.next, { kind: "DONE", label: "Ver mi constancia", href: `/constancias/${last.certificateId}` });
     assert.deepEqual([done.summary.percent, done.rank.xp, done.streak], [100, 260, { days: 1, activeToday: true }]);
     // Sigue siendo su manual de consulta, aunque después le agreguen una clase.
     await prisma.lesson.create({ data: { courseId: course.id, title: "Nueva", slug: "nueva", position: 0 } });
@@ -136,7 +141,7 @@ if (app) {
 
     await prisma.enrollment.updateMany({ where: { userId: guard.id }, data: { trainedAt: new Date() } });
     const ready = await detail(guard, course.id);
-    assert.deepEqual(ready.next, { label: "Presentar el examen", href: `/examen/${quiz.id}` });
+    assert.deepEqual(ready.next, { kind: "EXAM_READY", label: "Presentar el examen", href: `/examen/${quiz.id}` });
     assert.deepEqual(ready.examList.map((exam) => [exam.title, exam.state]), [["Examen final", "READY"]]);
     assert.equal((await complete(guard, course.lessonIds[1])).body.examId, quiz.id);
     assert.deepEqual((await app.as(guard).get(`/lessons/${course.lessonIds[1]}`)).body.exam, { id: quiz.id, title: "Examen final" });
@@ -154,7 +159,7 @@ if (app) {
       const guard = await app.user();
       await app.enroll(guard.id, course.id);
       const { body: attempt } = await app.as(guard).post("/quizzes/attempts", { quizId: quiz.id });
-      assert.deepEqual((await screen(guard)).next, { label: "Seguir el examen", href: `/examen/${quiz.id}` });
+      assert.deepEqual((await screen(guard)).next, { kind: "EXAM_OPEN", label: "Seguir el examen", href: `/examen/${quiz.id}` });
       await prisma.quizAttempt.update({ where: { id: attempt.id }, data: { dueAt: day(-1) } });
       const card = await screen(guard);
       assert.deepEqual([card.status, card.next.label], ["REINFORCEMENT", "En refuerzo: tu supervisor te va a buscar"]);
@@ -201,7 +206,12 @@ if (app) {
     await prisma.coursePrerequisite.create({ data: { courseId: course.id, requiresId: before.id } });
     await app.enroll(guard.id, course.id, { expiresAt: day(-3) });
     const closed = async (reason: RegExp, [open, finish] = [first, first]) => {
-      for (const response of [await app.as(guard).get(`/lessons/${open}`), await complete(guard, finish)]) {
+      const answers = [
+        await app.as(guard).get(`/lessons/${open}`),
+        await app.as(guard).get(`/lessons/${open}?ahead=1`),
+        await complete(guard, finish)
+      ];
+      for (const response of answers) {
         assert.deepEqual([response.status, response.body.code, Object.keys(response.body)], [409, "LOCKED", ["error", "code"]]);
         assert.match(response.body.error, reason);
       }
@@ -211,7 +221,7 @@ if (app) {
     };
 
     const alone = await closed(/^Completa antes el curso "Uso de radio"/);
-    assert.deepEqual([alone.locked, alone.next], [true, { label: 'Primero termina "Uso de radio"', href: `/cursos/${course.id}` }]);
+    assert.deepEqual([alone.locked, alone.next], [true, { kind: "CLOSED", label: 'Primero termina "Uso de radio"', href: `/cursos/${course.id}` }]);
     assert.match(alone.lockReason!, /Pídele a tu supervisor que te lo asigne\.$/);
     assert.deepEqual(alone.prerequisites.map((item) => [item.title, item.done]), [["Uso de radio", false]]);
     await app.enroll(guard.id, before.id);

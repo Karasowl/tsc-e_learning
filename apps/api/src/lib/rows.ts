@@ -135,7 +135,7 @@ export async function clientRows(
       contactPhone: true,
       notes: true,
       status: true,
-      reports: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } }
+      reports: { where: { sentAt: { not: null } }, orderBy: { sentAt: "desc" }, take: 1, select: { sentAt: true } }
     }
   });
   const [stats, settings] = await Promise.all([
@@ -150,7 +150,7 @@ export async function clientRows(
       services: mine.length,
       people: total.people,
       compliance: toCompliance(total, settings.light),
-      lastReportAt: isoOrNull(reports[0]?.createdAt)
+      lastReportAt: isoOrNull(reports[0]?.sentAt)
     };
   });
 }

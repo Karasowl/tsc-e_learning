@@ -6,7 +6,6 @@ import { randomUUID } from "node:crypto";
 import type { LessonKind, Prisma } from "@prisma/client";
 import type { AuthContext } from "./auth.js";
 import { lessonContentSelect, lessonKind, secondsOf, type OpenedCourse } from "./course-editor.js";
-import { recalculate } from "./course-recalc.js";
 import { badRequest, conflict, notFound } from "./http.js";
 import type { Db } from "./notify.js";
 import { LAST_PLACE, numberLessons, sameItems, setOrder } from "./positions.js";
@@ -171,9 +170,9 @@ async function lessonData(tx: Db, auth: AuthContext, courseId: string, changes: 
 export async function addLesson(
   tx: Db,
   auth: AuthContext,
-  input: { courseId: string; now: Date; lesson: LessonChanges & { title: string } }
+  input: { courseId: string; lesson: LessonChanges & { title: string } }
 ): Promise<string> {
-  const { courseId, now, lesson } = input;
+  const { courseId, lesson } = input;
   const moduleId = await sectionFor(tx, courseId, lesson.moduleId);
   const blank = { body: null, videoUrl: null, videoAssetId: null, durationSec: null };
   const content = { ...blank, ...(await lessonData(tx, auth, courseId, lesson)), title: lesson.title };
@@ -192,7 +191,6 @@ export async function addLesson(
   });
   await numberLessons(tx, courseId);
   await syncLessonKinds(tx, courseId);
-  await recalculate(tx, { courseId, now });
   return created.id;
 }
 
@@ -223,7 +221,7 @@ export async function changeLesson(
 }
 
 /** Quita una clase. Regresa los archivos que usaba, por si ya nadie los necesita. */
-export async function removeLesson(tx: Db, course: OpenedCourse, lessonId: string, now: Date): Promise<string[]> {
+export async function removeLesson(tx: Db, course: OpenedCourse, lessonId: string): Promise<string[]> {
   const lesson = await tx.lesson.findUnique({
     where: { id: lessonId },
     select: { body: true, videoAssetId: true, assets: { select: { id: true } } }
@@ -236,7 +234,6 @@ export async function removeLesson(tx: Db, course: OpenedCourse, lessonId: strin
   }
   await tx.lesson.delete({ where: { id: lessonId } });
   await numberLessons(tx, course.id);
-  await recalculate(tx, { courseId: course.id, now });
   return [...lesson.assets.map((asset) => asset.id), ...(lesson.videoAssetId ? [lesson.videoAssetId] : []), ...assetIdsIn(lesson.body)];
 }
 

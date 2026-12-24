@@ -7,7 +7,7 @@ import type { CourseCard, CourseDetail, LearnerHome, LessonCompleted, LessonDeta
 import { announcementsFor } from "../lib/announcements.js";
 import { assetLinkSelect } from "../lib/asset-urls.js";
 import { renewEnrollment } from "../lib/assignments.js";
-import { authenticate, type AuthContext } from "../lib/auth.js";
+import { authenticate, isStaff, type AuthContext } from "../lib/auth.js";
 import { completeLesson, previewCompletion } from "../lib/complete-lesson.js";
 import { countBy, countsOf, toCompliance } from "../lib/compliance.js";
 import { EVER_ACCREDITED, canRenew, learnerCourses } from "../lib/course-cards.js";
@@ -22,7 +22,7 @@ import { byUrgency, homeNext } from "../lib/learner-home.js";
 import { examCards } from "../lib/learner-state.js";
 import { transaction, type Db } from "../lib/notify.js";
 import { renderHtml } from "../lib/rich-text.js";
-import { canSeeCourseResults } from "../lib/scope.js";
+import { canSeeCourseResults, givableCourses } from "../lib/scope.js";
 import { getSettings } from "../lib/settings.js";
 import { endOfLocalDay, formatLongDate, startOfLocalDay } from "../lib/time.js";
 import { upcomingSessions } from "../lib/upcoming-sessions.js";
@@ -39,6 +39,7 @@ import {
 } from "../lib/views.js";
 
 const reviewInput = z.object({ rating: z.number().int().min(1).max(5), body: optionalText(1000) });
+const lessonQuery = z.object({ ahead: z.enum(["0", "1"]).optional() });
 
 const accessSelect = (userId: string) =>
   ({ ...courseSelect, teacherId: true, enrollments: { where: { userId }, select: { id: true } } }) satisfies Prisma.CourseSelect;
@@ -46,14 +47,18 @@ const accessSelect = (userId: string) =>
 type CourseAccess = Prisma.CourseGetPayload<{ select: ReturnType<typeof accessSelect> }>;
 
 /**
- * Lo abre quien lo tiene asignado y, en vista previa, el personal al que le toca. Para los
- * demás no existe.
+ * Lo abre quien lo tiene asignado y, en vista previa, el personal que lo imparte o que se lo
+ * puede dar a su gente: hay que poder repasar una clase con quien reprobó. Para los demás no existe.
  */
-function accessTo(auth: AuthContext, course: CourseAccess | undefined | null, message: string) {
-  if (!course || (course.enrollments.length === 0 && !canSeeCourseResults(auth, course))) {
+async function accessTo(auth: AuthContext, course: CourseAccess | undefined | null, message: string) {
+  if (!course || (course.enrollments.length === 0 && !canSeeCourseResults(auth, course) && !(await canGive(auth, course.id)))) {
     throw notFound(message);
   }
   return { course, preview: course.enrollments.length === 0 };
+}
+
+async function canGive(auth: AuthContext, courseId: string): Promise<boolean> {
+  return isStaff(auth) && (await getPrisma().course.count({ where: { AND: [{ id: courseId }, await givableCourses(auth)] } })) > 0;
 }
 
 async function courseAccess(auth: AuthContext, courseId: string) {
@@ -128,17 +133,19 @@ export async function registerLearningRoutes(server: FastifyInstance) {
     return courseDetail(auth.userId, id, new Date());
   });
 
-  // No anota que la abrió: el teléfono pide las clases por adelantado para verlas sin señal.
+  // No anota que la abrió: el teléfono pide las que siguen por adelantado, para que quien se
+  // queda sin señal termine una clase y pueda seguir. Un curso detenido no adelanta nada.
   server.get("/lessons/:id", async (request): Promise<LessonDetail> => {
     const auth = await authenticate(request);
     const { id } = parse(idParams, request.params);
+    const { ahead } = parse(lessonQuery, request.query);
     const { course, preview } = await lessonAccess(auth, id);
     const { userId } = auth;
     const prisma = getPrisma();
-    const { enrollment, lessons } = await courseLessons(prisma, { userId, courseId: course.id });
+    const { enrollment, stop, lessons } = await courseLessons(prisma, { userId, courseId: course.id });
     const index = lessons.findIndex((item) => item.id === id);
     const lesson = lessons[index]!;
-    if (lesson.lockReason) {
+    if (lesson.lockReason && (stop || ahead !== "1")) {
       throw conflict(lesson.lockReason, "LOCKED");
     }
     const [content, exams] = await Promise.all([

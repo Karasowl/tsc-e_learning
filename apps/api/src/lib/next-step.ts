@@ -9,20 +9,7 @@ import type { CourseCard, ExamCard, ExamState } from "../contract.js";
 import { listText, plural, sentence } from "./text.js";
 import { formatDateTime, formatLongDate } from "./time.js";
 
-/**
- * EXAM_OPEN   tiene un examen empezado
- * EXAM_READY  puede presentar el examen
- * LESSON      le toca una clase
- * RENEW       puede renovar
- * WAIT        depende de alguien más: refuerzo, capacitación en sitio, otro intento
- * CLOSED      pide terminar otro curso antes, o lo quitaron por ahora
- * PAUSED      en pausa
- * DONE        acreditado
- */
-type StepKind = "EXAM_OPEN" | "EXAM_READY" | "LESSON" | "RENEW" | "WAIT" | "CLOSED" | "PAUSED" | "DONE";
-
 export type Step = CourseCard["next"] & {
-  kind: StepKind;
   /** La razón, en una o dos frases. */
   detail: string;
 };

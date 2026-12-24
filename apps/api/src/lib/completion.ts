@@ -152,19 +152,28 @@ export async function refreshProgress(
   };
 }
 
+/** Acreditar a alguien pide unas veinte consultas: con más gente, una transacción se pasa del tiempo límite. */
+const PEOPLE_PER_ROUND = 200;
+
 /**
  * Vuelve a calcular a quienes siguen abiertos en un curso. Hace falta cuando se quita
  * una clase o un examen: alguien que ya cumplió con lo demás no tendría cómo terminar.
+ *
+ * Si no caben todos, regresa desde dónde seguir (`after`) en otra transacción.
  */
-export async function refreshCourse(tx: Db, input: { courseId: string; now: Date }): Promise<number> {
+export async function refreshCourse(
+  tx: Db,
+  input: { courseId: string; now: Date; after?: string | null }
+): Promise<string | null> {
+  const { courseId, now, after } = input;
   const open = await tx.enrollment.findMany({
-    where: { courseId: input.courseId, status: { in: ["ACTIVE", "EXPIRED"] }, progressPercent: { gt: 0 } },
-    select: { userId: true }
+    where: { courseId, status: { in: ["ACTIVE", "EXPIRED"] }, progressPercent: { gt: 0 }, ...(after ? { id: { gt: after } } : {}) },
+    orderBy: { id: "asc" },
+    take: PEOPLE_PER_ROUND,
+    select: { id: true, userId: true }
   });
-  let completed = 0;
   for (const { userId } of open) {
-    const result = await refreshProgress(tx, { userId, courseId: input.courseId, now: input.now, activity: false });
-    completed += result.newlyCompleted ? 1 : 0;
+    await refreshProgress(tx, { userId, courseId, now, activity: false });
   }
-  return completed;
+  return open.length === PEOPLE_PER_ROUND ? open.at(-1)!.id : null;
 }

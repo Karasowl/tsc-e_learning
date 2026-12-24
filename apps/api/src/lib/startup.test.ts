@@ -60,6 +60,10 @@ if (app) {
     const pending = await app.enroll(halfway.id, course.id, { progressPercent: 50 });
     await prisma.lessonProgress.create({ data: { userId: halfway.id, lessonId: first, completedAt: old } });
 
+    // Se quedó abierto en un curso que ya se había archivado.
+    const retired = await app.course({ title: "Curso viejo", status: "ARCHIVED" });
+    const stuck = await app.enroll(halfway.id, retired.id);
+
     await prepareData();
 
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: teacher.id } })).email, "luz.mora@pruebas.local");
@@ -95,6 +99,9 @@ if (app) {
 
     // Una clase de dos, más el examen: un tercio.
     assert.equal(Number((await prisma.enrollment.findUniqueOrThrow({ where: { id: pending.id } })).progressPercent), 33.33);
+
+    const closed = await prisma.enrollment.findUniqueOrThrow({ where: { id: stuck.id } });
+    assert.deepEqual([closed.status, closed.pauseReason], ["SUSPENDED", "COURSE_ARCHIVED"]);
 
     const frozen = await prisma.certificate.findUniqueOrThrow({ where: { id: certificate.id } });
     const snapshot = readSnapshot(frozen.snapshot)!;

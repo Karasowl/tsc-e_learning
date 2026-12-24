@@ -8,11 +8,11 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { Prisma } from "@prisma/client";
+import { getPrisma } from "@tsc-capacita/db";
 import type { AuthContext } from "./auth.js";
 import { editCourse, openCourse } from "./course-editor.js";
 import { LESSON_ORDER } from "./course-lessons.js";
 import { firstTeacher, justCreated, logCourse } from "./course-life.js";
-import { recalculate } from "./course-recalc.js";
 import { TITLE_MAX, newSlug } from "./course-structure.js";
 import { notFound } from "./http.js";
 import { transaction, type Db } from "./notify.js";
@@ -102,7 +102,7 @@ type CopyDocuments = (
   owner: (lessonId: string | null) => { courseId: string; lessonId: string | null }
 ) => Promise<void>;
 
-/** Presta con qué copiar documentos. Si algo falla después, no deja ninguno suelto en el disco. */
+/** Presta con qué copiar documentos. Al final no queda en el disco ninguno que nadie use. */
 async function copyingDocuments<T>(auth: AuthContext, work: (copy: CopyDocuments) => Promise<T>): Promise<T> {
   const keys: string[] = [];
   try {
@@ -126,10 +126,19 @@ async function copyingDocuments<T>(auth: AuthContext, work: (copy: CopyDocuments
       }
       await tx.asset.createMany({ data: copies });
     });
-  } catch (error) {
-    await Promise.all(keys.map(removeFromStorage));
-    throw error;
+  } finally {
+    await removeLoose(keys);
   }
+}
+
+/**
+ * Sobran si la copia falló, o si chocó con otra operación y se hizo desde el principio. Se le
+ * pregunta a la base cuáles usa: una falla ya que se guardó no debe dejar una clase sin su archivo.
+ */
+async function removeLoose(keys: string[]): Promise<void> {
+  const used = await getPrisma().asset.findMany({ where: { storageKey: { in: keys } }, select: { storageKey: true } });
+  const inUse = new Set(used.map((asset) => asset.storageKey));
+  await Promise.all(keys.filter((key) => !inUse.has(key)).map(removeFromStorage));
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +255,7 @@ export async function copyCourse(auth: AuthContext, courseId: string, wantedTitl
 /** La copia queda justo después de la original, en la misma sección. */
 export async function copyLesson(auth: AuthContext, courseId: string, lessonId: string): Promise<void> {
   await copyingDocuments(auth, (copyDocuments) =>
-    editCourse(auth, courseId, async (tx, _course, now) => {
+    editCourse(auth, courseId, async (tx) => {
       await numberLessons(tx, courseId);
       const original = await tx.lesson.findUnique({
         where: { id: lessonId },
@@ -267,7 +276,6 @@ export async function copyLesson(auth: AuthContext, courseId: string, lessonId: 
         select: { id: true }
       });
       await copyDocuments(tx, { lessonId, videoForLessons: { none: {} } }, () => ({ courseId, lessonId: id }));
-      await recalculate(tx, { courseId, now });
     })
   );
 }

@@ -24,6 +24,7 @@ import type {
   SessionRow
 } from "../contract.js";
 import { assetLinkSelect, assetUrl, optionalAssetUrl } from "./asset-urls.js";
+import { courseAppliesTo } from "./compliance.js";
 import { getConfig } from "./config.js";
 import { readSnapshot } from "./issue-certificate.js";
 import { normalizePassingPercent } from "./rules-snapshot.js";
@@ -141,10 +142,41 @@ export const assignmentSelect = {
   cycle: true,
   pauseReason: true,
   serviceId: true,
-  user: { select: { ...personSelect, ...activeServicesSelect, employeeCode: true } },
-  course: { select: { ...courseSelect, requiresSession: true } }
+  user: {
+    select: {
+      ...personSelect,
+      employeeCode: true,
+      jobProfile: { select: { name: true, courses: { select: { courseId: true } } } },
+      serviceAssignments: {
+        ...activeServicesSelect.serviceAssignments,
+        select: {
+          position: true,
+          service: { select: { ...serviceSelect, courses: { select: { courseId: true, positions: true } } } }
+        }
+      }
+    }
+  },
+  course: { select: { ...courseSelect, requiresSession: true, status: true, audience: true } }
 } satisfies Prisma.EnrollmentSelect;
 export type AssignmentData = Prisma.EnrollmentGetPayload<{ select: typeof assignmentSelect }>;
+
+/** Lo mismo que decide `requiredCourses` al poner a alguien al día. Un curso sin publicar no se asigna solo. */
+function requiredText({ user, course }: AssignmentData): string | null {
+  if (course.status !== "PUBLISHED") {
+    return null;
+  }
+  const job = user.jobProfile;
+  const asking = user.serviceAssignments.find(({ position, service }) =>
+    service.courses.some((item) => item.courseId === course.id && courseAppliesTo(item.positions, position ?? job?.name))
+  );
+  if (asking) {
+    return `Lo pide su servicio, ${asking.service.name}.`;
+  }
+  if (job?.courses.some((item) => item.courseId === course.id)) {
+    return `Lo pide su puesto, ${job.name}.`;
+  }
+  return course.audience === "EVERYONE" ? "Es para toda la empresa." : null;
+}
 
 export function assignmentRow(row: AssignmentData, now: Date): AssignmentRow {
   return {
@@ -166,7 +198,8 @@ export function assignmentRow(row: AssignmentData, now: Date): AssignmentRow {
     accreditedUntil: isoOrNull(row.accreditedUntil),
     cycle: row.cycle,
     lastActivityAt: isoOrNull(row.lastActivityAt),
-    pauseText: row.pauseReason && PAUSE_TEXT[row.pauseReason]
+    pauseText: row.pauseReason && PAUSE_TEXT[row.pauseReason],
+    requiredText: requiredText(row)
   };
 }
 

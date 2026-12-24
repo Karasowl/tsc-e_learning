@@ -75,7 +75,17 @@ if (app) {
         "Nombre: Escribe al menos 2 caracteres.",
         "Esa persona ya viene en el renglón 2.",
         "Alta nueva como Monitorista.",
-        "Alta nueva. Ya hay una cuenta a nombre de Sofía Igual Mora. Si es la misma persona, agrega al renglón el correo, celular o número con el que está registrada."
+        "Alta nueva."
+      ]
+    );
+    // El nombre repetido va aparte: no impide guardar, pero se tiene que ver.
+    assert.deepEqual(
+      review.rows.flatMap((row) => (row.warning ? [[row.row, row.warning]] : [])),
+      [
+        [
+          13,
+          "Ya hay una cuenta a nombre de Sofía Igual Mora. Si es la misma persona, agrega al renglón el correo, celular o número con el que está registrada."
+        ]
       ]
     );
 

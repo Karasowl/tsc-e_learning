@@ -81,7 +81,7 @@ export type FileLink = { id: string; title: string; url: string; mimeType: strin
 // GET    /public/info                         público            → PublicInfo
 // POST   /auth/login                          público LoginInput → Session
 //          401 INVALID_CREDENTIALS · 403 DISABLED · 429 TOO_MANY
-// POST   /auth/google        {credential}     público            → Session     404 NO_ACCOUNT
+// POST   /auth/google        {credential, shared?} público       → Session     404 NO_ACCOUNT
 // POST   /auth/recover       {identifier}     público            → Ok (siempre igual, exista o no la cuenta)
 // GET    /auth/invitation/:token              público            → AccessLinkInfo  404 NOT_FOUND · 410 USED | EXPIRED
 // POST   /auth/invitation/:token/activate     público {password, phone?} → Session
@@ -160,6 +160,8 @@ export type MeInput = {
 // POST   /people             PersonInput      [PEOPLE_MANAGE]    → 201 PersonCreated   409 DUPLICATE (fields)
 // GET    /people/:id                          [PEOPLE_VIEW]      → PersonFile
 // PUT    /people/:id         PersonInput      [PEOPLE_MANAGE]    → PersonFile
+// GET    /people/:id/move ?serviceId&position&jobProfileId  [PEOPLE_MANAGE] → MovePreview
+//          Qué pasaría con sus cursos al cambiarlo de servicio o de puesto, sin cambiar nada. serviceId vacío: sin servicio.
 // PUT    /people/:id/status  {status}         [PEOPLE_MANAGE]    → Ok   (ACTIVE | DISABLED)
 // PUT    /people/:id/roles   {roles}          [INSTRUCTORS_MANAGE] → Ok (el rol de administración solo lo da o quita el superadministrador)
 // POST   /people/:id/access-link              [PEOPLE_MANAGE]    → AccessLink (activar o recuperar)
@@ -211,6 +213,9 @@ export type AccessLink = {
 };
 
 export type PersonCreated = { person: PersonRow; access: AccessLink; assigned: number };
+
+/** enter: le llegan. pause: quedan en pausa, con su avance guardado. keep: siguen igual. */
+export type MovePreview = { enter: CourseRef[]; pause: CourseRef[]; keep: CourseRef[] };
 
 export type ExternalCertificate = {
   id: string;
@@ -280,6 +285,8 @@ export type ImportResult = {
     result: "CREATED" | "UPDATED" | "FAILED";
     /** Qué se hizo o qué hay que corregir. */
     message: string;
+    /** Ya hay una cuenta con ese nombre. No impide guardar, pero hay que verlo antes. */
+    warning: string | null;
     personId: string | null;
     access: AccessLink | null;
   }>;
@@ -415,6 +422,7 @@ export type ClientRow = {
   services: number;
   people: number;
   compliance: Compliance;
+  /** Cuándo se le mandó el último reporte. Uno guardado y sin mandar no cuenta. */
   lastReportAt: IsoDate | null;
 };
 export type ClientDetail = ClientRow & { serviceList: ServiceRow[]; reports: ClientReportRow[] };
@@ -498,6 +506,8 @@ export type ServiceLabel = { label: string; people: number; suggestion: ServiceR
 // ===========================================================================
 // GET    /assignments ?search&courseId&userId&serviceId&clientId&status&due&page   [personal] → AssignmentsPage
 //          due=WEEK: se les vence el plazo en 7 días. due=EXPIRING: su acreditación está por vencer.
+// GET    /assignments/reach  ?courseIds&userIds&serviceIds&everyone=1   [ASSIGNMENTS_MANAGE] → AssignReach
+//          A cuántas personas les llegaría, sin asignar nada. Cada lista va separada por comas, hasta 200 personas.
 // POST   /assignments        AssignInput      [ASSIGNMENTS_MANAGE] → AssignResult
 // POST   /assignments/bulk   AssignmentBulkInput  [ASSIGNMENTS_MANAGE; MARK_TRAINED con TRAINING_RELEASE] → BulkResult
 //          REMOVE quita lo que nadie ha tocado y pone en pausa lo que ya tiene historia.
@@ -541,6 +551,8 @@ export type AssignmentRow = {
   lastActivityAt: IsoDate | null;
   /** Por qué está en pausa, en una frase. */
   pauseText: string | null;
+  /** Quién lo sigue pidiendo (su servicio, su puesto o toda la empresa), en una frase. Si se lo quitan, le vuelve a salir. */
+  requiredText: string | null;
 };
 export type AssignmentsPage = Page<AssignmentRow> & { counts: Record<TrainingStatus, number> };
 
@@ -556,6 +568,8 @@ export type AssignInput = {
   /** Ya tomaron la capacitación en sitio ese día. */
   trainedAt?: IsoDate;
 };
+/** receive: a cuántas les llega algo nuevo. Las demás ya tienen todo lo que se les va a asignar. */
+export type AssignReach = { people: number; receive: number };
 export type AssignResult = {
   created: number;
   resumed: number;
@@ -667,6 +681,8 @@ export type SessionDetail = SessionRow & {
     attended: boolean | null;
     practiceOk: boolean | null;
     notes: string | null;
+    /** Cómo va con el curso de la sesión. Null: no lo tiene, o la sesión no es de un curso. */
+    training: { status: TrainingStatus; dueAt: IsoDate | null } | null;
   }>;
   canManage: boolean;
 };
@@ -678,6 +694,7 @@ export type SessionDetail = SessionRow & {
 // GET    /me/courses                                             → CourseCard[]
 // GET    /courses/:id                                            → CourseDetail (el personal con acceso lo ve como vista previa)
 // GET    /lessons/:id                                            → LessonDetail   409 LOCKED
+//          ?ahead=1 también trae la que se abre al terminar las anteriores, para guardarla en el teléfono
 // POST   /lessons/:id/complete                                   → LessonCompleted  409 LOCKED
 // POST   /courses/:id/renew                                      → CourseDetail (cuando está por vencer o ya venció)
 // POST   /courses/:id/review {rating, body?}                     → CourseDetail
@@ -696,6 +713,19 @@ export type RankInfo = {
   percent: number;
   nextName: string | null;
 };
+
+/**
+ * Qué clase de paso sigue en un curso.
+ * EXAM_OPEN   tiene un examen empezado
+ * EXAM_READY  puede presentar el examen
+ * LESSON      le toca una clase
+ * RENEW       puede renovar, con POST /courses/:id/renew
+ * WAIT        depende de alguien más: refuerzo, capacitación en sitio, otro intento
+ * CLOSED      pide terminar otro curso antes, o no está disponible por ahora
+ * PAUSED      en pausa
+ * DONE        acreditado
+ */
+export type StepKind = "EXAM_OPEN" | "EXAM_READY" | "LESSON" | "RENEW" | "WAIT" | "CLOSED" | "PAUSED" | "DONE";
 
 export type CourseCard = {
   id: string;
@@ -722,7 +752,7 @@ export type CourseCard = {
   serviceName: string | null;
   certificateId: string | null;
   /** Qué sigue, en una frase, y a dónde lleva el botón. */
-  next: { label: string; href: string };
+  next: { kind: StepKind; label: string; href: string };
 };
 
 export type LearnerHome = {
@@ -1019,7 +1049,8 @@ export type SurveySummary = {
 // 9. Armar cursos
 // ===========================================================================
 // GET    /admin/courses ?search&status&kind&teacherId&page   [personal] → Page<CourseAdminRow>
-// GET    /admin/courses/options ?search&published=1          [personal] → CourseOption[]
+// GET    /admin/courses/options ?search&published=1&give=1   [personal] → CourseOption[]
+//          give=1: los que le puede asignar a alguien. A los suyos les suma todo lo publicado si tiene servicios a su cargo.
 // POST   /admin/courses      CourseCreateInput  [COURSES_CREATE]   → 201 CourseEditor
 // GET    /admin/courses/:id                     [personal]         → CourseEditor
 // PUT    /admin/courses/:id  CourseInput        [personal]         → CourseEditor
@@ -1032,7 +1063,7 @@ export type SurveySummary = {
 // POST   /admin/courses/:id/restore  [personal] → CourseEditor (de archivado a borrador)
 // POST   /admin/courses/:id/duplicate {title?}  [COURSES_CREATE]   → 201 CourseEditor
 // DELETE /admin/courses/:id  [personal] → Ok   409 si alguien lo tiene asignado
-// PUT    /admin/courses/:id/order {modules: Array<{id, lessonIds}>}  [personal] → CourseEditor
+// PUT    /admin/courses/:id/order {modules: Array<{id, lessonIds}>}  [personal] → CourseEditor   409 OUTDATED (cambió mientras se ordenaba)
 // PUT    /admin/courses/:id/prerequisites {courseIds}  [personal] → CourseEditor   409 CYCLE
 // POST   /admin/courses/:id/modules {title}  [personal] → 201 CourseEditor
 // PUT    /admin/modules/:id  {title}  [personal] → CourseEditor
@@ -1044,16 +1075,16 @@ export type SurveySummary = {
 // POST   /admin/lessons/:id/duplicate  [personal] → 201 CourseEditor
 // POST   /admin/courses/:id/quizzes QuizInput  [personal] → 201 QuizEditor
 // GET    /admin/quizzes/:id  [personal] → QuizEditor
-// PUT    /admin/quizzes/:id  QuizInput  [personal] → QuizEditor
-// DELETE /admin/quizzes/:id  [personal] → CourseEditor   409 si ya hay intentos (se archiva)
-// POST   /admin/quizzes/:id/questions QuestionInput  [personal] → 201 QuizEditor
-// PUT    /admin/questions/:id QuestionInput  [personal] → QuizEditor
+// PUT    /admin/quizzes/:id  QuizInput  [personal] → QuizEditor   409 INCOMPLETE al publicar (fields: id de la pregunta y qué le falta)
+// DELETE /admin/quizzes/:id  [personal] → CourseEditor (si ya lo presentaron no se borra: queda archivado)
+// POST   /admin/quizzes/:id/questions QuestionInput  [personal] → 201 QuizEditor   409 INCOMPLETE si el examen está publicado
+// PUT    /admin/questions/:id QuestionInput  [personal] → QuizEditor   409 INCOMPLETE si el examen está publicado
 // DELETE /admin/questions/:id  [personal] → QuizEditor
 // POST   /admin/questions/:id/duplicate  [personal] → 201 QuizEditor
-// PUT    /admin/quizzes/:id/order {questionIds}  [personal] → QuizEditor
+// PUT    /admin/quizzes/:id/order {questionIds}  [personal] → QuizEditor   409 OUTDATED (cambió mientras se ordenaba)
 // POST   /admin/quizzes/:id/bulk {text, dryRun}  [personal] → BulkQuestions (pegar preguntas desde un documento)
 // GET    /admin/quizzes/:id/stats  [personal] → QuizStats
-// GET    /admin/attempts/:id                    [personal]         → AttemptReview
+// GET    /admin/attempts/:id                    [personal]         → AttemptReview   409 IN_PROGRESS (no lo ha entregado)
 // POST   /assets  multipart purpose, courseId?, file               [COURSES_CREATE] → 201 UploadedFile   413 · 415
 //          purpose=cover|inline|question (imagen, queda abierta) | document (de una clase, con enlace firmado).
 //          Hasta 25 MB. Con lessonId queda de una vez como documento de esa clase.

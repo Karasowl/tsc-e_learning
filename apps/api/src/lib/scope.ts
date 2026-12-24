@@ -114,6 +114,19 @@ export function canSeeCourseResults(auth: AuthContext, course: { teacherId: stri
 }
 
 /**
+ * Cursos que le puede dar a alguien: los suyos y, si tiene servicios a su cargo, todo lo
+ * publicado. Es la misma regla de `assertCanGive`, para escoger el curso y para abrir sus clases.
+ */
+export async function givableCourses(auth: AuthContext): Promise<Prisma.CourseWhereInput> {
+  const mine = courseScope(auth);
+  if (seesAllCourses(auth) || !(can(auth, "ASSIGNMENTS_MANAGE") || can(auth, "TRAINING_RELEASE"))) {
+    return mine;
+  }
+  const services = await getPrisma().service.count({ where: { AND: [{ status: "ACTIVE" }, serviceScope(auth)] } });
+  return services > 0 ? { OR: [mine, { status: "PUBLISHED" }] } : mine;
+}
+
+/**
  * A quién le puede dar estos cursos: los que imparte, a cualquiera. Los de los demás, a la
  * gente de sus servicios. Así un supervisor capacita a su gente con todo lo que tiene TSC.
  */

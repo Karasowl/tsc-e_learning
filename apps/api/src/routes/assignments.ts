@@ -3,8 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { AssignmentsPage, AssignResult, BulkResult } from "../contract.js";
-import { assignCourses, assignMessage } from "../lib/assign-courses.js";
+import type { AssignmentsPage, AssignReach, AssignResult, BulkResult } from "../contract.js";
+import { assignCourses, assignMessage, countReceivers } from "../lib/assign-courses.js";
 import { actionMessage, actionSummary } from "../lib/assignment-action-texts.js";
 import { runAction, type ActionInput } from "../lib/assignment-actions.js";
 import { assignmentWhere } from "../lib/assignment-filters.js";
@@ -51,6 +51,19 @@ const assignInput = z.object({
 });
 type AssignInput = z.output<typeof assignInput>;
 
+const idList = (max: number) =>
+  z
+    .string()
+    .default("")
+    .transform((text) => text.split(",").filter(Boolean))
+    .pipe(z.array(id).max(max));
+const reachQuery = z.object({
+  courseIds: idList(20),
+  userIds: idList(200),
+  serviceIds: idList(200),
+  everyone: z.string().max(5).optional()
+});
+
 /** Más que esto de una vez deja esperando a los demás. */
 const MAX_ASSIGNMENTS = 10_000;
 
@@ -90,7 +103,7 @@ async function findCourses(courseIds: string[]) {
 }
 
 /** A quiénes les toca: personas sueltas, la gente que hoy trabaja en esos servicios o toda la empresa. */
-async function findPeople(auth: AuthContext, input: AssignInput): Promise<Collaborator[]> {
+async function findPeople(auth: AuthContext, input: Pick<AssignInput, "everyone" | "userIds" | "serviceIds">): Promise<Collaborator[]> {
   const prisma = getPrisma();
   const active = (where: Prisma.UserWhereInput) =>
     prisma.user.findMany({
@@ -158,6 +171,16 @@ export async function registerAssignmentRoutes(server: FastifyInstance) {
     // Los estados no se enciman y no dejan a nadie fuera: juntos son el total.
     const total = query.status ? counts[query.status] : TRAINING_STATUSES.reduce((sum, status) => sum + counts[status], 0);
     return { ...pageResult(rows.map((row) => assignmentRow(row, now)), total, query), counts };
+  });
+
+  server.get("/assignments/reach", async (request): Promise<AssignReach> => {
+    const auth = await authorize(request, "ASSIGNMENTS_MANAGE");
+    const query = parse(reachQuery, request.query);
+    const [courses, people] = [await findCourses(query.courseIds), await findPeople(auth, { ...query, everyone: query.everyone === "1" })];
+    const userIds = people.map((person) => person.id);
+    await assertCanGive(getPrisma(), auth, courses, userIds);
+    const given = courses.filter((course) => course.status === "PUBLISHED").map((course) => course.id);
+    return { people: people.length, receive: await countReceivers(userIds, given, new Date()) };
   });
 
   server.post("/assignments", async (request): Promise<AssignResult> => {

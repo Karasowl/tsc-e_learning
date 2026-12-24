@@ -132,7 +132,7 @@ export async function registerAuthoringQuizRoutes(server: FastifyInstance) {
     const quiz = parse(idParams, request.params);
     const changes = parse(quizChanges, request.body);
     const courseId = await courseOfQuiz(auth, quiz.id);
-    const notes = await editCourse(auth, courseId, (tx, course, now) => changeQuiz(tx, { course, quizId: quiz.id, changes, now }));
+    const notes = await editCourse(auth, courseId, (tx, course) => changeQuiz(tx, { course, quizId: quiz.id, changes }));
     for (const note of notes) {
       await logCourse(auth, courseId, "COURSE_UPDATED", note);
     }
@@ -143,7 +143,7 @@ export async function registerAuthoringQuizRoutes(server: FastifyInstance) {
     const auth = await authorizeStaff(request);
     const quiz = parse(idParams, request.params);
     const courseId = await courseOfQuiz(auth, quiz.id);
-    const { files, summary } = await editCourse(auth, courseId, (tx, course, now) => removeQuiz(tx, { course, quizId: quiz.id, now }));
+    const { files, summary } = await editCourse(auth, courseId, (tx, course) => removeQuiz(tx, course, quiz.id));
     await removeUnusedAssets(files);
     if (summary) {
       await logCourse(auth, courseId, "COURSE_UPDATED", summary);

@@ -9,7 +9,6 @@ import { can, type AuthContext } from "./auth.js";
 import { granted, takeTurn } from "./batches.js";
 import { editCourse, secondsOf, type OpenedCourse } from "./course-editor.js";
 import { logCourse } from "./course-life.js";
-import { recalculate } from "./course-recalc.js";
 import { badRequest, conflict, forbidden } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { cleanHtml } from "./rich-text.js";
@@ -27,7 +26,7 @@ export type CourseChanges = Omit<CourseInput, "approvedAt"> & { approvedAt?: Dat
 
 export async function updateCourse(auth: AuthContext, courseId: string, changes: CourseChanges): Promise<void> {
   const { minutes, objectives, description, approvedAt, certificateTemplateId, teacherId, ...same } = changes;
-  const { course, audience, newTeacher } = await editCourse(auth, courseId, async (tx, course, now) => {
+  const { course, audience, newTeacher } = await editCourse(auth, courseId, async (tx, course) => {
     const { audience } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { audience: true } });
     await tx.course.update({
       where: { id: courseId },
@@ -41,9 +40,6 @@ export async function updateCourse(auth: AuthContext, courseId: string, changes:
     });
     if (certificateTemplateId !== undefined) {
       await chooseTemplate(tx, courseId, certificateTemplateId);
-    }
-    if (changes.requiresSession === false) {
-      await recalculate(tx, { courseId, now });
     }
     return { course, audience, newTeacher: teacherId === undefined ? null : await changeTeacher(tx, auth, course, teacherId) };
   });

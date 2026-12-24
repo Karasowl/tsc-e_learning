@@ -72,6 +72,21 @@ function dueDates(
   return { dueDays, expiresAt: waiting ? null : deadline(trainedAt ?? now, dueDays, now) };
 }
 
+/** Al quitar la pausa conserva su fecha límite. Si ya pasó, sus días corren desde hoy. */
+export function dueAfterPause(
+  row: { expiresAt: Date | null; dueDays: number | null },
+  now: Date
+): Pick<AssignmentRequest, "dueAt" | "dueDays"> {
+  if (row.expiresAt && row.expiresAt > now) {
+    return { dueAt: row.expiresAt };
+  }
+  if (row.dueDays !== null) {
+    return { dueDays: row.dueDays };
+  }
+  // Tenía una fecha exacta y ya pasó: valen los días del curso.
+  return row.expiresAt ? {} : { dueDays: null };
+}
+
 export async function applyAssignments(
   tx: Db,
   requests: AssignmentRequest[],
@@ -339,8 +354,9 @@ export async function pauseEnrollments(
     where: { id: { in: input.enrollmentIds }, status: { in: ["ACTIVE", "EXPIRED"] } },
     select: { id: true, userId: true, courseId: true }
   });
-  for (const enrollment of open) {
-    await cancelReinforcements(tx, { userIds: [enrollment.userId], courseIds: [enrollment.courseId], now: input.now });
+  for (const courseId of new Set(open.map((item) => item.courseId))) {
+    const userIds = open.filter((item) => item.courseId === courseId).map((item) => item.userId);
+    await cancelReinforcements(tx, { userIds, courseIds: [courseId], now: input.now });
   }
   const { count } = await tx.enrollment.updateMany({
     where: { id: { in: open.map((item) => item.id) } },
@@ -425,6 +441,11 @@ export async function syncPeople(
     .map((enrollment) => enrollment.id);
   if (orphans.length > 0) {
     await pauseEnrollments(tx, { enrollmentIds: orphans, reason: "LEFT_SERVICE", now: input.now });
+    // Las que ya estaban en pausa porque se archivó el curso: que no regresen cuando se vuelva a publicar.
+    await tx.enrollment.updateMany({
+      where: { id: { in: orphans }, status: "SUSPENDED", pauseReason: "COURSE_ARCHIVED" },
+      data: { pauseReason: "LEFT_SERVICE" }
+    });
     // Dejan de ser del servicio. Si alguien las retoma o las renueva después, no se vuelven a pausar solas.
     await tx.enrollment.updateMany({ where: { id: { in: orphans } }, data: { serviceId: null } });
   }
@@ -444,7 +465,19 @@ export async function syncService(
   return syncPeople(tx, { userIds: people.map((item) => item.userId), actorId: input.actorId, now: input.now });
 }
 
-/** Al publicar un curso: se le asigna a quien ya le tocaba por servicio, puesto o por ser para todos. */
+/** Al archivar un curso, quien no lo ha terminado queda en pausa. Regresa cuántas personas son. */
+export async function pauseCourse(tx: Db, input: { courseId: string; now: Date }): Promise<number> {
+  const open = await tx.enrollment.findMany({
+    where: { courseId: input.courseId, status: { in: ["ACTIVE", "EXPIRED"] } },
+    select: { id: true }
+  });
+  return pauseEnrollments(tx, { enrollmentIds: open.map((item) => item.id), reason: "COURSE_ARCHIVED", now: input.now });
+}
+
+/**
+ * Al publicar un curso: se le asigna a quien ya le tocaba por servicio, puesto o por ser para
+ * todos. Quien lo llevaba cuando se archivó lo retoma donde iba y con la fecha que tenía.
+ */
 export async function syncCourse(
   tx: Db,
   input: { courseId: string; actorId: string | null; now: Date }
@@ -465,7 +498,18 @@ export async function syncCourse(
     },
     select: { id: true }
   });
+  const paused = await tx.enrollment.findMany({
+    where: { courseId: input.courseId, status: "SUSPENDED", pauseReason: "COURSE_ARCHIVED" },
+    select: { userId: true, expiresAt: true, dueDays: true }
+  });
+  const dates = new Map(paused.map((row) => [row.userId, dueAfterPause(row, input.now)]));
   const required = await requiredCourses(tx, people.map((person) => person.id));
-  const requests = [...required.values()].flat().filter((request) => request.courseId === input.courseId);
+  const requests = [
+    ...[...required.values()]
+      .flat()
+      .filter((request) => request.courseId === input.courseId)
+      .map((request) => ({ ...request, ...dates.get(request.userId) })),
+    ...[...dates].map(([userId, due]) => ({ userId, courseId: input.courseId, ...due }))
+  ];
   return applyAssignments(tx, requests, { assignedById: input.actorId, automatic: true, now: input.now });
 }

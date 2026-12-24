@@ -22,7 +22,7 @@ import { dayField } from "../lib/day-input.js";
 import { blankToNull } from "../lib/fields.js";
 import { idParams, notFound, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { courseAdminRows } from "../lib/rows.js";
-import { courseScope } from "../lib/scope.js";
+import { courseScope, givableCourses } from "../lib/scope.js";
 import { matchesSearch } from "../lib/search.js";
 import { MAX_MB, removeUnusedAssets, withUpload } from "../lib/uploads.js";
 import { VIDEO_HELP, parseVideo } from "../lib/video.js";
@@ -48,7 +48,7 @@ const listQuery = pageQuery.extend({
   kind: kind.optional(),
   teacherId: id.optional()
 });
-const optionsQuery = z.object({ search, published: z.enum(["0", "1"]).optional() });
+const optionsQuery = z.object({ search, published: z.enum(["0", "1"]).optional(), give: z.enum(["0", "1"]).optional() });
 /** Suficientes para un menú. Si hay más, se llega a ellos buscando. */
 const OPTIONS_MAX = 500;
 
@@ -159,7 +159,12 @@ export async function registerAuthoringRoutes(server: FastifyInstance) {
     const auth = await authorizeStaff(request);
     const query = parse(optionsQuery, request.query);
     const courses = await getPrisma().course.findMany({
-      where: { AND: [courseScope(auth), { status: query.published === "1" ? "PUBLISHED" : { not: "ARCHIVED" } }] },
+      where: {
+        AND: [
+          query.give === "1" ? await givableCourses(auth) : courseScope(auth),
+          { status: query.published === "1" ? "PUBLISHED" : { not: "ARCHIVED" } }
+        ]
+      },
       orderBy: [{ title: "asc" }, { id: "asc" }],
       select: { ...courseSelect, status: true, defaultDueDays: true, requiresSession: true }
     });
@@ -333,7 +338,7 @@ export async function registerAuthoringRoutes(server: FastifyInstance) {
     const auth = await authorizeStaff(request);
     const course = parse(idParams, request.params);
     const lesson = parse(newLesson, request.body);
-    const lessonId = await editCourse(auth, course.id, (tx, _course, now) => addLesson(tx, auth, { courseId: course.id, now, lesson }));
+    const lessonId = await editCourse(auth, course.id, (tx) => addLesson(tx, auth, { courseId: course.id, lesson }));
     reply.code(201);
     return lessonEditor(auth, lessonId);
   });
@@ -357,7 +362,7 @@ export async function registerAuthoringRoutes(server: FastifyInstance) {
     const auth = await authorizeStaff(request);
     const lesson = parse(idParams, request.params);
     const courseId = await courseOfLesson(auth, lesson.id);
-    const unused = await editCourse(auth, courseId, (tx, course, now) => removeLesson(tx, course, lesson.id, now));
+    const unused = await editCourse(auth, courseId, (tx, course) => removeLesson(tx, course, lesson.id));
     await removeUnusedAssets(unused);
     return courseEditor(auth, courseId);
   });

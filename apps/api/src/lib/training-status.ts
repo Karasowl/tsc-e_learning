@@ -42,7 +42,7 @@ export const TRAINING_STATUS_LABEL: Record<TrainingStatus, string> = {
 export const PAUSE_TEXT: Record<PauseReason, string> = {
   MANUAL: "Alguien de TSC lo puso en pausa.",
   LEFT_SERVICE: "Ya no trabaja en el servicio que lo pedía.",
-  COURSE_ARCHIVED: "El curso está archivado."
+  COURSE_ARCHIVED: "Se archivó el curso."
 };
 
 export type TrainingFacts = {

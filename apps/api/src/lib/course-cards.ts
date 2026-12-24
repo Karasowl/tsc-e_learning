@@ -98,6 +98,16 @@ const NOT_ENROLLED = {
   certificateId: null
 } as const;
 
+/** Lo archivado sale de su lista, salvo lo que acreditó o el examen que está presentando. */
+const listed = (userId: string): Prisma.CourseWhereInput => ({
+  enrollments: { some: { userId } },
+  OR: [
+    { status: { not: "ARCHIVED" } },
+    { enrollments: { some: { userId, ...EVER_ACCREDITED } } },
+    { quizzes: { some: { attempts: { some: { userId, status: "IN_PROGRESS" } } } } }
+  ]
+});
+
 /**
  * Todos los cursos asignados a la persona o, con `courseId`, solo ese. Si no lo tiene
  * asignado sale como vista previa: quien llama ya comprobó que es del personal.
@@ -108,7 +118,7 @@ export async function learnerCourses(
 ): Promise<LearnerCourse[]> {
   const { userId, courseId, now } = input;
   const courses = await client.course.findMany({
-    where: courseId === undefined ? { enrollments: { some: { userId } } } : { id: courseId },
+    where: courseId === undefined ? listed(userId) : { id: courseId },
     orderBy: [{ title: "asc" }, { id: "asc" }],
     select: cardSelect(userId)
   });
@@ -238,7 +248,7 @@ export async function learnerCourses(
   });
 }
 
-const toNext = ({ label, href }: Step): CourseCard["next"] => ({ label, href });
+const toNext = ({ kind, label, href }: Step): CourseCard["next"] => ({ kind, label, href });
 
 /** De cada curso cerrado, los que la persona nunca ha acreditado y tiene que terminar antes. */
 async function missingCourses(

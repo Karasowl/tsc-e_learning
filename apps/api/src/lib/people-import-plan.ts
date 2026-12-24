@@ -291,10 +291,10 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
       // Su cuenta de antes puede tener solo el correo y el archivo solo el celular.
       const namesake = existing.names.get(normalizeText(cells.name));
       const warning = namesake
-        ? ` Ya hay una cuenta a nombre de ${namesake}. Si es la misma persona, agrega al renglón el correo, celular o número con el que está registrada.`
-        : "";
-      const message = `Alta nueva${where}${position ? ` como ${position}` : ""}.${extra}${warning}`;
-      return { result: "CREATED", message, personId: id, recipient: after };
+        ? `Ya hay una cuenta a nombre de ${namesake}. Si es la misma persona, agrega al renglón el correo, celular o número con el que está registrada.`
+        : null;
+      const message = `Alta nueva${where}${position ? ` como ${position}` : ""}.${extra}`;
+      return { result: "CREATED", message, warning, personId: id, recipient: after };
     }
     const changes = personChanges(before, after);
     if (changes.length > 0) {
@@ -304,13 +304,13 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
       plan.moved.add(id);
     }
     const message = changesText([...changes, ...move.changes]);
-    return { result: "UPDATED", message: message ? message + extra : "Ya estaba así. No cambia nada.", personId: id, recipient: null };
+    return { result: "UPDATED", message: message ? message + extra : "Ya estaba así. No cambia nada.", warning: null, personId: id, recipient: null };
   }
 
   for (const [index, cells] of read.entries()) {
     const row = index + 1;
     const name = String(input.rows[index]!.name ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-    const failed = (message: string) => plan.rows.push({ row, name, result: "FAILED", message, personId: null, recipient: null });
+    const failed = (message: string) => plan.rows.push({ row, name, result: "FAILED", message, warning: null, personId: null, recipient: null });
     if (!cells.success) {
       failed(Object.entries(errorFields(cells.error)).map(([field, message]) => `${COLUMN[field] ?? field}: ${message}`).join(" "));
       continue;

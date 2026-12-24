@@ -14,6 +14,7 @@ import { can, type AuthContext } from "./auth.js";
 import { countBy, countsOf } from "./compliance.js";
 import { courseChecklists } from "./course-check.js";
 import { LESSON_ORDER } from "./course-lessons.js";
+import { finishRecalculation, withRecalculation } from "./course-recalc.js";
 import { notFound } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { renderHtml } from "./rich-text.js";
@@ -75,18 +76,19 @@ export async function lockCourse(tx: Db, auth: AuthContext, courseId: string, no
   return course;
 }
 
-/** Un cambio al contenido de un curso. */
+/** Un cambio al contenido de un curso. Si con él alguien ya cumplió con todo, queda acreditado. */
 export async function editCourse<T>(
   auth: AuthContext,
   courseId: string,
   work: (tx: Db, course: OpenedCourse, now: Date) => Promise<T>
 ): Promise<T> {
-  const { course, result } = await transaction(async (tx) => {
+  const { course, result, next } = await transaction(async (tx) => {
     const now = new Date();
     const locked = await lockCourse(tx, auth, courseId, now);
-    return { course: locked, result: await work(tx, locked, now) };
+    return { course: locked, ...(await withRecalculation(tx, { courseId, now }, () => work(tx, locked, now))) };
   });
   await noteEdit(auth, course);
+  await finishRecalculation(courseId, next);
   return result;
 }
 

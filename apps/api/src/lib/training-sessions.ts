@@ -7,7 +7,8 @@ import { takeTurn } from "./batches.js";
 import { conflict, notFound } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { formatShortDate } from "./time.js";
-import { fileLinkOrNull, fileSelect, personRef, personSelect, sessionRow, sessionSelect } from "./views.js";
+import { trainingFactsSelect, trainingStatus } from "./training-status.js";
+import { fileLinkOrNull, fileSelect, isoOrNull, personRef, personSelect, sessionRow, sessionSelect } from "./views.js";
 
 /** La ven quien la imparte, el responsable del servicio y quien imparte el curso. */
 export function sessionScope(auth: AuthContext): Prisma.TrainingSessionWhereInput {
@@ -25,6 +26,21 @@ export function sessionScope(auth: AuthContext): Prisma.TrainingSessionWhereInpu
 
 const NOT_FOUND = "No encontramos esa sesión.";
 
+type Training = SessionDetail["attendances"][number]["training"];
+
+/** Cómo va cada quien con el curso de la sesión: con eso se sabe qué va a cambiar al cerrarla. */
+async function trainingOf(courseId: string | undefined, userIds: string[]): Promise<Map<string, Training>> {
+  if (!courseId || userIds.length === 0) {
+    return new Map();
+  }
+  const now = new Date();
+  const rows = await getPrisma().enrollment.findMany({
+    where: { courseId, userId: { in: userIds } },
+    select: { ...trainingFactsSelect, userId: true }
+  });
+  return new Map(rows.map((row) => [row.userId, { status: trainingStatus(row, now), dueAt: isoOrNull(row.expiresAt) }]));
+}
+
 export async function sessionDetail(auth: AuthContext, id: string): Promise<SessionDetail> {
   const session = await getPrisma().trainingSession.findFirst({
     where: { AND: [{ id }, sessionScope(auth)] },
@@ -41,13 +57,15 @@ export async function sessionDetail(auth: AuthContext, id: string): Promise<Sess
   if (!session) {
     throw notFound(NOT_FOUND);
   }
+  const training = await trainingOf(session.course?.id, session.attendances.map((item) => item.user.id));
   return {
     ...sessionRow(session),
     notes: session.notes,
     evidence: fileLinkOrNull(session.evidenceAsset),
     attendances: session.attendances.map(({ user, ...mark }) => ({
       person: { ...personRef(user), employeeCode: user.employeeCode },
-      ...mark
+      ...mark,
+      training: training.get(user.id) ?? null
     })),
     canManage: can(auth, "TRAINING_RELEASE")
   };

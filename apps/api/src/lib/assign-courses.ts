@@ -1,8 +1,10 @@
 /** Asignar cursos a mucha gente de una vez, y qué se le cuenta a quien los asignó. */
+import { getPrisma } from "@tsc-capacita/db";
 import { applyAssignments } from "./assignments.js";
 import { granted, inBatches } from "./batches.js";
 import { giveTraining, type TrainedResult } from "./give-training.js";
 import { listText, plural } from "./text.js";
+import { trainingStatusWhere } from "./training-status.js";
 
 /** Asignaciones por transacción. Entre más cursos, menos personas en cada parte. */
 const PAIRS_PER_BATCH = 600;
@@ -36,6 +38,26 @@ export async function assignCourses(order: AssignOrder): Promise<TrainedResult> 
     unpublished: part.unpublished,
     trained: total.trained + part.trained
   }));
+}
+
+/**
+ * A cuántas de estas personas les llega algo nuevo. No le llega nada a quien ya tiene todos los
+ * cursos abiertos o al día, que es a quien `applyAssignments` deja como está.
+ */
+export async function countReceivers(userIds: string[], courseIds: string[], now: Date): Promise<number> {
+  if (courseIds.length === 0) {
+    return 0;
+  }
+  const settled = await getPrisma().enrollment.groupBy({
+    by: ["userId"],
+    where: {
+      userId: { in: userIds },
+      courseId: { in: courseIds },
+      OR: [{ status: { in: ["ACTIVE", "EXPIRED"] } }, trainingStatusWhere("COMPLETED", now)]
+    },
+    _count: { _all: true }
+  });
+  return userIds.length - settled.filter((item) => item._count._all === courseIds.length).length;
 }
 
 /**
