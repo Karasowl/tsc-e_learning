@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { readdir } from "node:fs/promises";
+import disk, { readdir } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
-import { startApp } from "../test/harness.js";
+import { assetSignatureValid, assetUrl } from "../lib/asset-urls.js";
+import { startApp, type TestUser } from "../test/harness.js";
+import { png } from "../test/images.js";
 import { parseRangeHeader } from "./assets.js";
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
+const PNG = png(400, 300).bytes;
 const PDF = Buffer.from("%PDF-1.7\ncontenido de prueba");
 const MP4 = (size: number) => {
   const bytes = Buffer.alloc(size, 1);
@@ -83,6 +86,56 @@ if (app) {
     const bare = await app.as(null).get(`/assets/${uploaded.body.id}/file`);
     assert.equal(bare.status, 410);
     assert.equal(bare.body.code, "LINK_EXPIRED");
+  });
+
+  test("el enlace de un archivo privado sirve para un turno y deja de servir ese mismo día", () => {
+    const HOUR = 3_600_000;
+    for (const start of ["2026-05-04T00:00:01Z", "2026-05-04T11:59:59Z", "2026-05-04T17:30:00Z"]) {
+      const now = new Date(start);
+      const link = new URL(assetUrl({ id: "evidencia", private: true }, { now }), "https://api.tsc.local").searchParams;
+      const opens = (hours: number) => assetSignatureValid("evidencia", link.get("e"), link.get("s"), new Date(now.getTime() + hours * HOUR));
+      assert.deepEqual([opens(0), opens(6), opens(12.1)], [true, true, false], start);
+    }
+  });
+
+  test("lo que se sube nunca se queda con el espacio de la base", async (t) => {
+    const MB = 1024 * 1024;
+    let free = 0;
+    t.mock.method(disk, "statfs", async () => ({ bavail: free, bsize: MB }));
+    syncBuiltinESMExports();
+    const start = (user: TestUser, name: string) => app.as(user).post("/assets/uploads", { name, sizeBytes: 500 * MB });
+    try {
+      // Caben dos videos de 500 MB y siempre se deja 1 GB libre. El tercero no cabe aunque los otros vayan empezando.
+      free = 2100;
+      const [first, second] = [await start(teacher, "uno.mp4"), await start(other, "dos.mp4")];
+      assert.deepEqual([first.status, second.status], [201, 201]);
+      const full = await start(teacher, "tres.mp4");
+      assert.deepEqual([full.status, full.body.code], [409, "NO_SPACE"]);
+      await app.as(teacher).delete(`/assets/uploads/${first.body.id}`);
+      const third = await start(teacher, "tres.mp4");
+      assert.equal(third.status, 201);
+      await app.as(other).delete(`/assets/uploads/${second.body.id}`);
+      await app.as(teacher).delete(`/assets/uploads/${third.body.id}`);
+
+      // Las fotos tampoco pasan si ya no queda, y la respuesta dice por qué.
+      free = 1024;
+      const photo = await app.as(guard).upload("/me/photo", png(800, 800));
+      assert.deepEqual([photo.status, photo.body.code], [409, "NO_SPACE"]);
+    } finally {
+      t.mock.reset();
+      syncBuiltinESMExports();
+    }
+  });
+
+  test("de lo que alguien deja a medias solo se guardan las últimas ocho", async () => {
+    const owner = await app.user({ roles: ["TEACHER"] });
+    const ids: string[] = [];
+    for (let number = 1; number <= 10; number += 1) {
+      ids.push((await app.as(owner).post("/assets/uploads", { name: `video ${number}.mp4`, sizeBytes: 1000 })).body.id);
+    }
+    const found = await Promise.all(ids.map(async (id) => (await app.as(owner).get(`/assets/uploads/${id}`)).status));
+    assert.deepEqual(found, [404, 404, ...Array(8).fill(200)]);
+    await Promise.all(ids.slice(2).map((id) => app.as(owner).delete(`/assets/uploads/${id}`)));
   });
 
   test("un video sube por tramos, retoma donde iba y se entrega por porciones", async () => {

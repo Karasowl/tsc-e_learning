@@ -4,7 +4,7 @@
  */
 import type { CourseStatus } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
-import type { CourseKind } from "../contract.js";
+import type { CourseCreateInput, CourseKind } from "../contract.js";
 import { pauseCourse, syncCourse } from "./assignments.js";
 import { logAdminAction, type AuditActionName } from "./audit.js";
 import { can, type AuthContext } from "./auth.js";
@@ -20,7 +20,7 @@ import { newExam } from "./quiz-rules.js";
 import { assetIdsIn } from "./rich-text.js";
 import { assertServiceInScope } from "./scope.js";
 import { getSettings } from "./settings.js";
-import { plural } from "./text.js";
+import { listText, plural } from "./text.js";
 import { removeUnusedAssets } from "./uploads.js";
 
 const STATUS_TEXT: Record<CourseStatus, string> = {
@@ -86,10 +86,7 @@ async function serviceFor(auth: AuthContext, serviceId: string | undefined) {
   return service;
 }
 
-export async function createCourse(
-  auth: AuthContext,
-  input: { kind: CourseKind; title: string; serviceId?: string; serviceLine?: string | null; excerpt?: string | null }
-): Promise<string> {
+export async function createCourse(auth: AuthContext, input: CourseCreateInput): Promise<string> {
   const { kind } = input;
   const service = kind === "SITE_ORDERS" ? await serviceFor(auth, input.serviceId) : null;
   const title = input.title || (service ? `Consignas de ${service.name}`.slice(0, TITLE_MAX) : "");
@@ -114,7 +111,7 @@ export async function createCourse(
         teacherId,
         excerpt: input.excerpt ?? null,
         serviceLine: input.serviceLine ?? service?.serviceLine ?? null,
-        audience: service ? "SERVICE" : "SELECTED",
+        audience: service ? "SERVICE" : (input.audience ?? "SELECTED"),
         defaultDueDays: settings.deadlines.defaultDueDays,
         ...(service ? { serviceCourses: { create: { serviceId: service.id } } } : {}),
         ...(examTitle ? { quizzes: { create: { ...newExam(settings), title: examTitle, slug: newSlug(examTitle) } } } : {})
@@ -203,6 +200,10 @@ export const publishCourse = (auth: AuthContext, courseId: string) =>
         fields: Object.fromEntries(missing.map((item) => [item.target, item.label]))
       });
     }
+    const drafts = { courseId: course.id, status: "DRAFT" } as const;
+    const exams = await tx.quiz.findMany({ where: drafts, orderBy: [{ position: "asc" }, { title: "asc" }], select: { title: true } });
+    // Van juntos: sin su examen, quien ya vio las clases quedaría acreditado sin presentarlo.
+    await tx.quiz.updateMany({ where: drafts, data: { status: "PUBLISHED" } });
     const { version } = await tx.course.update({
       where: { id: course.id },
       data: {
@@ -223,8 +224,10 @@ export const publishCourse = (auth: AuthContext, courseId: string) =>
         now
       });
     }
+    const names = listText(exams.map((exam) => `"${exam.title}"`));
+    const withExams = exams.length > 0 ? `, con ${exams.length === 1 ? "su examen" : "sus exámenes"} ${names}` : "";
     const assigned = people > 0 ? `, y se asignó a ${plural(people, "colaborador", "colaboradores")}` : "";
-    return { action: "COURSE_PUBLISHED", summary: `Publicó "${course.title}", versión ${version}${assigned}.` };
+    return { action: "COURSE_PUBLISHED", summary: `Publicó "${course.title}", versión ${version}${withExams}${assigned}.` };
   });
 
 /** Para quien no puede publicar. En revisión, la nota del curso es la de quien lo manda. */

@@ -80,7 +80,7 @@ function assertFits(capacity: number | null, people: number): void {
 /** Nadie programa algo que después no podría ni abrir. */
 async function assertStillMine(tx: Db, auth: AuthContext, id: string): Promise<void> {
   if ((await tx.trainingSession.count({ where: { AND: [{ id }, sessionScope(auth)] } })) === 0) {
-    throw forbidden("Así la sesión ya no te tocaría. Quédate como instructor o elige uno de tus servicios.");
+    throw forbidden("Así la capacitación ya no te tocaría. Quédate como instructor o elige uno de tus servicios.");
   }
 }
 
@@ -158,7 +158,7 @@ export async function createSession(
       if (listed.size === people.length && people.every((person) => listed.has(person.id))) {
         return { id: twin.id, change: null };
       }
-      throw conflict("Ya hay una sesión igual a esa hora. Ábrela y cambia ahí la lista.", "DUPLICATE");
+      throw conflict("Ya hay una capacitación igual a esa hora. Ábrela y cambia ahí la lista.", "DUPLICATE");
     }
 
     const session = await tx.trainingSession.create({
@@ -189,7 +189,7 @@ export function updateSession(auth: AuthContext, id: string, { userIds, ...input
   return changeSession(auth, id, async (tx, before) => {
     assertNotCancelled(before);
     if (before.status === "DONE") {
-      throw conflict("Esta sesión ya se cerró. Solo se puede corregir quién asistió.", "SESSION_CLOSED");
+      throw conflict("Esta capacitación ya se cerró. Solo se puede corregir quién asistió.", "SESSION_CLOSED");
     }
     const wanted = new Set(userIds);
     const listed = new Set(before.attendances.map((item) => item.userId));
@@ -197,7 +197,10 @@ export function updateSession(auth: AuthContext, id: string, { userIds, ...input
     const added = await findCollaborators(userIds.filter((userId) => !listed.has(userId)), tx);
     const { courseId, ...links } = { ...before, ...input };
     const isNew = courseId !== before.courseId;
-    await assertCourse(tx, auth, courseId, { isNew, userIds: isNew ? userIds : added.map((person) => person.id) });
+    const joining = added.map((person) => person.id);
+    // Con otro curso se revisa a todos los que se quedan, también a quien ya se le pasó lista.
+    const staying = [...listed].filter((userId) => !removed.some((item) => item.userId === userId));
+    await assertCourse(tx, auth, courseId, { isNew, userIds: isNew ? [...staying, ...joining] : joining });
     await assertLinks(tx, auth, before, links);
     const capacity = input.capacity === undefined ? before.capacity : input.capacity;
     // Quien llegó de última hora pudo rebasar el cupo. Eso no impide corregir otra cosa.
@@ -236,7 +239,7 @@ export function cancelSession(auth: AuthContext, id: string, now: Date): Promise
       return null;
     }
     if (session.status === "DONE") {
-      throw conflict("Esta sesión ya se cerró y no se puede cancelar.", "SESSION_CLOSED");
+      throw conflict("Esta capacitación ya se cerró y no se puede cancelar.", "SESSION_CLOSED");
     }
     await tx.trainingSession.update({ where: { id }, data: { status: "CANCELLED" } });
     await tell(tx, "CANCELLED", summoned(auth, session), session, now);

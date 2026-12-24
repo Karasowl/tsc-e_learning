@@ -1,19 +1,45 @@
 /** Pasar lista en una sesión y cerrarla. Al cerrarla, a quien asistió le cuenta la capacitación. */
 import type { AttendanceInput } from "../contract.js";
-import type { AuthContext } from "./auth.js";
+import { isAdmin, type AuthContext } from "./auth.js";
 import { changed, changesText } from "./changes.js";
 import { activeCollaborators, findCollaborators } from "./collaborators.js";
 import { giveTraining, trainerFor } from "./give-training.js";
 import { conflict } from "./http.js";
 import type { Db } from "./notify.js";
+import { assertCanGive } from "./scope.js";
 import { plural } from "./text.js";
 import { endOfLocalDay, formatLongDate, startOfLocalDay } from "./time.js";
 import { assertNotCancelled, changeSession, sessionName, type SessionChange, type SessionData } from "./training-sessions.js";
 
 function assertStarted(session: SessionData, now: Date): void {
   if (startOfLocalDay(session.startsAt) > now) {
-    throw conflict(`Esta sesión es el ${formatLongDate(session.startsAt)}. Ese día podrás pasar lista.`, "SESSION_NOT_STARTED");
+    throw conflict(`Esta capacitación es el ${formatLongDate(session.startsAt)}. Ese día podrás pasar lista.`, "SESSION_NOT_STARTED");
   }
+}
+
+/**
+ * Con curso, lo que se cierra vale como capacitación dada por quien la imparte, y su firma
+ * sale en las constancias. Nadie la usa por esa persona, salvo quien administra, que solo captura.
+ */
+function assertGiver(auth: AuthContext, { course, instructorId, instructor }: SessionData): void {
+  if (course && instructorId && instructorId !== auth.userId && !isAdmin(auth)) {
+    throw conflict(
+      `La imparte ${instructor?.displayName ?? "otra persona"}, y su firma sale en las constancias. Pídele que la cierre, o pide apoyo a un administrador. Si la diste tú, primero ponla a tu nombre.`,
+      "OTHER_INSTRUCTOR"
+    );
+  }
+}
+
+/** Quien llega sin estar citado pasa si es del servicio de la sesión, o si de todos modos se le podría dar el curso. */
+async function assertCanJoin(tx: Db, auth: AuthContext, { course, serviceId }: SessionData, userIds: string[]): Promise<void> {
+  if (!course || userIds.length === 0) {
+    return;
+  }
+  const ofService = serviceId
+    ? await tx.serviceAssignment.findMany({ where: { serviceId, endedAt: null, userId: { in: userIds } }, select: { userId: true } })
+    : [];
+  const known = new Set(ofService.map((item) => item.userId));
+  await assertCanGive(tx, auth, [course], userIds.filter((userId) => !known.has(userId)));
 }
 
 /** A quien asistió se le asigna el curso si no lo tenía, y consta que ya tomó la capacitación. */
@@ -24,7 +50,7 @@ async function giveTo(tx: Db, auth: AuthContext, session: SessionData, userIds: 
   }
   if (course.status !== "PUBLISHED") {
     throw conflict(
-      `${course.title} no está publicado y la capacitación no se puede registrar. Pide que lo publiquen o cambia el curso de la sesión.`,
+      `${course.title} no está publicado y la capacitación no se puede registrar. Pide que lo publiquen o cámbiale el curso.`,
       "COURSE_NOT_PUBLISHED"
     );
   }
@@ -75,8 +101,12 @@ export function takeAttendance(auth: AuthContext, id: string, marks: AttendanceI
     assertNotCancelled(session);
     assertStarted(session, now);
     const closed = session.status === "DONE";
+    if (closed) {
+      assertGiver(auth, session);
+    }
     const before = new Map(session.attendances.map((item) => [item.userId, item]));
     const late = await findCollaborators(marks.map((mark) => mark.userId).filter((userId) => !before.has(userId)), tx);
+    await assertCanJoin(tx, auth, session, late.map((person) => person.id));
 
     const news = [...new Map(marks.map((mark) => [mark.userId, mark])).values()].flatMap((mark) => {
       const old = before.get(mark.userId);
@@ -125,9 +155,10 @@ export function closeSession(auth: AuthContext, id: string, now: Date): Promise<
     }
     assertNotCancelled(session);
     assertStarted(session, now);
+    assertGiver(auth, session);
     const { attendances } = session;
     if (attendances.every((item) => item.attended === null)) {
-      throw conflict("Falta pasar lista. Marca quién asistió y vuelve a cerrar la sesión.", "ATTENDANCE_MISSING");
+      throw conflict("Falta pasar lista. Marca quién asistió y ciérrala otra vez.", "ATTENDANCE_MISSING");
     }
     await tx.trainingAttendance.updateMany({ where: { sessionId: id, attended: null }, data: { attended: false, practiceOk: null } });
     await tx.trainingSession.update({ where: { id }, data: { status: "DONE" } });

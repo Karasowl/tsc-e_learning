@@ -179,7 +179,7 @@ async function sendAsset(request: FastifyRequest, reply: FastifyReply) {
   const inline = query.d !== "1" && opensInBrowser(mimeType);
   reply
     .header("etag", etag)
-    .header("cache-control", asset.private ? "private, max-age=86400" : "public, max-age=31536000, immutable")
+    .header("cache-control", asset.private ? "private, max-age=21600" : "public, max-age=31536000, immutable")
     .header("accept-ranges", "bytes")
     .header("cross-origin-resource-policy", "cross-origin")
     .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors *")

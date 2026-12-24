@@ -5,7 +5,7 @@ import type { TemplateBody } from "../contract.js";
 import { preparedImage } from "./certificate-images.js";
 import type { PrintableCertificate } from "./certificate-sheet.js";
 import { badRequest } from "./http.js";
-import { imageSize } from "./image-bytes.js";
+import { MAX_ON_PAPER, imageSize } from "./image-bytes.js";
 import { validUntil } from "./issue-certificate.js";
 import type { Db } from "./notify.js";
 import { readFromStorage } from "./storage.js";
@@ -31,7 +31,7 @@ export const SIGNATURE: ImageRules = {
   sizeProblem: (width, height) =>
     width < 300
       ? "La firma se vería borrosa. Súbela de 300 píxeles de ancho o más."
-      : Math.max(width, height) > 4000
+      : Math.max(width, height) > 2000 || width * height > 2_500_000
         ? "La imagen es demasiado grande. Recórtala para que solo quede la firma."
         : null
 };
@@ -45,7 +45,7 @@ export const BACKGROUND: ImageRules = {
       ? "La constancia va en una hoja horizontal. Sube una imagen más ancha que alta."
       : width < 1500
         ? `Esa imagen mide ${width} píxeles de ancho y se vería borrosa en papel. Súbela de 1500 o más.`
-        : width > 4000
+        : width > 4000 || width * height > MAX_ON_PAPER
           ? "Esa imagen es demasiado grande. Súbela de 3300 por 2550 píxeles, que es una hoja carta."
           : null
 };

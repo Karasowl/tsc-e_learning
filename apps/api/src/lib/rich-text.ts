@@ -87,7 +87,7 @@ export function plainText(html: string | null | undefined): string {
   if (!html) {
     return "";
   }
-  const spaced = html.replace(/<(\/?(p|div|li|h[1-6]|tr|td|th|blockquote|figcaption)|br|hr)\b[^>]*>/gi, " $&");
+  const spaced = html.replace(/<(\/?(p|div|li|h[1-6]|tr|td|th|blockquote|figcaption)|br|hr)\b[^<>]*>/gi, " $&");
   return decodeEntities(sanitizeHtml(spaced, { allowedTags: [], allowedAttributes: {} }))
     .replace(/\s+/g, " ")
     .trim();
@@ -106,8 +106,9 @@ export function excerpt(html: string | null | undefined, max = 160): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max / 2)).trimEnd()}…`;
 }
 
+/** Sin saltar otro "<": con miles de etiquetas a medio abrir, buscar el cierre de cada una hasta el final del texto traba la API. */
 function looksLikeHtml(text: string): boolean {
-  return /<\/?[a-z][^>]*>/i.test(text);
+  return /<\/?[a-z][^<>]*>/i.test(text);
 }
 
 /** Texto escrito sin formato: cada renglón en blanco separa un párrafo. */

@@ -37,10 +37,11 @@ const serviceLine = blankToNull(120).exactOptional();
 const minutes = z.number().min(0).max(60_000).nullable().exactOptional();
 const richText = z
   .string()
-  .max(400_000, "Este texto pesa demasiado. Si pegaste imágenes, quítalas y súbelas con el botón de imagen.")
+  .max(200_000, "Este texto pesa demasiado. Si pegaste imágenes, quítalas y súbelas con el botón de imagen.")
   .nullable()
   .exactOptional();
 const note = blankToNull(1000);
+const audience = z.enum(["SELECTED", "EVERYONE", "SERVICE"]).exactOptional();
 
 const listQuery = pageQuery.extend({
   search,
@@ -53,7 +54,7 @@ const optionsQuery = z.object({ search, published: z.enum(["0", "1"]).optional()
 const OPTIONS_MAX = 500;
 
 // El título de unas consignas puede venir vacío: se les sugiere el de su servicio.
-const newCourse = z.object({ title: z.string().trim().max(TITLE_MAX), kind, serviceId: id.exactOptional(), serviceLine, excerpt });
+const newCourse = z.object({ title: z.string().trim().max(TITLE_MAX), kind, serviceId: id.exactOptional(), serviceLine, excerpt, audience });
 
 /** Todo es opcional: solo se toca lo que viene. */
 const courseChanges = z.object({
@@ -69,7 +70,7 @@ const courseChanges = z.object({
   serviceLine,
   level: blankToNull(120).exactOptional(),
   minutes,
-  audience: z.enum(["SELECTED", "EVERYONE", "SERVICE"]).exactOptional(),
+  audience,
   defaultDueDays: z.number().int().min(1).max(365).nullable().exactOptional(),
   certificateEnabled: z.boolean().exactOptional(),
   certificateValidityMonths: z.number().int().min(1).max(120).nullable().exactOptional(),

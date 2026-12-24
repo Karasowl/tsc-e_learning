@@ -68,13 +68,17 @@ const MARK_AFTER = new RegExp(
   "iu"
 );
 
+/** Las marcas del final caben en unas cuantas letras. Buscarlas en todo un renglón de 4,000 tarda segundos si viene lleno de ellas. */
+const MARKS_MAX = 80;
+const dropMarkAfter = (text: string): string => text.slice(0, -MARKS_MAX) + text.slice(-MARKS_MAX).replace(MARK_AFTER, "");
+
 /** Las negritas de una parte no dicen nada. Las de todo el renglón son una marca. */
 const unbold = (text: string): string => (/^\*[^*]+\*$/.test(text) ? text : text.replace(/\*([^*]+)\*/g, "$1"));
 
 /** Quita de los dos lados las marcas de correcta y dice si había alguna. */
 export function readMarks(text: string): Option {
   const start = unbold(text.replace(/ ?[❌✖✗✘]$/u, ""));
-  const label = start.replace(MARK_BEFORE, "").replace(MARK_AFTER, "").trim();
+  const label = dropMarkAfter(start.replace(MARK_BEFORE, "")).trim();
   return { label, marked: label !== start.trim() };
 }
 

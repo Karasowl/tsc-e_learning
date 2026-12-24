@@ -24,12 +24,15 @@ import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyRequest } from "fastify";
 import { HttpError, badRequest, conflict, notFound } from "./http.js";
 import { KIND_HELP, detectFileType, isHeic, kindByName, type FileKind, type FileType } from "./file-types.js";
+import { imageProblem } from "./image-bytes.js";
 import type { Db } from "./notify.js";
+import { oneByOne } from "./one-by-one.js";
 import {
   appendFromStream,
   freeBytes,
   moveInStorage,
   openFile,
+  readFromStorage,
   removeFromStorage,
   storagePath,
   storedSize,
@@ -39,8 +42,22 @@ import {
 const STAGING = "subiendo";
 const MB = 1024 * 1024;
 
-/** Espacio que siempre se deja libre para la base y el sistema. */
+/** Espacio que siempre se deja libre: en el mismo disco viven la base y el sistema. */
 const RESERVED_BYTES = 1024 * MB;
+
+async function spaceProblem(bytes: number): Promise<HttpError | null> {
+  return (await freeBytes()) < bytes + RESERVED_BYTES
+    ? conflict("El servidor se está quedando sin espacio. Avisa a quien administra la plataforma.", "NO_SPACE")
+    : null;
+}
+
+/** De una en una: 25 MB caben en memoria, y los de cien fotos a la vez no. */
+const readInTurn = oneByOne();
+
+async function pictureProblem(key: string): Promise<HttpError | null> {
+  const problem = await readInTurn(async () => imageProblem(await readFromStorage(key)));
+  return problem === null ? null : badRequest(problem, { file: problem });
+}
 
 export type SaveOptions = {
   private: boolean;
@@ -120,6 +137,9 @@ type Upload<Optional extends boolean> = {
   fields: Record<string, string>;
 };
 
+/** Lo que anunciaron las peticiones que todavía están llegando. */
+let arriving = 0;
+
 export async function withUpload<T, Optional extends boolean = false>(
   request: FastifyRequest,
   rules: UploadRules & { optional?: Optional },
@@ -129,7 +149,8 @@ export async function withUpload<T, Optional extends boolean = false>(
     throw badRequest("Falta el archivo.");
   }
   const maxBytes = rules.maxMb * MB;
-  if (Number(request.headers["content-length"] ?? 0) > maxBytes + MB) {
+  const announced = Number(request.headers["content-length"]) || maxBytes;
+  if (announced > maxBytes + MB) {
     throw tooLarge(rules.maxMb);
   }
 
@@ -137,7 +158,9 @@ export async function withUpload<T, Optional extends boolean = false>(
   const staged: string[] = [];
   let file: ReceivedFile | null = null;
   let problem: HttpError | null = null;
+  arriving += announced;
   try {
+    problem = await spaceProblem(arriving);
     // Se lee hasta el final aunque algo no sirva. Si se cortara a la mitad, el navegador
     // reportaría una falla de red en vez de enseñar el motivo.
     for await (const part of request.parts({ limits: { fileSize: maxBytes } })) {
@@ -159,7 +182,10 @@ export async function withUpload<T, Optional extends boolean = false>(
         problem = badRequest("El archivo está vacío.");
       } else if (!type || !rules.kinds.includes(type.kind)) {
         problem = wrongType(rules.kinds, written.head);
-      } else {
+      } else if (type.kind === "IMAGE") {
+        problem = await pictureProblem(key);
+      }
+      if (type && !problem) {
         const name = cleanFileName(part.filename);
         file = {
           ...type,
@@ -178,6 +204,7 @@ export async function withUpload<T, Optional extends boolean = false>(
     }
     return await work({ file, fields } as Upload<Optional>);
   } finally {
+    arriving -= announced;
     await Promise.all(staged.map((key) => removeFromStorage(key)));
   }
 }
@@ -192,6 +219,9 @@ export const PART_BYTES = 2 * MB;
 /** Tope de cada tipo. Un video de clase de 10 minutos ronda los 300 MB. */
 export const MAX_MB: Record<FileKind, number> = { VIDEO: 600, AUDIO: 100, DOCUMENT: 100, IMAGE: 15 };
 
+/** Las que puede tener abiertas una persona. Con la que sigue se borra la más vieja, que casi siempre es una que dejó a medias. */
+const MAX_OPEN = 8;
+
 type PartialUpload = { id: string; ownerId: string; name: string; sizeBytes: number; kind: FileKind; createdAt: string };
 
 const partKey = (id: string) => `${STAGING}/${id}.part`;
@@ -199,6 +229,22 @@ const infoKey = (id: string) => `${STAGING}/${id}.json`;
 const busy = new Set<string>();
 /** Las que ya terminaron y en qué archivo quedaron. Alcanza con las más recientes. */
 const finished = new Map<string, { ownerId: string; assetId: string }>();
+
+/** Las que se están recibiendo, de todas las personas, de la más vieja a la más nueva. */
+async function openUploads(): Promise<PartialUpload[]> {
+  const names = await readdir(storagePath(STAGING)).catch(() => [] as string[]);
+  const infos = await Promise.all(names.filter((name) => name.endsWith(".json")).map((name) => uploadInfo(path.parse(name).name)));
+  return infos.filter((info) => info !== null).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** Lo que falta por llegar de las que ya empezaron también va a ocupar lugar. */
+async function missingBytes(uploads: PartialUpload[]): Promise<number> {
+  const sizes = await Promise.all(uploads.map(async ({ id, sizeBytes }) => sizeBytes - ((await storedSize(partKey(id))) ?? 0)));
+  return sizes.reduce((total, size) => total + size, 0);
+}
+
+/** Dos que empiezan juntas no pueden contar las dos con el mismo espacio. */
+const startInTurn = oneByOne();
 
 export async function startUpload(input: { ownerId: string; name: string; sizeBytes: number }): Promise<{ id: string; partBytes: number }> {
   const name = cleanFileName(input.name);
@@ -209,26 +255,39 @@ export async function startUpload(input: { ownerId: string; name: string; sizeBy
   if (input.sizeBytes > MAX_MB[kind] * MB) {
     throw tooLarge(MAX_MB[kind]);
   }
-  if ((await freeBytes()) < input.sizeBytes + RESERVED_BYTES) {
-    throw conflict("El servidor se está quedando sin espacio. Avisa a quien administra la plataforma.", "NO_SPACE");
+  return startInTurn(async () => {
+    const open = await openUploads();
+    const mine = open.filter((upload) => upload.ownerId === input.ownerId);
+    const abandoned = mine.slice(0, Math.max(0, mine.length - MAX_OPEN + 1));
+    await Promise.all(abandoned.map(removeUpload));
+    const problem = await spaceProblem(input.sizeBytes + (await missingBytes(open.filter((upload) => !abandoned.includes(upload)))));
+    if (problem) {
+      throw problem;
+    }
+    const id = randomUUID();
+    const info: PartialUpload = { id, ownerId: input.ownerId, name, sizeBytes: input.sizeBytes, kind, createdAt: new Date().toISOString() };
+    await mkdir(storagePath(STAGING), { recursive: true });
+    await writeFile(storagePath(infoKey(id)), JSON.stringify(info));
+    await writeFile(storagePath(partKey(id)), "");
+    return { id, partBytes: PART_BYTES };
+  });
+}
+
+/** Null si no existe, o si se cortó la luz mientras se anotaba. */
+async function uploadInfo(id: string): Promise<PartialUpload | null> {
+  try {
+    return JSON.parse(await readFile(storagePath(infoKey(id)), "utf8")) as PartialUpload;
+  } catch {
+    return null;
   }
-  const id = randomUUID();
-  const info: PartialUpload = { id, ownerId: input.ownerId, name, sizeBytes: input.sizeBytes, kind, createdAt: new Date().toISOString() };
-  await mkdir(storagePath(STAGING), { recursive: true });
-  await writeFile(storagePath(infoKey(id)), JSON.stringify(info));
-  await writeFile(storagePath(partKey(id)), "");
-  return { id, partBytes: PART_BYTES };
 }
 
 async function readUpload(id: string, ownerId: string): Promise<PartialUpload> {
-  if (/^[0-9a-f-]{36}$/.test(id)) {
-    const text = await readFile(storagePath(infoKey(id)), "utf8").catch(() => null);
-    const info = text ? (JSON.parse(text) as PartialUpload) : null;
-    if (info && info.ownerId === ownerId) {
-      return info;
-    }
+  const info = /^[0-9a-f-]{36}$/.test(id) ? await uploadInfo(id) : null;
+  if (info?.ownerId !== ownerId) {
+    throw notFound("Esa subida ya no existe. Vuelve a elegir el archivo.");
   }
-  throw notFound("Esa subida ya no existe. Vuelve a elegir el archivo.");
+  return info;
 }
 
 /** Cuánto ha llegado. Sirve para seguir donde se quedó. */
@@ -288,6 +347,11 @@ export async function finishUpload(id: string, options: SaveOptions, client: Db 
     throw conflict("Faltan partes del archivo. Se retoma donde se quedó.", "OFFSET");
   }
   const type = await assertUploadType(info);
+  const problem = type.kind === "IMAGE" ? await pictureProblem(partKey(id)) : null;
+  if (problem) {
+    await removeUpload(info);
+    throw problem;
+  }
   const asset = await createAsset(
     client,
     { key: partKey(id), name: info.name, mimeType: type.mimeType, sizeBytes: info.sizeBytes, checksum: null },
@@ -302,9 +366,12 @@ export async function finishUpload(id: string, options: SaveOptions, client: Db 
   return asset;
 }
 
-export async function cancelUpload(id: string, ownerId: string): Promise<void> {
-  await readUpload(id, ownerId);
+async function removeUpload({ id }: { id: string }): Promise<void> {
   await Promise.all([removeFromStorage(partKey(id)), removeFromStorage(infoKey(id))]);
+}
+
+export async function cancelUpload(id: string, ownerId: string): Promise<void> {
+  await removeUpload(await readUpload(id, ownerId));
 }
 
 /** Borra lo que se empezó a subir y nadie terminó en un día. */

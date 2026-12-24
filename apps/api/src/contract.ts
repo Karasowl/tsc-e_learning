@@ -89,7 +89,7 @@ export type FileLink = { id: string; title: string; url: string; mimeType: strin
 // PUT    /me                 MeInput                             → Me
 // POST   /me/photo           multipart file                      → Me
 // DELETE /me/photo                                               → Me
-// POST   /me/signature       multipart file (PNG)                → Me
+// POST   /me/signature       multipart file (PNG)  [personal]    → Me
 // DELETE /me/signature                                           → Me
 // POST   /me/password        {currentPassword?, newPassword}     → {token}
 // POST   /me/logout-others                                       → {token}
@@ -1063,7 +1063,7 @@ export type SurveySummary = {
 // GET    /admin/courses/:id                     [personal]         → CourseEditor
 // PUT    /admin/courses/:id  CourseInput        [personal]         → CourseEditor
 // POST   /admin/courses/:id/cover multipart file  [personal] → CourseEditor
-// POST   /admin/courses/:id/publish             [COURSES_PUBLISH]  → CourseEditor   409 INCOMPLETE (fields: lo que falta)
+// POST   /admin/courses/:id/publish             [COURSES_PUBLISH]  → CourseEditor (con sus exámenes)   409 INCOMPLETE (fields: lo que falta)
 // POST   /admin/courses/:id/request-review {note?}  [personal] → CourseEditor
 // POST   /admin/courses/:id/return {note}       [COURSES_PUBLISH]  → CourseEditor (regresa a borrador con comentario)
 // POST   /admin/courses/:id/unpublish           [COURSES_PUBLISH]  → CourseEditor
@@ -1131,6 +1131,8 @@ export type CourseCreateInput = {
   serviceId?: string;
   serviceLine?: string | null;
   excerpt?: string | null;
+  /** Para quién es. Unas consignas siempre son para la gente de su servicio. */
+  audience?: "SELECTED" | "EVERYONE" | "SERVICE";
 };
 export type CourseInput = Partial<{
   title: string;

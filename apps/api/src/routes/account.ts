@@ -6,7 +6,7 @@ import type { Me } from "../contract.js";
 import { closeAccess } from "../lib/access-links.js";
 import { closeSessions } from "../lib/account-changes.js";
 import { logAdminAction } from "../lib/audit.js";
-import { authenticate, can, renewedSession, replaceSession } from "../lib/auth.js";
+import { authenticate, authorizeStaff, can, renewedSession, replaceSession } from "../lib/auth.js";
 import { savePrintable, SIGNATURE } from "../lib/certificate-design.js";
 import { changesText } from "../lib/changes.js";
 import {
@@ -108,8 +108,9 @@ export async function registerAccountRoutes(server: FastifyInstance) {
     return buildMe(userId);
   });
 
-  server.post("/me/signature", async (request): Promise<Me> => {
-    const { userId } = await authenticate(request);
+  // Solo firma quien capacita. Abrir una firma ocupa a toda la API un momento: por eso el freno.
+  server.post("/me/signature", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request): Promise<Me> => {
+    const { userId } = await authorizeStaff(request);
     return withUpload(request, { kinds: ["IMAGE"], maxMb: 5 }, async ({ file }) => {
       if (file.mimeType !== "image/png") {
         // Se dibuja encima de la constancia: con fondo blanco taparía el diseño.

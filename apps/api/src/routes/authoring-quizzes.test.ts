@@ -3,8 +3,9 @@ import { test } from "node:test";
 import type { AttemptReview, BulkQuestions, CourseEditor, ExamAnswer, ExamAttempt, QuestionEditor, QuizEditor, QuizStats } from "../contract.js";
 import { forgetSettings } from "../lib/settings.js";
 import { startApp, type ApiResponse, type TestUser } from "../test/harness.js";
+import { png } from "../test/images.js";
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
+const PNG = png(400, 300).bytes;
 
 const app = await startApp();
 if (app) {

@@ -76,13 +76,21 @@ const AREAS: Array<(server: FastifyInstance) => Promise<void>> = [
   registerEmailRoutes
 ];
 
-/** Los enlaces de activación y los de archivos llevan su llave en la dirección: no se anotan. */
-function loggedRequest(request: { method: string; url: string; ip: string }) {
-  const url = request.url
-    .replace(/(\/auth\/invitation\/)[^/?]+/, "$1[oculto]")
-    .replace(/([?&](?:s|token)=)[^&]+/g, "$1[oculto]");
-  return { method: request.method, url, remoteAddress: request.ip };
+/**
+ * De la dirección se anota qué se pidió y no con qué datos: ahí van la llave de un enlace y el
+ * nombre o el celular de quien alguien buscó.
+ */
+export function loggedUrl(url: string): string {
+  const [address = "", query = ""] = url.split("?", 2);
+  const names = [...new URLSearchParams(query).keys()].join("&");
+  return address.replace(/(\/auth\/invitation\/)[^/]+/, "$1[oculto]") + (names && `?${names}`);
 }
+
+const loggedRequest = (request: { method: string; url: string; ip: string }) => ({
+  method: request.method,
+  url: loggedUrl(request.url),
+  remoteAddress: request.ip
+});
 
 /**
  * Desde qué páginas se puede llamar a la API. Una entrada con asterisco, como

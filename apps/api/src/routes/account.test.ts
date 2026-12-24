@@ -4,10 +4,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { hashApplicationPassword } from "@tsc-capacita/wp-compat";
 import { startApp, type TestUser } from "../test/harness.js";
-import { png } from "../test/images.js";
+import { jpg, png } from "../test/images.js";
 
 const PASSWORD = "pato-mesa-4827";
-const JPG = { name: "foto.jpg", type: "image/jpeg", bytes: Buffer.concat([Buffer.from("ffd8ffe0", "hex"), Buffer.alloc(200, 7)]) };
+const JPG = jpg(800, 800);
 
 const app = await startApp();
 if (app) {
@@ -165,6 +165,13 @@ if (app) {
     assert.equal(cut.status, 400);
     assert.match((await me.upload("/me/signature", png(120, 40))).body.error, /borrosa/);
     assert.equal(await prisma.asset.count({ where: { uploadedById: teacher.id } }), 0);
+    // Una foto de pocos bytes que abierta ocuparía 2 GB traba a quien vea la lista de personas.
+    const bomb = jpg(23_000, 23_000);
+    assert.match((await me.upload("/me/photo", bomb)).body.error, /demasiado grande/);
+    assert.match((await me.upload("/me/signature", png(2000, 1500))).body.error, /Recórtala/);
+    assert.equal(await prisma.asset.count({ where: { uploadedById: teacher.id } }), 0);
+    // Quien no capacita no firma nada.
+    assert.equal((await app.as(await app.user()).upload("/me/signature", png(600, 200))).status, 403);
     assert.ok((await me.upload("/me/signature", png(600, 200))).body.signatureUrl);
     assert.equal((await me.delete("/me/signature")).body.signatureUrl, null);
   });

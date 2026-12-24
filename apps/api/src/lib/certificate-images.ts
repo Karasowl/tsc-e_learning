@@ -5,10 +5,13 @@
  * trae otro id.
  */
 import { PDFDocument, type PDFEmbeddedPage } from "pdf-lib";
+import { oneByOne } from "./one-by-one.js";
 import { embedAsset } from "./pdf.js";
 
 const KEPT = 12;
 const prepared = new Map<string, Promise<Uint8Array | null>>();
+/** Abierta, una imagen de estas ocupa más de cien megas. */
+const inTurn = oneByOne();
 
 /** La imagen sola en una hoja de su tamaño. Copiar una hoja a otro documento casi no cuesta. */
 async function prepare(assetId: string): Promise<Uint8Array | null> {
@@ -25,7 +28,7 @@ async function prepare(assetId: string): Promise<Uint8Array | null> {
 export async function preparedImage(assetId: string): Promise<Uint8Array | null> {
   let pending = prepared.get(assetId);
   if (!pending) {
-    pending = prepare(assetId);
+    pending = inTurn(() => prepare(assetId));
     // Lo que no se pudo abrir no se guarda: a la siguiente se vuelve a intentar.
     const forget = () => prepared.delete(assetId);
     pending.then((bytes) => bytes ?? forget(), forget);

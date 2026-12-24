@@ -206,4 +206,7 @@ test("un manual pegado completo no se cuela en las preguntas ni atora la platafo
     readQuestions(`1. x\n${`${line}\n`.repeat(100_000 / (line.length + 1))}`);
     readQuestions(line.repeat(100_000 / line.length));
   }
+  for (const mark of ["<- ", "✅ ", "(x) ", "[correcta "]) {
+    readQuestions(`1. x${mark.repeat(3990 / mark.length)}!\n`.repeat(25));
+  }
 });

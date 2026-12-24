@@ -4,8 +4,9 @@ import type { CourseAdminRow, CourseEditor, CourseOption, LessonEditor, Page } f
 import { storedSize } from "../lib/storage.js";
 import { endOfLocalDay } from "../lib/time.js";
 import { startApp, type ApiResponse, type TestUser } from "../test/harness.js";
+import { png } from "../test/images.js";
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
+const PNG = png(400, 300).bytes;
 const cover = { name: "portada.png", type: "image/png", bytes: PNG };
 const pdf = (name: string) => ({ name, type: "application/pdf", bytes: Buffer.from("%PDF-1.7\ncontenido de prueba") });
 
@@ -147,7 +148,7 @@ if (app) {
     assert.deepEqual([homeless.status, homeless.body.fields], [400, { serviceId: "Elige un servicio." }]);
     assert.equal((await create({ serviceId: foreign.id })).status, 404);
 
-    const { status, body: course } = (await create({ serviceId: service.id })) as ApiResponse<CourseEditor>;
+    const { status, body: course } = (await create({ serviceId: service.id, audience: "EVERYONE" })) as ApiResponse<CourseEditor>;
     assert.deepEqual([status, course.title, course.audience], [201, "Consignas de Planta Norte", "SERVICE"]);
     assert.deepEqual(course.services.map((item) => item.name), ["Planta Norte"]);
     assert.deepEqual(shape(course), [
@@ -171,7 +172,8 @@ if (app) {
     const publish = () => api.post(`/admin/courses/${course.id}/publish`);
     const early = await publish();
     assert.deepEqual(refused(early), [409, "INCOMPLETE"]);
-    assert.deepEqual(Object.keys(early.body.fields).sort(), lessons.map((lesson) => `lesson:${lesson.id}`).sort());
+    const exam = `quiz:${course.quizzes[0]!.id}`;
+    assert.deepEqual(Object.keys(early.body.fields).sort(), [...lessons.map((lesson) => `lesson:${lesson.id}`), exam].sort());
 
     for (const lesson of lessons) {
       await api.put(`/admin/lessons/${lesson.id}`, { body: `<p>Así se hace: ${lesson.title}.</p>` });
@@ -180,12 +182,27 @@ if (app) {
     const [first] = lessons;
     const leftover = "<p>Se entra por la caseta dos.</p><ul><li>Di qué puerta, pluma o caseta usa el personal, las visitas y los proveedores.</li></ul>";
     await api.put(`/admin/lessons/${first!.id}`, { body: leftover });
+    const unasked = { [exam]: 'El examen "Examen de consignas" no tiene preguntas' };
     assert.deepEqual((await publish()).body.fields, {
-      [`lesson:${first!.id}`]: 'Escribe la clase "Accesos y horarios": todavía trae texto de la guía'
+      [`lesson:${first!.id}`]: 'Escribe la clase "Accesos y horarios": todavía trae texto de la guía',
+      ...unasked
     });
     await api.put(`/admin/lessons/${first!.id}`, { body: "<p>Se entra por la caseta dos.</p>" });
-    assert.equal((await publish()).status, 200);
+    assert.deepEqual((await publish()).body.fields, unasked);
+
+    // Publicar el curso y su examen es un solo paso: nadie se acredita sin presentarlo.
+    await api.post(`/admin/quizzes/${course.quizzes[0]!.id}/questions`, {
+      type: "TRUE_FALSE",
+      prompt: "Se entra por la caseta dos.",
+      options: [{ label: "Verdadero", correct: true }, { label: "Falso" }]
+    });
+    const done = await publish();
+    assert.deepEqual([done.status, done.body.quizzes[0].status], [200, "PUBLISHED"]);
     assert.equal((await enrollment(guard, course.id))?.status, "ACTIVE");
+    assert.equal(
+      (await history(course.id)).at(-1),
+      'Publicó "Consignas de Planta Norte", versión 1, con su examen "Examen de consignas", y se asignó a 1 colaborador.'
+    );
   });
 
   test("cada quien arma lo suyo, y quien solo consulta no cambia nada", async () => {
@@ -236,6 +253,8 @@ if (app) {
     const only = await app.user({ roles: ["ADMIN"], name: "Sin todos", permissions: ["COURSES_CREATE"] });
     const teachers = [admin, only].map(async (user) => (await app.as(user).post("/admin/courses", { title: "Nuevo", kind: "COURSE" })).body.teacher);
     assert.deepEqual((await Promise.all(teachers)).map((teacher) => teacher?.name ?? null), [null, "Sin todos"]);
+    const forAll = await app.as(admin).post("/admin/courses", { title: "Para todos", kind: "COURSE", audience: "EVERYONE" });
+    assert.deepEqual([forAll.status, forAll.body.audience, forAll.body.people], [201, "EVERYONE", 0]);
   });
 
   test("la lista busca sin acentos, deja al final los archivados y se pagina", async () => {

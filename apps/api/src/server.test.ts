@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { signSession } from "./lib/auth.js";
 import { readConfig } from "./lib/config.js";
-import { buildServer } from "./server.js";
+import { buildServer, loggedUrl } from "./server.js";
 
 const base = {
   NODE_ENV: "test",
@@ -86,4 +86,12 @@ test("las respuestas largas viajan comprimidas", async (context) => {
   const response = await server.inject({ method: "GET", url: "/larga", headers: { "accept-encoding": "gzip, br" } });
   assert.equal(response.headers["content-encoding"], "br");
   assert.ok(response.rawPayload.byteLength < 500);
+});
+
+test("en el registro queda qué se pidió, sin llaves ni datos de nadie", () => {
+  assert.equal(loggedUrl("/people?search=Luis%20P%C3%A9rez&status=INVITED&page=2"), "/people?search&status&page");
+  assert.equal(loggedUrl("/assets/a1/file?e=1790000000000&s=firma-del-enlace"), "/assets/a1/file?e&s");
+  assert.equal(loggedUrl("/auth/invitation/llave-secreta?x=7221234567"), "/auth/invitation/[oculto]?x");
+  assert.equal(loggedUrl("/auth/invitation/llave-secreta/activate"), "/auth/invitation/[oculto]/activate");
+  assert.equal(loggedUrl("/me"), "/me");
 });

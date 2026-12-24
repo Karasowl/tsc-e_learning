@@ -8,7 +8,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getConfig } from "./config.js";
 
-const DAY_MS = 86_400_000;
+const BLOCK_MS = 6 * 60 * 60_000;
 
 function signature(assetId: string, expires: number): string {
   return createHmac("sha256", getConfig().jwtSecret).update(`asset:${assetId}:${expires}`).digest("base64url").slice(0, 32);
@@ -17,14 +17,15 @@ function signature(assetId: string, expires: number): string {
 export type AssetLink = { id: string; private: boolean };
 
 /**
- * Ruta relativa a la API. La caducidad se redondea al día siguiente para que la misma
- * imagen conserve su dirección todo el día y el teléfono no la vuelva a bajar.
+ * Ruta relativa a la API. Sirve de 6 a 12 horas: alcanza para una clase o un turno, y si el
+ * enlace de una firma o de una evidencia llega a otras manos, pronto deja de abrir. Cambia
+ * cada 6 horas y no a cada rato, para que el teléfono no vuelva a bajar la misma imagen.
  */
 export function assetUrl(asset: AssetLink, options: { download?: boolean; now?: Date } = {}): string {
   const params = new URLSearchParams();
   if (asset.private) {
     const now = (options.now ?? new Date()).getTime();
-    const expires = (Math.floor(now / DAY_MS) + 2) * DAY_MS;
+    const expires = (Math.floor(now / BLOCK_MS) + 2) * BLOCK_MS;
     params.set("e", String(expires));
     params.set("s", signature(asset.id, expires));
   }

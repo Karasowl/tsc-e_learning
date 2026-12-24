@@ -24,7 +24,7 @@ export function sessionScope(auth: AuthContext): Prisma.TrainingSessionWhereInpu
   };
 }
 
-const NOT_FOUND = "No encontramos esa sesión.";
+const NOT_FOUND = "No encontramos esa capacitación.";
 
 type Training = SessionDetail["attendances"][number]["training"];
 
@@ -118,7 +118,7 @@ export function changeSession<Result>(
 
 export function assertNotCancelled(session: SessionData): void {
   if (session.status === "CANCELLED") {
-    throw conflict("Esta sesión se canceló. Programa otra.", "SESSION_CANCELLED");
+    throw conflict("Esta capacitación se canceló. Programa otra.", "SESSION_CANCELLED");
   }
 }
 

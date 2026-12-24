@@ -52,3 +52,11 @@ test("el texto plano separa los renglones y recorta en palabras completas", () =
   assert.equal(plainText("<p>Uno &amp; dos</p><p>Tres</p>"), "Uno & dos Tres");
   assert.equal(excerpt("<p>Revisa la bitácora antes de recibir el turno</p>", 24), "Revisa la bitácora…");
 });
+
+test("un texto lleno de etiquetas a medio abrir no traba la API", { timeout: 8000 }, () => {
+  for (const piece of ["<a", "<p "]) {
+    const text = piece.repeat(200_000 / piece.length);
+    cleanHtml(text);
+    plainText(text);
+  }
+});

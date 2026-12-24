@@ -4,9 +4,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { hashApplicationPassword } from "@tsc-capacita/wp-compat";
 import { startApp, type TestUser } from "../test/harness.js";
+import { jpg } from "../test/images.js";
 
 const PASSWORD = "pato-mesa-4827";
-const JPG = { name: "foto.jpg", type: "image/jpeg", bytes: Buffer.concat([Buffer.from("ffd8ffe0", "hex"), Buffer.alloc(200, 7)]) };
+const JPG = jpg(800, 800);
 const PDF = { name: "diploma.pdf", type: "application/pdf", bytes: Buffer.from("%PDF-1.7 de prueba") };
 
 const app = await startApp();

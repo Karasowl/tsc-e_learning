@@ -427,8 +427,9 @@ export function FileDrop({ hint, onFiles, ...button }: Parameters<typeof FileBut
 }
 
 /**
- * Achica una foto antes de subirla: la cámara da 5 MB o más y con mala señal no llegaría.
- * Si el navegador no la entiende, regresa la original.
+ * Prepara una foto antes de subirla. La achica, porque la cámara da 5 MB o más y con mala señal
+ * no llegaría, y la dibuja de nuevo, porque el teléfono le guarda adentro el lugar donde se
+ * tomó. Si el navegador no la entiende, regresa la original.
  */
 export async function shrinkImage(file: File, maxSide = 1600): Promise<File> {
   if (file.type === "image/gif") {
@@ -437,18 +438,28 @@ export async function shrinkImage(file: File, maxSide = 1600): Promise<File> {
   try {
     const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
     const ratio = Math.min(1, maxSide / Math.max(picture.width, picture.height));
-    if (ratio === 1 && file.size < 400_000 && /jpeg|png|webp/.test(file.type)) {
+    const isPng = file.type === "image/png";
+    if (ratio === 1 && file.size < 400_000 && (isPng || file.type === "image/webp")) {
       return file;
     }
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(picture.width * ratio);
     canvas.height = Math.round(picture.height * ratio);
-    canvas.getContext("2d")?.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const pen = canvas.getContext("2d");
+    if (pen && !isPng) {
+      pen.fillStyle = "#fff";
+      pen.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    pen?.drawImage(picture, 0, 0, canvas.width, canvas.height);
     picture.close();
     // PNG conserva lo transparente (logotipos, firmas). Lo demás, en JPG.
-    const type = file.type === "image/png" ? "image/png" : "image/jpeg";
-    const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.86));
-    return small && small.size < file.size ? new File([small], file.name.replace(/\.\w+$/, type === "image/png" ? ".png" : ".jpg"), { type }) : file;
+    const type = isPng ? "image/png" : "image/jpeg";
+    const drawn = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.86));
+    // Un PNG que ya cabía puede pesar más dibujado de nuevo.
+    if (!drawn || (isPng && ratio === 1 && drawn.size >= file.size)) {
+      return file;
+    }
+    return new File([drawn], file.name.replace(/\.\w+$/, isPng ? ".png" : ".jpg"), { type });
   } catch {
     return file;
   }

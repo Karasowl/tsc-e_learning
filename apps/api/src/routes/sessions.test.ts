@@ -7,6 +7,7 @@ import { forgetSettings } from "../lib/settings.js";
 import { storagePath } from "../lib/storage.js";
 import { endOfLocalDay } from "../lib/time.js";
 import { startApp, type TestUser } from "../test/harness.js";
+import { jpg } from "../test/images.js";
 
 const app = await startApp();
 const HOUR = 3_600_000;
@@ -195,6 +196,66 @@ if (app) {
     assert.deepEqual(found.body.items.map((row: SessionDetail) => row.title), ["Uso de extintores"]);
   });
 
+  test("nadie da un curso ajeno pasando lista", async () => {
+    const [admin, author, giver] = [await app.user({ roles: ["ADMIN"] }), await trainer("Del curso"), await trainer("Sin servicios")];
+    const [listed, late, stranger] = (await people(["Citada", "De última hora", "De otro lado"])) as [TestUser, TestUser, TestUser];
+    const course = await app.course({ teacherId: author.id });
+    const as = app.as(giver);
+    const today = later(-1).toISOString();
+
+    // Una lista vacía no le quita el curso a nadie, pero tampoco sirve para meter después a quien sea.
+    const empty = (await as.post("/sessions", { title: "Vacía", courseId: course.id, startsAt: today, userIds: [] })).body;
+    assert.equal((await as.put(`/sessions/${empty.id}/attendance`, { items: [mark(stranger, true)] })).status, 403);
+
+    // Ni ponerle ese curso a una donde ya se pasó lista con uno propio.
+    const own = await app.course({ teacherId: giver.id });
+    const input = { title: "Propia", courseId: own.id, startsAt: today, userIds: [stranger.id] };
+    const mine = (await as.post("/sessions", input)).body;
+    assert.equal((await as.put(`/sessions/${mine.id}/attendance`, { items: [mark(stranger, true)] })).status, 200);
+    assert.equal((await as.put(`/sessions/${mine.id}`, { ...input, courseId: course.id, userIds: [] })).status, 403);
+    assert.equal(await enrollmentOf(stranger.id, course.id), null);
+
+    // La que le encargaron es de un servicio: de ahí puede llegar cualquiera, y nadie más.
+    const service = await app.service();
+    await prisma.serviceAssignment.create({ data: { userId: late.id, serviceId: service.id } });
+    const entrusted = { title: "Encargada", courseId: course.id, serviceId: service.id, instructorId: giver.id, startsAt: today, userIds: [listed.id] };
+    const { id } = (await app.as(admin).post("/sessions", entrusted)).body;
+    assert.equal((await as.put(`/sessions/${id}/attendance`, { items: [mark(listed, true), mark(stranger, true)] })).status, 403);
+    assert.equal((await as.put(`/sessions/${id}/attendance`, { items: [mark(listed, true), mark(late, true)] })).status, 200);
+    assert.equal((await as.post(`/sessions/${id}/close`)).body.status, "DONE");
+    assert.equal((await enrollmentOf(late.id, course.id))?.trainedById, giver.id);
+  });
+
+  test("nadie cierra una capacitación a nombre de otra persona, salvo quien administra", async () => {
+    const [admin, boss, manager] = [await app.user({ roles: ["ADMIN"] }), await app.user({ name: "Alma Jefa", roles: ["ADMIN"] }), await trainer("Del servicio")];
+    const [one, two] = (await people(["Una", "Dos"])) as [TestUser, TestUser];
+    const service = await app.service({ managerIds: [manager.id] });
+    await prisma.serviceAssignment.createMany({ data: [one, two].map((person) => ({ userId: person.id, serviceId: service.id })) });
+    const course = await app.course();
+    const input = { title: "Rondines", courseId: course.id, serviceId: service.id, startsAt: later(-1).toISOString(), userIds: [one.id] };
+    const as = app.as(manager);
+
+    const { id } = (await as.post("/sessions", { ...input, instructorId: boss.id })).body;
+    assert.equal((await as.put(`/sessions/${id}/attendance`, { items: [mark(one, true)] })).status, 200);
+    const refused = await as.post(`/sessions/${id}/close`);
+    assert.deepEqual([refused.status, refused.body.code], [409, "OTHER_INSTRUCTOR"]);
+    assert.match(refused.body.error, /La imparte Alma Jefa/);
+    assert.equal(await enrollmentOf(one.id, course.id), null);
+
+    // Quien administra captura lo que otra persona dio. Después, tampoco se le suma gente a su nombre.
+    assert.equal((await app.as(admin).post(`/sessions/${id}/close`)).body.status, "DONE");
+    assert.equal((await enrollmentOf(one.id, course.id))?.trainedById, boss.id);
+    assert.equal((await as.put(`/sessions/${id}/attendance`, { items: [mark(two, true)] })).body.code, "OTHER_INSTRUCTOR");
+
+    // Si la dio quien la cierra, la pone a su nombre y firma por sí misma.
+    const other = { ...input, title: "Accesos", userIds: [two.id] };
+    const second = (await as.post("/sessions", { ...other, instructorId: boss.id })).body.id;
+    await as.put(`/sessions/${second}`, { ...other, instructorId: manager.id });
+    await as.put(`/sessions/${second}/attendance`, { items: [mark(two, true)] });
+    assert.equal((await as.post(`/sessions/${second}/close`)).body.status, "DONE");
+    assert.equal((await enrollmentOf(two.id, course.id))?.trainedById, manager.id);
+  });
+
   test("no se cierra sin pasar lista ni con un curso sin publicar, y no queda nada a medias", async () => {
     const teacher = await trainer("Noé Ruiz");
     const draft = await app.course({ title: "Radio", teacherId: teacher.id, status: "DRAFT" });
@@ -216,7 +277,7 @@ if (app) {
     const as = app.as(teacher);
     const { body } = await as.post("/sessions", { title: "Accesos", startsAt: later(-3).toISOString(), userIds: [] });
     const url = `/sessions/${body.id}/evidence`;
-    const photo = { name: "IMG_1.jpg", type: "image/jpeg", bytes: Buffer.concat([Buffer.from("ffd8ffe0", "hex"), Buffer.alloc(300, 7)]) };
+    const photo = { ...jpg(1600, 1200), name: "IMG_1.jpg" };
     const first = (await as.upload(url, photo)).body.evidence;
     assert.equal(first.title, "Evidencia de Accesos");
     const old = await prisma.asset.findUniqueOrThrow({ where: { id: first.id } });
