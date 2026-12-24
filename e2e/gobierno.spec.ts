@@ -78,7 +78,9 @@ test("imprimir varias no las marca solas, y la que alguien revocó a medias se q
   await delivery.getByLabel("Nota").fill("Las recibió el jefe de turno.");
   await delivery.getByRole("button", { name: "Marcar como entregadas" }).click();
   await expect(stage(page, "Entregadas")).toContainText("2");
-  await page.getByRole("button", { name: "Deshacer" }).last().click();
+  // El aviso de cuando se imprimieron ya no ofrece deshacer: quitaría también la entrega.
+  await expect(page.getByRole("button", { name: "Deshacer" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(stage(page, "Impresas")).toContainText("2");
   await expect(stage(page, "Entregadas")).toContainText("0");
 });
@@ -237,7 +239,7 @@ test("un anuncio dice a cuántos les llega, no se pierde sin señal y sale una s
   await editor.getByRole("searchbox", { name: "Servicio" }).fill(service.name);
   await editor.getByRole("button", { name: service.name }).click();
   await editor.getByLabel("Título").fill(title);
-  await editor.getByLabel("Mensaje").fill("Entran por la puerta norte.");
+  await editor.getByLabel("Mensaje").fill("Entran por la puerta norte. El plano está en https://tsc.example/plano.");
   // El botón de atrás de Android, tocado con prisa: a la quinta el navegador cierra la ventana sin preguntar.
   for (let taps = 0; taps < 5; taps++) {
     await page.keyboard.press("Escape");
@@ -248,6 +250,7 @@ test("un anuncio dice a cuántos les llega, no se pierde sin señal y sale una s
   const review = page.getByRole("dialog", { name: "Revisa antes de publicar" });
   // Los dos que trabajan ahí y su responsable.
   await expect(review.getByText("Le va a llegar a 3 personas")).toBeVisible();
+  await expect(review.getByRole("link", { name: "https://tsc.example/plano", exact: true })).toBeVisible();
   const publish = review.getByRole("button", { name: "Publicar anuncio" });
   await context.setOffline(true);
   await publish.click();

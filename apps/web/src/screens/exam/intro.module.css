@@ -31,14 +31,16 @@
   color: var(--text-soft);
 }
 
-/* El botón que empieza el examen, siempre a la vista en el teléfono. */
+/* El botón que empieza el examen, siempre a la vista en el teléfono. Con su propia franja, para no
+   quedar encima de lo que se está leyendo. */
 .bar {
   position: sticky;
-  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom));
   z-index: 20;
-}
-.bar > * > * {
-  box-shadow: var(--shadow);
+  margin-inline: calc(var(--page-pad) * -1);
+  padding: var(--s-3) var(--page-pad);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
 }
 
 .why {

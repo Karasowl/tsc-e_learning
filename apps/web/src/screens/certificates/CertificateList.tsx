@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Award, Ban, SearchX } from "lucide-react";
 import { api } from "@/lib/api";
-import type { CertificateRow, CertificatesPage, CertificateStage, CourseOption, ServiceRow } from "@/lib/contract";
+import type { CertificateRow, CertificatesPage, CertificateService, CertificateStage, CourseOption } from "@/lib/contract";
 import { useAction, useApi } from "@/lib/data";
 import { plural } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
@@ -67,8 +67,8 @@ export function CertificateList() {
           }}
           active={[query.clientId, query.serviceId, query.courseId, dated].filter(Boolean).length}
         >
-          <ClientFilter value={query.clientId} onChange={(clientId) => setQuery({ clientId, serviceId: "" })} />
-          <ServiceFilter value={query.serviceId} onChange={(serviceId) => setQuery({ serviceId })} clientId={query.clientId} />
+          <ClientFilter from="/certificates/services" value={query.clientId} onChange={(clientId) => setQuery({ clientId, serviceId: "" })} />
+          <ServiceFilter from="/certificates/services" value={query.serviceId} onChange={(serviceId) => setQuery({ serviceId })} clientId={query.clientId} />
           <CourseFilter value={query.courseId} onChange={(courseId) => setQuery({ courseId })} />
           <DateRange value={query} presets={monthPresets()} onChange={setQuery} />
         </Filters>
@@ -139,7 +139,7 @@ function Results({ page, filters, onPage }: { page: CertificatesPage; filters: Q
 
 /** Cómo se llama cada filtro puesto. Son las mismas listas de los campos: no se piden otra vez. */
 function useNames(query: Query, rows: CertificateRow[] = []) {
-  const { data: services = [] } = useApi<ServiceRow[]>("/services");
+  const { data: services = [] } = useApi<CertificateService[]>("/certificates/services");
   const { data: courses = [] } = useApi<CourseOption[]>("/admin/courses/options", { give: 1 });
   return {
     client: services.find((service) => service.client?.id === query.clientId)?.client?.name ?? "Un cliente",

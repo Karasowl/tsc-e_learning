@@ -11,6 +11,19 @@ export type FaceData = Pick<CertificateCard, "folio" | "personName" | "issuedAt"
   courseTitle: string;
 };
 
+/** Las siglas con guion, como C-TPAT, no se parten en dos renglones. Las más largas sí, para que quepan. */
+const CODE = /([A-Z0-9]{1,12}(?:-[A-Z0-9]{1,12})+)/;
+export const courseName = (title: string) =>
+  title.split(CODE).map((piece, index) =>
+    index % 2 === 1 && piece.length <= 12 ? (
+      <span key={index} className={styles.code}>
+        {piece}
+      </span>
+    ) : (
+      piece
+    )
+  );
+
 /**
  *   <CertificateFace of={{ ...certificate, courseTitle: certificate.course.title }} verifyUrl={certificate.verifyUrl} />
  *
@@ -37,7 +50,7 @@ export function CertificateFace({ of, verifyUrl, stamp }: { of: FaceData; verify
           <p>TSC Private Security Consulting otorga el presente diploma a</p>
           <h2>{of.personName}</h2>
           <p>por acreditar</p>
-          <h3>{of.courseTitle}</h3>
+          <h3>{courseName(of.courseTitle)}</h3>
           <dl>
             <div>
               <dt>Fecha</dt>

@@ -19,10 +19,12 @@ function show(tone: Toast["tone"], text: string, action?: Toast["action"]) {
   // El mismo aviso repetido no se amontona.
   store.set((toasts) => [...toasts.filter((toast) => toast.text !== text), { id, tone, text, action }].slice(-3));
   // Tiempo para leerlo con calma: más largo cuanto más diga.
-  setTimeout(() => dismiss(id), Math.max(tone === "bad" ? 6000 : 3500, text.length * 70) + (action ? 4000 : 0));
+  const forget = () => dismiss(id);
+  setTimeout(forget, Math.max(tone === "bad" ? 6000 : 3500, text.length * 70) + (action ? 4000 : 0));
+  return forget;
 }
 
-/** Avisos cortos que salen abajo y se van solos: `toast.ok("Guardado")`. */
+/** Avisos cortos que salen abajo y se van solos: `toast.ok("Guardado")`. Regresan cómo quitarlos antes. */
 export const toast = {
   ok: (text: string, action?: Toast["action"]) => show("ok", text, action),
   error: (text: string, action?: Toast["action"]) => show("bad", text, action),

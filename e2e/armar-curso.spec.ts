@@ -176,7 +176,13 @@ test("quien arma y no publica lo manda a revisión, se lo regresan con un coment
   await dialogOf(admin).getByRole("button", { name: "Regresar con comentario" }).click();
   await expect(admin.getByText("Regresó a borrador con tu comentario")).toBeVisible();
 
-  await page.reload();
+  // Desde su tablero llega solo a lo que le regresaron, no a todos sus borradores.
+  const other = await draft(api, author, [{ title: "Sin mandar" }]);
+  await page.goto("/gestion");
+  await page.getByRole("link", { name: /^Cursos con comentarios/ }).click();
+  await expect(heading(page, "Cursos con comentarios")).toBeVisible();
+  await expect(page.getByRole("link", { name: other.title })).toHaveCount(0);
+  await page.getByRole("link", { name: course.title }).click();
   await expect(page.getByText("Lo regresaron con un comentario")).toBeVisible();
   await expect(page.getByText("Di qué hacer si el fuego no cede.")).toBeVisible();
   await page.getByRole("button", { name: "Mandar a revisión" }).click();
@@ -329,6 +335,29 @@ test("acomodar el temario no pierde nada: mover entre secciones, quitar una secc
   await expect(lessonsIn(page, "Introducción")).toHaveText([/Llegada/, /Relevo/]);
   await page.getByRole("tab", { name: "Ajustes" }).click();
   await expect(page.getByRole("textbox", { name: /^De qué trata, en una frase/ })).toHaveValue("Lo primero de cada turno.");
+});
+
+test("la portada se quita, y a un documento se le cambia el nombre", async ({ api, enter }) => {
+  const course = await draft(api, "instructor", [{ title: "Extintores", body: "<p>Jala el seguro.</p>" }]);
+  const page = await enter("instructor", `${coursePath(course.id)}?vista=ajustes`);
+  const picture = await page.evaluate(() => Object.assign(document.createElement("canvas"), { width: 1200, height: 675 }).toDataURL());
+  const image = page.getByRole("img", { name: `Portada de ${course.title}` });
+  await expect(page.getByRole("button", { name: "Subir portada" })).toBeVisible();
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "portada.png", mimeType: "image/png", buffer: Buffer.from(picture.split(",")[1]!, "base64") });
+  await expect(image).toBeVisible();
+  await page.getByRole("button", { name: "Quitar", exact: true }).click();
+  await expect(page.getByText("Portada quitada")).toBeVisible();
+  await expect(image).toHaveCount(0);
+
+  await page.goto(lessonPath(course.lessonIds[0]!));
+  await expect(page.getByRole("button", { name: "Subir documentos" })).toBeVisible();
+  await page.locator('input[type="file"]').last().setInputFiles({ name: "escaneo_0042.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+  await page.getByRole("button", { name: /^Cambiar el nombre de escaneo_0042/ }).click();
+  await dialogOf(page).getByRole("textbox", { name: "Nombre" }).fill("Guía del extintor");
+  await dialogOf(page).getByRole("button", { name: "Cambiar nombre" }).click();
+  await expect(page.getByRole("button", { name: "Quitar Guía del extintor" })).toBeVisible();
+  const { documents: files } = await api.as("instructor").get<LessonEditor>(`/admin/lessons/${course.lessonIds[0]}`);
+  expect(files.map((file) => file.title)).toEqual(["Guía del extintor"]);
 });
 
 test("archivar dice a cuántos pausa, y al restaurarlo y publicarlo cada quien retoma donde iba", async ({ api, enter }) => {

@@ -56,6 +56,16 @@ test("un pendiente abre la lista de la que habla, y al resolverse deja de salir"
   await expect(pending).toHaveCount(0);
 });
 
+test("una dirección mal escrita enseña la lista o dice cómo quitar el filtro", async ({ enter }) => {
+  const page = await enter("admin", "/gestion/cursos?page=abc");
+  await expect(page.getByRole("table", { name: "Cursos" })).toBeVisible();
+  await page.goto("/gestion/cursos?status=NADA");
+  await expect(page.getByText("Ese filtro no existe")).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "Quitar filtros" }).last().click();
+  await expect(page.getByRole("table", { name: "Cursos" })).toBeVisible();
+  await expect(page).toHaveURL(/\/gestion\/cursos$/);
+});
+
 test("quien acaba de ser nombrado ve por dónde empezar, y no entra a la bitácora", async ({ api, enter }) => {
   const page = await enter(await newTeacher(api, "Fermín Estrena"), "/gestion");
   await expect(heading(page, "Empieza por aquí", 2)).toBeVisible();

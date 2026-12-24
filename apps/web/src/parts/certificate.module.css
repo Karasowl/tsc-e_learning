@@ -154,3 +154,6 @@
     margin-top: 4px;
   }
 }
+.code {
+  white-space: nowrap;
+}

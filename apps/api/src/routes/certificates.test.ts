@@ -1,7 +1,7 @@
 /** Constancias: emitir, revocar, comprobar, entregar e imprimir. Contrato, sección 10. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { CertificateCheck, CertificateRow, PendingCertificate } from "../contract.js";
+import type { CertificateCheck, CertificateRow, CertificateService, PendingCertificate } from "../contract.js";
 import { renewEnrollment } from "../lib/assignments.js";
 import { certificateSeal, readSnapshot } from "../lib/issue-certificate.js";
 import { startApp, type TestUser } from "../test/harness.js";
@@ -176,6 +176,13 @@ if (app) {
       assert.equal((await as(user).get(`/certificates/${id}`)).status, status);
       assert.equal((await as(user).get(`/certificates/${id}/pdf`)).status, status);
     }
+    // El filtro le ofrece los servicios de la gente de esas constancias, aunque no los administre.
+    const [near, far] = [await app.service({ name: "Caseta Norte" }), await app.service({ name: "Caseta Sur" })];
+    await prisma.serviceAssignment.createMany({ data: [{ userId: student.id, serviceId: near.id }, { userId: stranger.id, serviceId: far.id }] });
+    const services = async (user: typeof teacher) => (await as(user).get("/certificates/services")).body.map((item: CertificateService) => item.name);
+    assert.deepEqual(await services(teacher), ["Caseta Norte"]);
+    assert.deepEqual((await services(admin)).filter((name: string) => name.startsWith("Caseta")), ["Caseta Norte", "Caseta Sur"]);
+    assert.equal((await as(student).get("/certificates/services")).status, 403);
     const listed = await as(teacher).get("/certificates");
     assert.deepEqual(listed.body.items.map((row: CertificateRow) => row.folio), [own.folio]);
 

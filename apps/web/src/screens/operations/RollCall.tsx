@@ -30,10 +30,19 @@ export function RollCall({ session, rows, onAdd }: { session: SessionDetail; row
   const found = rows.filter((row) => normalize(`${row.person.name} ${row.person.employeeCode ?? ""}`).includes(normalize(search)));
   const anyone = rows.some((row) => row.attended);
 
+  const latest = useRef(rows);
+  latest.current = rows;
   const markAll = () => {
     const before = unmarked.map(({ person, attended, practiceOk, notes }) => ({ person, attended, practiceOk, notes }));
     markPeople(id, unmarked, { attended: true });
-    toast.ok(`Marcaste ${plural(before.length, "asistencia", "asistencias")}.`, { label: "Deshacer", run: () => markPeople(id, before) });
+    toast.ok(`Marcaste ${plural(before.length, "asistencia", "asistencias")}.`, {
+      label: "Deshacer",
+      run: () => {
+        // A quien se le corrigió la marca después no se le borra.
+        const kept = new Set(latest.current.filter((row) => row.attended && row.practiceOk === null).map((row) => row.person.id));
+        markPeople(id, before.filter((row) => kept.has(row.person.id)));
+      }
+    });
   };
 
   const add = (

@@ -1,6 +1,19 @@
 /** Todas las pantallas con datos: que quepan en cualquier aparato y que hablen claro. */
 import type { Page } from "@playwright/test";
-import type { ClientRow, CourseAdminRow, MyCertificates, Page as Rows, PersonRow, ReinforcementRow, ServiceRow, SessionRow } from "../apps/api/src/contract";
+import type {
+  ClientRow,
+  CourseAdminRow,
+  CourseCard,
+  CourseDetail,
+  CourseEditor,
+  ExamIntro,
+  MyCertificates,
+  Page as Rows,
+  PersonRow,
+  ReinforcementRow,
+  ServiceRow,
+  SessionRow
+} from "../apps/api/src/contract";
 import { expect, settled, test, type Account, type Api } from "./support";
 
 const WIDTHS = [360, 390, 768, 1024, 1440];
@@ -10,6 +23,8 @@ const SCREENS: Array<[Account, string, (string | ((api: Api) => Promise<string>)
   ["guardia", "inicio", "/inicio"],
   ["guardia", "cursos", "/cursos"],
   ["guardia", "curso", async (api) => `/cursos/${(await api.as("guardia").get<Array<{ id: string }>>("/me/courses"))[0]!.id}`],
+  ["guardia", "examen", async (api) => (await api.as("guardia").get<CourseCard[]>("/me/courses")).find((course) => course.next.kind === "EXAM_READY")!.next.href!],
+  ["guardia", "resultado", async (api) => `/resultado/${await lastResult(api)}`],
   ["guardia", "crecimiento", "/crecimiento"],
   ["guardia", "constancias", "/constancias"],
   ["guardia", "constancia", async (api) => `/constancias/${(await api.as("guardia").get<MyCertificates>("/me/certificates")).items[0]!.id}`],
@@ -19,9 +34,11 @@ const SCREENS: Array<[Account, string, (string | ((api: Api) => Promise<string>)
   ["instructor", "cursos por armar", "/gestion/cursos"],
   ["instructor", "curso nuevo", "/gestion/cursos/nuevo"],
   ["instructor", "armar un curso", async (api) => `/gestion/cursos/${await firstCourse(api)}`],
+  ["instructor", "armar un examen", async (api) => `/gestion/examenes/${await firstExam(api)}`],
+  ["instructor", "intento", async (api) => `/gestion/intentos/${(await reinforcements(api)).find((row) => row.attemptId)!.attemptId}`],
   ["instructor", "asignaciones", "/gestion/asignaciones"],
   ["instructor", "refuerzos", "/gestion/refuerzos"],
-  ["instructor", "refuerzo", async (api) => `/gestion/refuerzos/${(await api.as("admin").get<Rows<ReinforcementRow>>("/reinforcements")).items[0]!.id}`],
+  ["instructor", "refuerzo", async (api) => `/gestion/refuerzos/${(await reinforcements(api))[0]!.id}`],
   ["instructor", "capacitación en sitio", "/gestion/sesiones"],
   ["instructor", "programar capacitación", "/gestion/sesiones/nueva"],
   ["instructor", "sesión", async (api) => `/gestion/sesiones/${(await api.as("instructor").get<Rows<SessionRow>>("/sessions")).items[0]!.id}`],
@@ -47,6 +64,15 @@ const SCREENS: Array<[Account, string, (string | ((api: Api) => Promise<string>)
 ];
 
 const firstCourse = async (api: Api) => (await api.as("instructor").get<Rows<CourseAdminRow>>("/admin/courses?status=PUBLISHED")).items[0]!.id;
+const firstExam = async (api: Api) => (await api.as("instructor").get<CourseEditor>(`/admin/courses/${await firstCourse(api)}`)).quizzes[0]!.id;
+const reinforcements = async (api: Api) => (await api.as("instructor").get<Rows<ReinforcementRow>>("/reinforcements")).items;
+/** El del examen que tiene cerrado: ya lo presentó y no lo aprobó. */
+async function lastResult(api: Api) {
+  const me = api.as("guardia");
+  const course = (await me.get<CourseCard[]>("/me/courses")).find((item) => item.status === "REINFORCEMENT")!;
+  const { examList } = await me.get<CourseDetail>(`/courses/${course.id}`);
+  return (await me.get<ExamIntro>(`/quizzes/${examList[0]!.id}/intro`)).lastAttemptId!;
+}
 
 /** Lo que nadie debe leer: palabras de sistemas, de la plataforma anterior y valores de la base. */
 const BANNED = /estudiante|alumn[oa]|usuari|wordpress|enrollment|\bquiz\b|\btoken\b|\bapi\b|servidor|sincroniz|umbral|\bmp4\b|cach[eé]|\bpwa\b|undefined|\bnull\b|\bNaN\b|\[object|Invalid Date|\b[A-Z]{2,}(?:_[A-Z]+)+\b|[—;]/i;

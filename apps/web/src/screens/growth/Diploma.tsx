@@ -2,7 +2,7 @@
 import type { CertificateCard } from "@/lib/contract";
 import { dateLong } from "@/lib/format";
 import { Link } from "@/lib/router";
-import { Corner } from "@/parts/certificate";
+import { Corner, courseName } from "@/parts/certificate";
 import { Shield } from "@/shell/brand";
 import { CertificatePill } from "@/ui";
 import { RenewButton, useRenewable } from "./RenewButton";
@@ -36,7 +36,7 @@ export const Paper = ({ title, name }: { title: string; name: string }) => (
     <Corner className={styles.corner} />
     <Shield height={26} />
     <small>Constancia</small>
-    <h3>{title}</h3>
+    <h3>{courseName(title)}</h3>
     <p>{name}</p>
   </div>
 );

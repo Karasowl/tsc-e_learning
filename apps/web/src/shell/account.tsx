@@ -2,6 +2,7 @@
 
 import { ArrowLeftRight, CircleUserRound, LogOut, Moon, Sun } from "lucide-react";
 import type { Me } from "@/lib/contract";
+import { heldPhotoCount } from "@/lib/evidence";
 import { listText, plural } from "@/lib/format";
 import { pendingLessons } from "@/lib/outbox";
 import { unsentExams } from "@/lib/pending-exam";
@@ -16,16 +17,17 @@ import { ROLE_LABEL } from "@/ui/pill";
 import styles from "./shell.module.css";
 
 /** "2 clases terminadas y 3 asistencias". Vacío si todo llegó. */
-export const unsent = (lessons: number, marks: number, exams = 0) =>
+export const unsent = (lessons: number, marks: number, photos: number, exams = 0) =>
   listText([
     ...(lessons > 0 ? [plural(lessons, "clase terminada", "clases terminadas")] : []),
     ...(exams > 0 ? [`respuestas de ${plural(exams, "examen", "exámenes")}`] : []),
-    ...(marks > 0 ? [plural(marks, "asistencia", "asistencias")] : [])
+    ...(marks > 0 ? [plural(marks, "asistencia", "asistencias")] : []),
+    ...(photos > 0 ? [plural(photos, "foto", "fotos")] : [])
   ]);
 
 /** Pregunta y sale. La raíz de la app lo lleva a la entrada. */
 export async function logOut() {
-  const waiting = unsent(pendingLessons().length, pendingMarkCount(), unsentExams());
+  const waiting = unsent(pendingLessons().length, pendingMarkCount(), heldPhotoCount(), unsentExams());
   const sure = await confirmAction({
     title: "¿Salir de tu cuenta?",
     body: waiting

@@ -4,24 +4,9 @@
 import type { AnnouncementItem, Notice } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { dateTime } from "@/lib/format";
-import { Link } from "@/lib/router";
+import { withLinks } from "@/parts/links";
 import { Bones, Button, Dialog, ErrorState } from "@/ui";
 import styles from "./notices.module.css";
-
-/** Direcciones de internet, sin el punto o la coma con que termina la frase. */
-const ADDRESS = /(https?:\/\/\S*[^\s.,:!?)\]"'])/;
-
-/** Quien escribe el anuncio pega sus enlaces como texto: así se pueden tocar. */
-const withLinks = (text: string) =>
-  text.split(ADDRESS).map((piece, index) =>
-    index % 2 === 1 ? (
-      <Link key={index} href={piece} target="_blank">
-        {piece}
-      </Link>
-    ) : (
-      piece
-    )
-  );
 
 export function Announcement({ id, notice, onClose }: { id: string; notice: Notice | undefined; onClose: () => void }) {
   const announcements = useApi<AnnouncementItem[]>("/me/announcements");

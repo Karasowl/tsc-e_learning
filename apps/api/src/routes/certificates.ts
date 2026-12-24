@@ -2,9 +2,9 @@
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { CertificateCard, CertificateCheck, CertificateRow, CertificatesPage, PendingCertificate } from "../contract.js";
+import type { CertificateCard, CertificateCheck, CertificateRow, CertificateService, CertificatesPage, PendingCertificate } from "../contract.js";
 import { logAdminAction, type AuditActionName } from "../lib/audit.js";
-import { authenticate, authorize, type AuthContext } from "../lib/auth.js";
+import { authenticate, authorize, isAdmin, type AuthContext } from "../lib/auth.js";
 import { checkCertificate } from "../lib/certificate-check.js";
 import { renderCertificates } from "../lib/certificate-pdf.js";
 import {
@@ -106,6 +106,17 @@ export async function registerCertificateRoutes(server: FastifyInstance) {
     };
     const { rows, total, counts } = await findCertificates(where, query, pageArgs(query));
     return { ...pageResult(await certificateRows(rows, new Date()), total, query), counts };
+  });
+
+  server.get("/certificates/services", async (request): Promise<CertificateService[]> => {
+    const auth = await authorize(request, "PEOPLE_VIEW");
+    return getPrisma().service.findMany({
+      where: isAdmin(auth)
+        ? {}
+        : { assignments: { some: { endedAt: null, user: { certificates: { some: certificateScope(auth) } } } } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, client: { select: { id: true, name: true } } }
+    });
   });
 
   server.get("/certificates/pending", async (request): Promise<PendingCertificate[]> => {

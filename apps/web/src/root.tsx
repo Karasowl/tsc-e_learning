@@ -10,6 +10,7 @@ import { API_URL, api, refreshMe } from "./lib/api";
 import { isOnline, watchConnection } from "./lib/connection";
 import type { Me } from "./lib/contract";
 import { asProblem, DataProvider, refresh } from "./lib/data";
+import { startPhotos } from "./lib/evidence";
 import { startInstall } from "./lib/install";
 import { startOutbox } from "./lib/outbox";
 import { sendPendingExams } from "./lib/pending-exam";
@@ -216,6 +217,7 @@ function Signed({ me, confirmed, match, path }: { me: Me; confirmed: boolean; ma
   const side = useSide(me, match);
   useEffect(() => startOutbox(me.id), [me.id]);
   useEffect(() => startRollCall(me.id), [me.id]);
+  useEffect(() => startPhotos(me.id), [me.id]);
   useEffect(() => sendPendingExams(me.id), [me.id]);
   useKeepFresh();
   useOpenedNotice((id) => {

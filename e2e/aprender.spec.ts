@@ -19,7 +19,7 @@ async function changeAssignments(api: Api, person: NewPerson, action: "REMOVE" |
 const lessonsDone = async (api: Api, who: Who, course: NewCourse) => (await api.as(who).get<CourseDetail>(`/courses/${course.id}`)).lessonsDone;
 
 const sheetOf = (course: NewCourse) => new RegExp(`/cursos/${course.id}$`);
-const lessonOf = (course: NewCourse, number: number) => new RegExp(`/clase/${course.lessonIds[number - 1]}$`);
+const lessonOf = (course: NewCourse, number: number) => new RegExp(`/clase/${course.lessonIds[number - 1]}(\\?previa=1)?$`);
 
 /** El botón de lo que sigue, cuando le toca a la persona. */
 const doNext = (page: Page) => page.getByRole("link", { name: /^(Empezar|Seguir|Presentar)/ });
@@ -175,6 +175,33 @@ test("el instructor ve su curso como un colaborador y nada se guarda", async ({ 
   await page.getByRole("link", { name: "Siguiente" }).click(CALM);
   await expect(page).toHaveURL(lessonOf(course, 2));
   expect(await lessonsDone(api, "instructor", course)).toBe(0);
+});
+
+test("quien da un curso que también lleva lo prueba como si empezara, y el suyo sigue donde iba", async ({ api, enter, page }) => {
+  const course = await api.newCourse({ questions: 1 });
+  const teacher = await api.newPerson({ name: `Ofelia Enseña ${tag()}`, courseIds: [course.id] });
+  await api.appoint(teacher, { roles: ["STUDENT", "TEACHER"], permissions: ["COURSES_CREATE"] });
+  await api.as("admin").put(`/admin/courses/${course.id}`, { teacherId: teacher.id });
+  await api.finishLessons(teacher, course);
+
+  await enter(teacher, `/cursos/${course.id}?previa=1`);
+  await expect(page.getByText("Así lo ve un colaborador")).toBeVisible();
+  await page.getByRole("link", { name: "Ver la primera clase" }).click();
+  await expect(page.getByText("Nada de lo que hagas se guarda")).toBeVisible();
+
+  await page.goto(`/examen/${course.quizId}?previa=1`);
+  await page.getByRole("button", { name: "Comenzar" }).click();
+  await page.getByText(course.questions[0]!.right, { exact: true }).click();
+  await page.getByRole("button", { name: "Entregar examen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Entregar examen" }).click(CALM);
+  await page.getByRole("link", { name: "Probar otra vez" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Prueba el examen" })).toBeVisible();
+
+  // El de verdad no se tocó.
+  await page.goto(`/examen/${course.quizId}`);
+  await expect(page.getByRole("heading", { level: 1, name: "¿Estás listo para el examen?" })).toBeVisible();
+  const { lessonsDone: done, status } = await api.as(teacher).get<CourseDetail>(`/courses/${course.id}`);
+  expect([done, status]).toEqual([2, "IN_PROGRESS"]);
 });
 
 test("quien acaba de entrar y no tiene cursos sabe qué va a pasar", async ({ api, enter, page }) => {

@@ -4,7 +4,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import type { AssignmentsPage, ReinforcementRow, SessionDetail, SessionInput } from "../apps/api/src/contract";
-import { type Account, type Api, expect, keepSession, type NewCourse, tag, test } from "./support";
+import { type Account, type Api, API_URL, expect, keepSession, type NewCourse, tag, test } from "./support";
 
 const DAY = 86_400_000;
 /** El día como lo pide un campo de fecha: "2026-12-26". */
@@ -298,6 +298,69 @@ test("pasar lista sin señal no pierde a nadie, y al cerrar le corre el plazo a 
   const dueOf = (name: string) => rows.find((row) => row.person.name === name)?.dueAt ?? null;
   expect([first, second, late.name].map((name) => dueOf(name) !== null)).toEqual([true, true, true]);
   expect(dueOf(third)).toBeNull();
+});
+
+test("una foto tomada sin señal se manda sola aunque se cierre la app, y no quita la que alguien subió antes", async ({ api, enter }) => {
+  const { session } = await sessionToday(api, ["Fabiola Foto"]);
+  const path = `/gestion/sesiones/${session.id}`;
+  const page = await enter("instructor", path);
+  const photo = async (color: string) => ({
+    name: `${color}.png`,
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      (
+        await page.evaluate((paint) => {
+          const sheet = Object.assign(document.createElement("canvas"), { width: 40, height: 30 });
+          const pen = sheet.getContext("2d")!;
+          pen.fillStyle = paint;
+          pen.fillRect(0, 0, 40, 30);
+          return sheet.toDataURL();
+        }, color)
+      ).split(",")[1]!,
+      "base64"
+    )
+  });
+  const evidence = async () => (await api.as("instructor").get<SessionDetail>(`/sessions/${session.id}`)).evidence?.id ?? null;
+  const field = page.locator('input[type="file"]').last();
+  const held = page.getByText("La foto quedó guardada en este teléfono.");
+  const goDark = () => page.route(/localhost:4000/, (route) => route.abort("internetdisconnected"));
+
+  await expect(page.getByRole("button", { name: /^Subir/ })).toBeVisible();
+  await goDark();
+  await field.setInputFiles(await photo("green"));
+  await expect(held).toBeVisible();
+  // Se puede ir a otra pantalla sin que pregunte, y cerrar la app.
+  await page.getByRole("link", { name: "Regresar" }).or(page.getByRole("link", { name: "Capacitación en sitio" })).first().click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/gestion/avisos");
+  expect(await evidence()).toBeNull();
+  await page.unroute(/localhost:4000/);
+  await expect(page.getByText(`Ya llegó la foto de ${session.title}.`)).toBeVisible({ timeout: 30_000 });
+  const first = await evidence();
+  expect(first).not.toBeNull();
+
+  // Otra vez sin señal, pero mientras alguien más sube la suya desde otro lado.
+  await page.goto(path);
+  await expect(page.getByRole("img", { name: "Evidencia de la capacitación" })).toBeVisible();
+  await goDark();
+  await field.setInputFiles(await photo("blue"));
+  await expect(held).toBeVisible();
+  const { buffer, ...file } = await photo("red");
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(buffer)], { type: file.mimeType }), file.name);
+  const { token } = await api.sessionOf("instructor");
+  await fetch(`${API_URL}/sessions/${session.id}/evidence`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+  const theirs = await evidence();
+  expect(theirs).not.toBe(first);
+  await page.unroute(/localhost:4000/);
+  await expect(page.getByText("alguien subió otra evidencia")).toBeVisible({ timeout: 30_000 });
+  expect(await evidence()).toBe(theirs);
+  await page.getByRole("button", { name: "Mandarla" }).click();
+  await expect(page.getByText("Evidencia guardada")).toBeVisible();
+  await expect.poll(evidence).not.toBe(theirs);
+  await page.reload();
+  await expect(page.getByRole("img", { name: "Evidencia de la capacitación" })).toBeVisible();
+  await expect(held).toHaveCount(0);
 });
 
 test("en una capacitación cada quien hace lo que le toca: la cierra quien la imparte y quien no capacita solo mira", async ({ api, enter, browser }) => {

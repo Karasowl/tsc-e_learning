@@ -8,6 +8,7 @@ import type { AnnouncementInput, AnnouncementReach, AnnouncementRow, Announcemen
 import { useAction, useApi } from "@/lib/data";
 import { useForm } from "@/lib/form";
 import { isAdmin, useMe } from "@/lib/session";
+import { withLinks } from "@/parts/links";
 import { Button, Callout, Card, Choice, CoursePicker, Dialog, Menu, Problem, ServicePicker, Soft, Stack, TextArea, TextField, toast } from "@/ui";
 import { peopleText, refreshAnnouncements, SCOPE } from "./announcement-words";
 import styles from "./announcements.module.css";
@@ -103,7 +104,7 @@ export function AnnouncementEditor({
             <article className={styles.sheet}>
               <h3>{title.trim()}</h3>
               <Soft small>{[ready.scope === "COURSE" ? course[0]?.title : ready.scope === "SERVICE" ? service[0]?.name : "Todos", me.name].join(" · ")}</Soft>
-              <p className={styles.text}>{body.trim()}</p>
+              <p className={styles.text}>{withLinks(body.trim())}</p>
             </article>
           </Card>
           <Reach of={reach} />

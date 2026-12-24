@@ -3,6 +3,11 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.text a {
+  color: var(--red-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .sheet {
   display: grid;
   gap: var(--s-2);

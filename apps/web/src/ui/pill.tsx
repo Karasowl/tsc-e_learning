@@ -177,7 +177,7 @@ export const EMAIL: Record<EmailLogRow["status"], Look> = {
   PENDING: { label: "Por enviar", tone: "info", icon: Clock },
   SENT: { label: "Enviado", tone: "ok", icon: MailCheck },
   FAILED: { label: "No se pudo enviar", tone: "bad", icon: MailWarning },
-  SKIPPED: { label: "No tiene correo", tone: "neutral", icon: Ban }
+  SKIPPED: { label: "Sin destinatario", tone: "neutral", icon: Ban }
 };
 export const EmailPill = pill(EMAIL);
 

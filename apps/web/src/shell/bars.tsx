@@ -7,6 +7,7 @@ import type { Me } from "@/lib/contract";
 import { useOnline } from "@/lib/connection";
 import { plural } from "@/lib/format";
 import { usePendingLessons } from "@/lib/outbox";
+import { useHeldPhotoCount } from "@/lib/evidence";
 import { usePendingMarkCount } from "@/lib/roll-call";
 import { Link, useNavigating, usePlace } from "@/lib/router";
 import { isSharedPhone } from "@/lib/session";
@@ -121,7 +122,7 @@ export function BottomBar({ items, groups, extra, className }: { items: NavItem[
 export function Strips({ shared }: { shared?: boolean }) {
   const online = useOnline();
   const update = useUpdateReady();
-  const waiting = unsent(usePendingLessons().length, usePendingMarkCount());
+  const waiting = unsent(usePendingLessons().length, usePendingMarkCount(), useHeldPhotoCount());
   const travelling = useNavigating();
   return (
     <>

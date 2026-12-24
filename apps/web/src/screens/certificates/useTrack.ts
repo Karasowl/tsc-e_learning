@@ -32,11 +32,24 @@ function doneText(changed: number, already: number, step: CertificateStep): stri
   return `${changed === 1 ? `Quedó marcada como ${one}.` : `Quedaron ${numberText(changed)} marcadas como ${many}.`}${rest}`;
 }
 
+let undoable: Array<{ ids: Set<string>; forget: () => void }> = [];
+/** Lo que se vuelve a marcar ya no se deshace desde el aviso de antes: quitaría también lo nuevo. */
+function forgetOlder(rows: CertificateRow[]) {
+  undoable = undoable.filter(({ ids, forget }) => {
+    const again = rows.some((row) => ids.has(row.id));
+    if (again) {
+      forget();
+    }
+    return !again;
+  });
+}
+
 /** `quiet`: en el detalle el paso cambia a la vista, y un aviso encima lo taparía. */
 export function useTrack({ quiet = false }: { quiet?: boolean } = {}) {
   const undo = useAction(takeBack, { ok: "Quedaron como estaban.", onDone: refreshCertificates });
   const mark = useAction(async (rows: CertificateRow[], step: CertificateStep, note?: string) => {
     const missing = rows.filter((row) => !markedAt(row, step));
+    forgetOlder(missing);
     await send(missing, step, note ? { note } : {});
     refreshCertificates();
     if (quiet) {
@@ -45,13 +58,15 @@ export function useTrack({ quiet = false }: { quiet?: boolean } = {}) {
     if (missing.length === 0) {
       toast.info(rows.length === 1 ? `Ya estaba marcada como ${STEP[step].one}.` : `Todas estaban ya marcadas como ${STEP[step].many}.`);
     } else {
-      toast.ok(doneText(missing.length, rows.length - missing.length, step), { label: "Deshacer", run: () => void undo.run(missing, step) });
+      const forget = toast.ok(doneText(missing.length, rows.length - missing.length, step), { label: "Deshacer", run: () => void undo.run(missing, step) });
+      undoable = [...undoable, { ids: new Set(missing.map((row) => row.id)), forget }].slice(-3);
     }
     return true;
   });
   const unmark = useAction(
     async (rows: CertificateRow[], step: CertificateStep) => {
       const marked = rows.filter((row) => markedAt(row, step));
+      forgetOlder(marked);
       await send(marked, step, { undo: true });
       return marked.length;
     },

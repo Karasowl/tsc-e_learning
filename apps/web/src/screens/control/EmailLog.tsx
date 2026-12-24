@@ -17,7 +17,7 @@ import { StateFilter } from "./StateFilter";
 type Status = EmailLogRow["status"] | "ALL";
 const STATES: ReadonlyArray<{ key: Status; label: string; none: string }> = [
   { key: "FAILED", label: "No salieron", none: "No hay correos sin salir" },
-  { key: "SKIPPED", label: "Sin correo", none: "A nadie le ha faltado su correo" },
+  { key: "SKIPPED", label: "Sin destinatario", none: "Ninguno se quedó sin a quién mandárselo" },
   { key: "PENDING", label: "Por enviar", none: "No hay correos por enviar" },
   { key: "SENT", label: "Enviados", none: "Todavía no sale ninguno" },
   { key: "ALL", label: "Todos", none: "Todavía no sale ninguno" }
@@ -143,7 +143,7 @@ export function EmailLog() {
                                 </Button>
                               ) : can(me, "PEOPLE_MANAGE") ? (
                                 <Button size="sm" variant="quiet" icon={UserPen} href={`/gestion/personas/${row.personId}`}>
-                                  Corregir su correo
+                                  Ver su expediente
                                 </Button>
                               ) : null}
                               <Button size="sm" busy={now?.id === row.id} disabled={retry.busy} aria-label={`Reintentar: ${row.subject}`} onClick={() => void retry.run([row])}>

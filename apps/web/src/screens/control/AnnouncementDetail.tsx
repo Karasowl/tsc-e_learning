@@ -8,6 +8,7 @@ import type { AnnouncementInput, AnnouncementRow } from "@/lib/contract";
 import { useAction } from "@/lib/data";
 import { useForm } from "@/lib/form";
 import { dateTime } from "@/lib/format";
+import { withLinks } from "@/parts/links";
 import { Button, Callout, Dialog, Menu, Meter, Problem, Stack, TextArea, TextField } from "@/ui";
 import { peopleText, readText, refreshAnnouncements, SCOPE } from "./announcement-words";
 import styles from "./announcements.module.css";
@@ -51,7 +52,7 @@ export function AnnouncementDetail({ row, onClose, onRemove }: { row: Announceme
             Cuando se publicó no había nadie con cuenta activa ahí.
           </Callout>
         )}
-        <p className={styles.text}>{body}</p>
+        <p className={styles.text}>{withLinks(body)}</p>
       </Stack>
     </Dialog>
   );

@@ -1366,6 +1366,7 @@ export type UploadSession = { id: string; partBytes: number };
 // GET    /certificates/:id                                       → CertificateCard (la propia, o con PEOPLE_VIEW)
 // GET    /certificates/:id/pdf ?variant=digital|print&download=1 → PDF
 // GET    /certificates ?search&courseId&serviceId&clientId&stage&status&from&to&page   [PEOPLE_VIEW] → CertificatesPage
+// GET    /certificates/services               [PEOPLE_VIEW]      → CertificateService[] (donde trabaja la gente de las que alcanza a ver)
 // GET    /certificates/pending                [CERTIFICATES_ISSUE] → PendingCertificate[] (acreditados sin constancia)
 // POST   /certificates       {userId, courseId}  [CERTIFICATES_ISSUE] → 201 CertificateRow   409 NOT_ACCREDITED | ALREADY_ISSUED
 //          Si la anterior se revocó, sale otra con folio nuevo y la revocada se queda revocada.
@@ -1424,6 +1425,7 @@ export type CertificateRow = CertificateCard & {
 };
 /** counts: cuántas hay en cada paso con los demás filtros. Las revocadas van aparte, porque su papel ya no avanza. */
 export type CertificatesPage = Page<CertificateRow> & { counts: Record<CertificateStage | "REVOKED", number> };
+export type CertificateService = { id: string; name: string; client: { id: string; name: string } | null };
 export type PendingCertificate = {
   person: PersonRef;
   course: CourseRef;
