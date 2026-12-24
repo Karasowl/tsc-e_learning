@@ -48,6 +48,9 @@ const templateBody = z.object({
 });
 const templateInput = templateBody.extend({ name: z.string().trim().min(1).max(80) });
 
+/** Preparar una imagen para imprimirla ocupa al servidor un buen rato. */
+const UPLOAD_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+
 export async function registerCertificateDesignRoutes(server: FastifyInstance) {
   // -------------------------------------------------------------------------
   // Quién firma
@@ -108,7 +111,7 @@ export async function registerCertificateDesignRoutes(server: FastifyInstance) {
     return { ok: true };
   });
 
-  server.post("/signatories/:id/signature", async (request): Promise<Signatory> => {
+  server.post("/signatories/:id/signature", UPLOAD_LIMIT, async (request): Promise<Signatory> => {
     const auth = await authorize(request, "CERTIFICATES_DESIGN");
     const { id } = parse(idParams, request.params);
     return withUpload(request, { kinds: ["IMAGE"], maxMb: 2 }, async ({ file }) => {
@@ -205,7 +208,7 @@ export async function registerCertificateDesignRoutes(server: FastifyInstance) {
     return reply.type("application/pdf").send(pdf);
   });
 
-  server.post("/certificate-templates/background", async (request): Promise<{ backgroundAssetId: string; url: string }> => {
+  server.post("/certificate-templates/background", UPLOAD_LIMIT, async (request): Promise<{ backgroundAssetId: string; url: string }> => {
     const auth = await authorize(request, "CERTIFICATES_DESIGN");
     return withUpload(request, { kinds: ["IMAGE"], maxMb: 5 }, async ({ file }) => {
       if (file.mimeType !== "image/png" && file.mimeType !== "image/jpeg") {

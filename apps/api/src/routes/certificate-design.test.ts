@@ -221,6 +221,20 @@ if (app) {
     );
   });
 
+  test("firmas y fondos se suben hasta diez veces por minuto, cada cosa con su cuenta", async () => {
+    const eager = await app.user({ roles: ["ADMIN"] });
+    // Un archivo que no sirve también cuenta: revisarlo es lo que cuesta.
+    const tries = async (path: string) => {
+      const answers = [];
+      for (let time = 0; time < 11; time += 1) {
+        answers.push((await as(eager).upload(path, png(200, 80))).status);
+      }
+      return answers;
+    };
+    assert.deepEqual(await tries("/certificate-templates/background"), [...Array(10).fill(400), 429]);
+    assert.deepEqual(await tries("/signatories/x/signature"), [...Array(10).fill(404), 429]);
+  });
+
   test("la muestra se ve antes de guardar, con los firmantes de hoy, y no vale como constancia", async () => {
     const { body: signatory } = await as(admin).post("/signatories", { name: "Raúl Vega", jobTitle: "Dirección" });
     await as(admin).upload(`/signatories/${signatory.id}/signature`, png(600, 200));
