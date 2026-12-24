@@ -97,6 +97,9 @@ Google, escanear e imprimir una constancia, y los enlaces directos en Vercel.
 - Todas las pruebas de la API a la vez necesitan más de 100 conexiones de PostgreSQL. Con el límite de
   costumbre fallan salteadas con un 500. Se arregla con `max_connections = 400`.
 - `packages/db` y `packages/wp-compat` se usan ya compilados: después de cambiarlos, `pnpm preparar`.
+- `instalada.spec.ts`, "un aviso en el teléfono abre lo que dice", falló una vez de 14 el 24 de diciembre: el
+  aviso simulado no apareció. No se pudo repetir y la causa no está comprobada. Si vuelve a pasar, revisar
+  primero la función `push` de la prueba.
 - En las pruebas de navegador, `getByRole("alert")` lleva siempre su texto: Next.js pone un aviso propio,
   invisible, en todas las pantallas.
 - La API de las pruebas de navegador (puerto 4100) no toma sola los cambios. Después de tocar la API se
