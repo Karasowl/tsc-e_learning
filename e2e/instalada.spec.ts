@@ -18,7 +18,7 @@ async function stored(page: Page) {
 
 /** Como si se acabara de publicar otra versión y la app preguntara si hay algo nuevo. */
 async function publish(page: Page, version: string) {
-  await page.context().addCookies([{ name: "otra_version", value: version, url: page.url() }]);
+  await page.context().addCookies([{ name: "otra_version", value: version, url: new URL(page.url()).origin }]);
   await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
 }
 
@@ -27,8 +27,14 @@ const savedVersions = (page: Page) => page.evaluate(() => caches.keys());
 /** Manda un aviso como lo mandaría el servicio del teléfono. */
 async function push(page: Page, notice: object) {
   const chrome = await page.context().newCDPSession(page);
+  // Hay que esperar a que esté activo: un aviso que llega antes se pierde sin decir nada.
   const found = new Promise<string>((resolve) =>
-    chrome.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => registrations[0] && resolve(registrations[0].registrationId))
+    chrome.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+      const ready = versions.find((version) => version.status === "activated");
+      if (ready) {
+        resolve(ready.registrationId);
+      }
+    })
   );
   await chrome.send("ServiceWorker.enable");
   await chrome.send("ServiceWorker.deliverPushMessage", { origin: new URL(page.url()).origin, registrationId: await found, data: JSON.stringify(notice) });
@@ -66,7 +72,7 @@ test("una versión nueva espera a que la persona la ponga y no interrumpe un exa
   const course = await api.newCourse();
   const guard = await api.newPerson({ courseIds: [course.id] });
   await api.finishLessons(guard, course);
-  await enter(guard, "/inicio");
+  await enter(guard, `/cursos/${course.id}`);
   await stored(page);
   expect(await savedVersions(page)).toEqual(["tsc-app-primera"]);
 
@@ -74,11 +80,12 @@ test("una versión nueva espera a que la persona la ponga y no interrumpe un exa
   const strip = page.getByText("Hay una versión nueva de la app.");
   await expect(strip).toBeVisible();
 
-  await page.evaluate((url) => {
-    history.pushState(null, "", url);
-  }, `/examen/${course.quizId}/presentar`);
+  await page.getByRole("link", { name: "Presentar el examen" }).click();
+  await page.getByRole("button", { name: "Comenzar" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
   await expect(strip).toBeHidden();
   await page.goBack();
+  await page.getByRole("dialog").getByRole("button", { name: "Salir del examen" }).click();
   await expect(strip).toBeVisible();
 
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Actualizar" }).click()]);
@@ -92,6 +99,7 @@ test("un aviso en el teléfono abre lo que dice", async ({ page, context, enter,
   const course = await api.newCourse();
   const guard = await api.newPerson({ courseIds: [course.id] });
   const notices = async () => (await api.as(guard).get<NoticesPage>("/me/notices")).items;
+  const isRead = async (wanted: string) => (await notices()).find((notice) => notice.id === wanted)?.read;
   const [{ id } = { id: "" }] = await notices();
   await enter(guard, "/inicio");
   await stored(page);
@@ -112,13 +120,14 @@ test("un aviso en el teléfono abre lo que dice", async ({ page, context, enter,
   });
   await expect(page).toHaveURL(/\/constancias$/);
   // Tocarlo ya es haberlo leído, también cuando la app estaba cerrada y se abre desde el aviso.
-  await expect.poll(notices).toMatchObject([{ id, read: true }]);
+  await expect.poll(() => isRead(id)).toBe(true);
   const other = await api.newCourse();
   await api.as("admin").post("/assignments", { courseIds: [other.id], userIds: [guard.id] });
   const [last = { id: "" }] = await notices();
   await page.goto(`/cursos#aviso=${last.id}`);
   await expect(page).toHaveURL(/\/cursos$/);
-  await expect.poll(notices).toMatchObject([{ id: last.id, read: true }, { id }]);
+  expect(last.id).not.toBe(id);
+  await expect.poll(() => isRead(last.id)).toBe(true);
 });
 
 test("en un teléfono compartido no queda nada de quien salió", async ({ page, context, api }) => {

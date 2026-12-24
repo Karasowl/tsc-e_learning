@@ -39,30 +39,26 @@ Todo lo que pidió Ismael tiene su pantalla y su API, con pruebas:
 - **Seguridad:** una revisión completa y su corrección, en la API y en la web.
 - **Datos de ejemplo:** una empresa inventada con un año de historia, 12 cursos y 141 preguntas.
 
+El 24 de diciembre pasaron las 449 pruebas de la API, las de las doce áreas en navegador (teléfono y
+computadora) y `e2e/historia.spec.ts`, que recorre todo con gente nueva: nombrar a un administrador,
+que esa persona nombre a un instructor, armar curso y examen, asignar, reprobar, reforzar, aprobar, constancia,
+evaluación de quien capacita y reporte para el cliente.
+
 ## Qué falta, en orden
 
-1. **Prueba del recorrido completo** en `e2e/historia.spec.ts`: la superadministración nombra a un
-   administrador, él le da permisos a un instructor, el instructor arma curso y examen, se asigna, el
-   colaborador reprueba, alguien lo refuerza y lo libera, acredita, sale su constancia y se prepara el
-   reporte al cliente. Una etapa por `test.step`. `e2e/support.ts` ya trae las ayudas.
-2. **Detalles por corregir** (la lista de abajo).
-3. **App instalada:** correr `e2e/instalada.spec.ts` con las pantallas reales, poner capturas
-   (`screenshots`) en el manifiesto y volver a medir el peso. Las pantallas de examen, resultado, editor
-   de examen e intento faltan en `e2e/pantallas.spec.ts`.
-4. **Limpieza:** borrar `screens/dev/Muestra.tsx`, `screens/dev/Piezas.tsx`, sus dos direcciones y
-   `CourseCard.instructorName`, que ya nadie más usa. Poner `images: { unoptimized: true }` en
-   `next.config.ts`, porque la web no usa el optimizador.
-5. **Una corrida completa** con el paquete cerrado: tipos, pruebas, compilación, navegador y las dos
+1. **Detalles por corregir** (la lista de abajo).
+2. **App instalada:** `e2e/instalada.spec.ts` ya corre con las pantallas reales. Faltan las capturas
+   (`screenshots`) del manifiesto y volver a medir el peso.
+3. **Una corrida completa** con el paquete cerrado: tipos, pruebas, compilación, navegador y las dos
    imágenes de Docker.
-6. **Enseñarle a Ismael** capturas por rol en teléfono, tableta y computadora, y el PDF de una
+4. **Enseñarle a Ismael** capturas por rol en teléfono, tableta y computadora, y el PDF de una
    constancia y de un reporte.
-7. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
+5. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
 
 ### Detalles por corregir
 
 | Dónde | Qué |
 | --- | --- |
-| Inicio del colaborador, `screens/learn/HomeBlocks.tsx` | El semáforo sale en rojo aunque la persona vaya a tiempo. Rojo solo si algo ya se pasó de plazo, verde si todo está acreditado y neutro en lo demás. |
 | `POST /me/growth/start` | Un curso que alguien adelanta por gusto baja su cumplimiento. No debe contar hasta que lo acredite. Se reconoce porque lo asignó la misma persona. Se cuenta en `countedEnrollments` de `lib/compliance.ts` y en `trainingFilter` de `lib/people.ts`. |
 | Vista previa de un examen | "Probar otra vez" abre el examen de verdad a quien lo tiene asignado. |
 | Previa del examen, `intro.module.css` | En el teléfono el botón fijo "Comenzar" tapa el recuadro de abajo. |
@@ -70,11 +66,15 @@ Todo lo que pidió Ismael tiene su pantalla y su API, con pruebas:
 | Vista previa de un curso | Quien lo imparte y también lo lleva ve su propio avance. |
 | Editor de curso | No se puede quitar la portada ni cambiarle el nombre a un documento. |
 | Tableros | "Cursos con comentarios" abre todos los borradores y no solo los regresados. Una página o un estado inválido escrito en la dirección deja "No se pudo cargar". |
-| Constancias del colaborador | Dice "0.5 horas" en lugar de "media hora", "C-TPAT" se parte en dos renglones y conviven "Bajar" y "Descargar" (se queda "Descargar"). |
-| Hoja de constancia | En pantalla dice "Se otorga a" y el PDF "otorga el presente diploma a". Tienen que decir lo mismo. |
 | Nombres de los roles | La API dice "Instructor" y "Superadministrador", y la web "Instrucción" y "Superadministración". |
-| Buscadores | Al borrar con la X, el cursor no regresa al campo. |
 | `parts/assign.tsx` | La casilla para escoger mide 24 px en el teléfono y debe medir 44. |
+| Constancias del colaborador | "C-TPAT" se parte en dos renglones. |
+| Constancias del personal | Quien imparte ve todas las constancias, pero el filtro de servicios solo le ofrece los suyos. |
+| Ajustes, correos | "No tiene correo" sale aunque el motivo sea otro. |
+| Anuncios | En la vista previa los enlaces salen como texto. La función que los arma está en `screens/account/Announcement.tsx` y va en `parts`. |
+| Avisos con Deshacer | Con dos a la vez, el más viejo quita también lo nuevo. |
+| Fotos en sitio | Una foto que no se ha mandado se pierde si se cierra la pantalla. |
+| Pruebas | A `e2e/pantallas.spec.ts` le faltan el examen, el resultado, el editor de examen y el intento. |
 
 ## Qué le toca decidir a Ismael
 
@@ -89,6 +89,8 @@ Cada una ya tiene un valor puesto, así que nada está detenido por esto.
 | ¿Un supervisor que debe el mismo curso puede ver las respuestas correctas al reforzar a su gente? | Sí. |
 | ¿Cuenta lo que se contestó sin señal y llegó cuando el tiempo ya se había acabado? | No cuenta, y la pantalla lo dice. |
 | ¿Un repaso en sitio con la constancia todavía vigente cuenta para la siguiente renovación? | No. |
+| ¿Sale en el reporte al cliente un curso que alguien tomó y que su servicio no pide? | No. El reporte mide lo que pide el servicio. |
+| ¿Cuánto tiempo se guardan los correos que no salieron? | Se quedan en la lista. |
 | ¿Quién lee el comentario que acompaña a las estrellas de un curso? | Se guarda y nadie lo ve. Hay que enseñárselo al personal o quitarlo. |
 | ¿Cambian de nombre los rangos por puntos? | Se llaman casi igual que los puestos de TSC y se pueden confundir. |
 | ¿Se agregan Consultoría y Monitoreo a los tipos de servicio? | No están. |

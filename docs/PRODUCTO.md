@@ -56,7 +56,10 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
   cursos y sus servicios, aunque tenga el mismo permiso que un administrador.
 - Quien responde por un servicio decide los cursos que pide y puede dar a su gente cualquier
   curso publicado. A los demás, un instructor solo les da los suyos.
-- Nadie del personal se abre su propio examen, salvo administración.
+- Nadie del personal se abre su propio examen, registra su propia capacitación ni cambia sus
+  propias asignaciones, salvo administración.
+- Al dar un cargo o más permisos se cierran las sesiones de esa persona. Entra otra vez, ya con
+  lo nuevo. Quitar un permiso vale en ese momento y no saca a nadie.
 
 ## Reglas del examen
 
@@ -68,14 +71,14 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
   Si el teléfono se apagó, el servidor cierra y califica por su cuenta.
 - El intento se califica con las reglas y las preguntas que tenía al empezar, aunque después
   cambien.
-- De costumbre: 20 minutos, 80 % para aprobar y cierre al reprobar. Cada examen puede llevar
+- De costumbre: 20 minutos, 80% para aprobar y cierre al reprobar. Cada examen puede llevar
   sus propias reglas.
 - Un examen puede escoger preguntas al azar de un grupo más grande.
 - Cada pregunta lleva un tema. El resultado se da por tema, y con eso se sabe qué reforzar.
 - Ya aprobado no se vuelve a presentar en esa vuelta. Vale el mejor resultado.
 - Al terminar, a veces aparecen unas preguntas para evaluar a quien impartió el curso. Se
   pueden omitir, no cuentan para la calificación y quien imparte solo ve promedios a partir de
-  tres respuestas.
+  tres respuestas y en grupos completos de tres. Nadie apaga su propia evaluación.
 
 ## Reglas de la capacitación
 
@@ -93,7 +96,7 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 - Si la constancia de un curso caduca, se puede renovar desde antes. La acreditación anterior
   sigue valiendo hasta su fecha.
 - Cumplimiento es acreditados entre asignados, sin contar pausas ni bajas, y se redondea hacia
-  abajo. Verde desde 90 %, amarillo desde 86 % y rojo por debajo. Se ajusta en Ajustes.
+  abajo. Verde desde 90%, amarillo desde 86% y rojo por debajo. Se ajusta en Ajustes.
 
 ## Reglas de la constancia
 
@@ -101,6 +104,7 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
   firma de quien capacitó y la de las personas que TSC decida.
 - Todo queda congelado el día que se emite. Corregir después un nombre o un curso no cambia
   constancias anteriores.
+- La constancia de quien imparte el curso la emite otra persona, y no la firma quien la recibe.
 - Cualquiera puede comprobarla con el código QR, el código o el folio.
 - Revocar pide un motivo y se le avisa a la persona. Si se vuelve a emitir sale otra con folio
   nuevo, y la anterior sigue diciendo que ya no vale.
@@ -130,5 +134,7 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 
 - Se entra con correo, número de empleado o celular.
 - Al dar de alta se obtiene un enlace de un solo uso para mandarlo por WhatsApp.
-- En el teléfono compartido de una caseta se elige "Teléfono compartido". La sesión se cierra
-  sola a los 20 minutos sin uso y dura a lo más un turno.
+- En el teléfono de una caseta se marca "Este teléfono lo usan varias personas". La sesión se
+  cierra sola a los 20 minutos sin uso, o a los 60 con una clase o un examen abierto, y dura a
+  lo más un turno.
+- Cambiar el celular o el correo propio pide la contraseña, porque con ellos se entra.
