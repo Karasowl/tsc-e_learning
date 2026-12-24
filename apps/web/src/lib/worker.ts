@@ -57,13 +57,16 @@ export function startWorker() {
   }
   const { serviceWorker } = navigator;
   const hadOne = Boolean(serviceWorker.controller);
+  let installed = hadOne;
   let reloading = false;
   const onChange = () => {
-    // La primera vez que se instala no hay nada que recargar.
-    if (hadOne && !reloading) {
+    // La primera vez que se instala no hay nada que recargar. Las siguientes sí, aunque la app siga
+    // abierta desde ese día.
+    if (installed && !reloading) {
       reloading = true;
       location.reload();
     }
+    installed = true;
   };
   const onMessage = (event: MessageEvent<{ type: string; href?: string; reads?: string }>) => {
     if (event.data.type === "ABRIR" && event.data.href?.startsWith("/")) {
