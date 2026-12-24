@@ -44,7 +44,7 @@ async function everyRow(filters: Query): Promise<AssignmentRow[]> {
   for (let page = 1; ; page += 1) {
     const { items, total } = await api.get<AssignmentsPage>("/assignments", { ...filters, page, pageSize: BATCH });
     rows.push(...items);
-    if (items.length < BATCH || rows.length >= Math.min(total, MOST)) {
+    if (!items.length || rows.length >= Math.min(total, MOST)) {
       return rows;
     }
   }
@@ -146,17 +146,22 @@ function nextStep(row: AssignmentRow): MenuItem {
 function Rows({ page, filters, onPage }: { page: AssignmentsPage; filters: Query; onPage: (page: number) => void }) {
   const me = useMe();
   const [picked, setPicked] = useState<ReadonlyMap<string, AssignmentRow>>(new Map());
-  const pick = (rows: AssignmentRow[]) => setPicked(new Map(rows.map((row) => [row.id, row])));
+  const chosen = [...picked.values()];
+  const pick = (rows: AssignmentRow[]) => {
+    const unique = new Map(rows.map((row) => [row.id, row]));
+    setPicked(new Map([...unique].slice(0, MOST)));
+  };
   const actions = useAssignmentActions(() => pick([]));
   const all = useAction(() => everyRow(filters), {
     onDone: (rows) => {
-      pick(rows.slice(0, MOST));
+      // Se suman a las que ya había escogido con otra búsqueda.
+      pick([...chosen, ...rows]);
       if (page.total > MOST) {
         toast.info(`Se escogieron las primeras ${numberText(MOST)}. Haz el cambio y sigue con las que faltan.`);
       }
     }
   });
-  const chosen = [...picked.values()];
+  const everyone = picked.size >= MOST || (picked.size >= page.total && page.items.every((row) => picked.has(row.id)));
   const releases = can(me, "TRAINING_RELEASE");
   const selects = releases || can(me, "ASSIGNMENTS_MANAGE");
   return (
@@ -165,13 +170,13 @@ function Rows({ page, filters, onPage }: { page: AssignmentsPage; filters: Query
         <Row between>
           <Soft>{plural(page.total, "asignación", "asignaciones")}</Soft>
           {selects && page.total > 1 ? (
-            picked.size < Math.min(page.total, MOST) ? (
-              <Button variant="quiet" size="sm" busy={all.busy} onClick={() => void all.run()}>
-                Escoger las {numberText(Math.min(page.total, MOST))}
-              </Button>
-            ) : (
+            everyone ? (
               <Button variant="quiet" size="sm" onClick={() => pick([])}>
                 No escoger ninguna
+              </Button>
+            ) : (
+              <Button variant="quiet" size="sm" busy={all.busy} onClick={() => void all.run()}>
+                Escoger las {numberText(Math.min(page.total, MOST))}
               </Button>
             )
           ) : null}

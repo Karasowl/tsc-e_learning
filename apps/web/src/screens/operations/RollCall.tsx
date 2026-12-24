@@ -2,17 +2,20 @@
 
 /** Pasar lista con el pulgar: dos botones grandes por persona, que se guardan al tocarlos. */
 import { memo, useRef, useState } from "react";
-import { Check, CheckCheck, CloudOff, NotebookPen, UserPlus, X, type LucideIcon } from "lucide-react";
+import { Check, CheckCheck, CloudOff, NotebookPen, TriangleAlert, UserPlus, X, type LucideIcon } from "lucide-react";
 import type { SessionDetail } from "@/lib/contract";
 import { normalize, plural } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
-import { dropRefusedMarks, retryMarks, useMarksWaiting, usePendingMarks } from "@/lib/roll-call";
-import { askText, Button, Callout, Card, cx, Empty, SearchField, Section, Segments, Stack, toast } from "@/ui";
+import { useMarksWaiting } from "@/lib/roll-call";
+import { askText, Button, Card, cx, Empty, SearchField, Section, Segments, Stack, toast } from "@/ui";
 import { markPeople, type Attendance } from "./attendance";
+import { Refused } from "./Refused";
 import styles from "./roll-call.module.css";
 
 /** Con más gente que esta ya conviene poder buscar. */
 const SEARCHABLE = 12;
+/** Dónde queda el aviso de lo que no se guardó, para llevar ahí a quien quiere cerrar. */
+export const REFUSED_ID = "sin-guardar";
 
 type Part = "ATTENDANCE" | "PRACTICE";
 
@@ -63,7 +66,7 @@ export function RollCall({ session, rows, onAdd }: { session: SessionDetail; row
         </>
       }
     >
-      <Refused sessionId={id} />
+      {wide ? <Refused session={session} id={REFUSED_ID} /> : null}
       <Stack gap={3}>
         <div className={styles.parts}>
           <Segments
@@ -88,39 +91,18 @@ export function RollCall({ session, rows, onAdd }: { session: SessionDetail; row
         </ul>
       </Card>
       {/* En el teléfono la lista va primero: a quien falta se le busca, y si no está se agrega aquí. */}
-      {wide ? null : add}
+      {wide ? null : (
+        <>
+          <Refused session={session} id={REFUSED_ID} />
+          {add}
+        </>
+      )}
     </Section>
   );
 }
 
-/** Lo que no se aceptó no se pierde ni se queda callado: se ve quién y por qué. */
-function Refused({ sessionId }: { sessionId: string }) {
-  const refused = Object.values(usePendingMarks(sessionId)).filter((mark) => mark.problem !== undefined);
-  const [first] = refused;
-  return first ? (
-    <div role="alert">
-      <Callout
-        tone="bad"
-        title={refused.length === 1 ? `No se guardó la asistencia de ${first.person.name}` : `No se guardó la asistencia de ${refused.length} personas`}
-        action={
-          <>
-            <Button size="sm" onClick={() => retryMarks(sessionId)}>
-              Intentar otra vez
-            </Button>
-            <Button size="sm" variant="quiet" onClick={() => dropRefusedMarks(sessionId)}>
-              Dejar como estaba
-            </Button>
-          </>
-        }
-      >
-        {first.problem}
-      </Callout>
-    </div>
-  ) : null;
-}
-
 const Person = memo(function Person({ row, sessionId, closed, stuck }: { row: Attendance; sessionId: string; closed: boolean; stuck: boolean }) {
-  const { person, attended, practiceOk, notes } = row;
+  const { person, attended, practiceOk, notes, refused } = row;
   // La nota se escribe con calma: al guardarla se usa lo que esté marcado en ese momento.
   const latest = useRef(row);
   latest.current = row;
@@ -144,7 +126,12 @@ const Person = memo(function Person({ row, sessionId, closed, stuck }: { row: At
         <strong>{person.name}</strong>
         <small>
           {person.employeeCode ? <span>{person.employeeCode}</span> : null}
-          {stuck ? (
+          {refused ? (
+            <span className={styles.refused}>
+              <TriangleAlert aria-hidden />
+              No se guardó
+            </span>
+          ) : stuck ? (
             <span className={styles.stuck}>
               <CloudOff aria-hidden />
               En este teléfono

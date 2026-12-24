@@ -8,13 +8,15 @@ import { useApi, warm } from "@/lib/data";
 import { useNow } from "@/lib/hooks";
 import { sessionPath } from "@/lib/roll-call";
 import { useParams, useTitle } from "@/lib/router";
+import { useMe } from "@/lib/session";
 import { placeText } from "@/parts/rows";
 import { Button, Callout, cx, Loaded, Page, PageHeader, Pill, SessionPill, Stack } from "@/ui";
-import { useAttendance } from "./attendance";
+import { closerOf, useAttendance } from "./attendance";
 import { CloseDialog } from "./CloseDialog";
 import { Evidence } from "./Evidence";
 import { LateDialog } from "./LateDialog";
 import styles from "./operations.module.css";
+import { Refused } from "./Refused";
 import { RollCall } from "./RollCall";
 import { RollDock } from "./RollDock";
 import { SessionFacts } from "./SessionFacts";
@@ -63,11 +65,11 @@ function Header({ session }: { session: SessionDetail }) {
 
 function Body({ session }: { session: SessionDetail }) {
   const { status, canManage, service } = session;
-  const rows = useAttendance(session);
   const moment = momentOf(session, useNow(60_000));
   const [open, setOpen] = useState<"late" | "close" | null>(null);
   const [fixing, setFixing] = useState(false);
   const rolling = canManage && (moment === "TODAY" || moment === "LATE" || (moment === "DONE" && fixing));
+  const rows = useAttendance(session, rolling);
 
   // Para agregar a quien llegue aunque para entonces ya no haya señal.
   const serviceId = service?.id;
@@ -83,6 +85,8 @@ function Body({ session }: { session: SessionDetail }) {
   return (
     <Stack gap={5}>
       <Notice session={session} moment={moment} fixing={fixing} onFix={() => setFixing(true)} />
+      {/* La cerraron o la cancelaron mientras aquí se marcaba sin señal. */}
+      {rolling ? null : <Refused session={session} />}
       {/* Antes de ese día lo que se busca son los datos. Después, la gente. */}
       <div className={cx(styles.sheet, moment === "COMING" && styles.sideFirst)}>
         <div className={styles.main}>
@@ -125,17 +129,22 @@ function Body({ session }: { session: SessionDetail }) {
 /** Qué toca hacer, o en qué quedó. */
 function Notice({ session, moment, fixing, onFix }: { session: SessionDetail; moment: SessionMoment; fixing: boolean; onFix: () => void }) {
   const { startsAt, canManage, course, service, instructor, people, attended } = session;
+  const closer = closerOf(session, useMe());
   const day = onDay(startsAt);
   const filters = new URLSearchParams({ ...(course ? { courseId: course.id } : {}), ...(service ? { serviceId: service.id } : {}) });
   switch (moment) {
     case "TODAY":
       return null;
     case "COMING":
-      return canManage ? <Callout title={`Podrás pasar lista ${day}`}>Se puede desde aquí, aunque ese día no haya buena señal.</Callout> : null;
+      return canManage ? (
+        <Callout title={`Podrás pasar lista ${day}`}>
+          Se puede desde aquí, aunque ese día no haya buena señal.{closer ? ` La cierra ${closer.name}, que es quien la imparte.` : ""}
+        </Callout>
+      ) : null;
     case "LATE":
       return (
         <Callout tone="warn" title={`Fue ${day} y falta cerrarla`}>
-          {canManage
+          {canManage && !closer
             ? "Pasa lista y ciérrala. Mientras no se cierre, no le cuenta a nadie."
             : `Mientras no se cierre, no le cuenta a nadie. ${instructor ? `Le toca a ${instructor.name}.` : "Nadie quedó a cargo de darla."}`}
         </Callout>
@@ -174,7 +183,7 @@ function Notice({ session, moment, fixing, onFix }: { session: SessionDetail; mo
                   Ver cómo van en el curso
                 </Button>
               ) : null}
-              {canManage ? (
+              {canManage && !closer ? (
                 <Button size="sm" icon={ListChecks} onClick={onFix}>
                   Corregir la lista
                 </Button>
@@ -183,6 +192,7 @@ function Notice({ session, moment, fixing, onFix }: { session: SessionDetail; mo
           }
         >
           {course ? `Ya les cuenta para ${course.title}.` : "Quedó en el expediente de cada quien."}
+          {canManage && closer ? ` Si la lista tiene un error, lo corrige ${closer.name}.` : ""}
         </Callout>
       );
   }

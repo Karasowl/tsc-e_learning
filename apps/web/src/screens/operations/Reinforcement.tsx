@@ -80,7 +80,11 @@ function Sheet({ item, onDone, onGone }: Changes & { item: ReinforcementDetail }
         </div>
         <ReinforcementWork item={item} own={own} />
       </div>
-      {!wide && release ? <div className={styles.dock}>{release}</div> : null}
+      {!wide && release ? (
+        <div className={styles.dock} data-pinned>
+          {release}
+        </div>
+      ) : null}
       {open === "release" ? <ReleaseDialog of={item} onClose={close} {...changes} /> : null}
       {open === "appointment" ? <AppointmentDialog of={item} onClose={close} {...changes} /> : null}
     </Stack>

@@ -8,6 +8,7 @@ import { can, useMe } from "@/lib/session";
 import { Avatar, Button, Card, Empty, List, ListItem, Pill, Section, Stack, TRAINING } from "@/ui";
 import type { Attendance } from "./attendance";
 import styles from "./operations.module.css";
+import { together } from "./words";
 
 /** "Sin empezar, tiene hasta el 22 ene". Vacío si la capacitación no es de un curso. */
 function trainingText({ training }: Attendance, session: SessionDetail): string | null {
@@ -22,7 +23,7 @@ function trainingText({ training }: Attendance, session: SessionDetail): string 
   if (dueAt === null || status === "COMPLETED" || status === "EXPIRED" || status === "SUSPENDED") {
     return label;
   }
-  return `${label}, ${status === "OVERDUE" ? "venció" : "tiene hasta"} el ${dateBrief(dueAt)}`;
+  return `${label}, ${status === "OVERDUE" ? "venció" : "tiene hasta"} el ${together(dateBrief(dueAt))}`;
 }
 
 export function SessionPeople({ session, rows }: { session: SessionDetail; rows: Attendance[] }) {

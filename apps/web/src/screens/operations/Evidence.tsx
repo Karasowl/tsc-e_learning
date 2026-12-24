@@ -7,6 +7,7 @@ import { fileUrl, upload } from "@/lib/api";
 import { whenBackOnline } from "@/lib/connection";
 import type { SessionDetail } from "@/lib/contract";
 import { fill, useAction } from "@/lib/data";
+import { percentText } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { sessionPath } from "@/lib/roll-call";
 import { useLeaveGuard } from "@/lib/router";
@@ -95,12 +96,12 @@ export function Evidence({ session }: { session: SessionDetail }) {
           <Buttons>
             {touch ? (
               <FileButton camera size="sm" accept={ACCEPT.image} icon={Camera} busy={send.busy} onFiles={(files) => void pick(files)}>
-                {send.busy ? `Mandando ${percent} %` : evidence ? "Tomar otra foto" : "Tomar foto"}
+                {send.busy ? `Mandando ${percentText(percent)}` : evidence ? "Tomar otra foto" : "Tomar foto"}
               </FileButton>
             ) : null}
             {touch && send.busy ? null : (
               <FileButton size="sm" accept={`${ACCEPT.image},application/pdf`} icon={Upload} busy={send.busy} onFiles={(files) => void pick(files)}>
-                {send.busy ? `Mandando ${percent} %` : touch ? "Subir archivo" : evidence ? "Cambiar archivo" : "Subir foto o PDF"}
+                {send.busy ? `Mandando ${percentText(percent)}` : touch ? "Subir archivo" : evidence ? "Cambiar archivo" : "Subir foto o PDF"}
               </FileButton>
             )}
           </Buttons>

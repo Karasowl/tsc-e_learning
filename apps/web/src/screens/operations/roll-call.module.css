@@ -49,6 +49,9 @@
 .stuck {
   color: var(--warn-text);
 }
+.refused {
+  color: var(--bad-text);
+}
 .noteText {
   color: var(--text);
   font-size: var(--size-sm);
@@ -188,6 +191,23 @@
 }
 .saved.held {
   color: var(--warn-text);
+}
+.saved.lost {
+  color: var(--bad-text);
+}
+/* Otra persona la cierra: se dice quién, y a un lado cómo tomarla. */
+.closer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-left: 6px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  line-height: 1.4;
+}
+.closer > :last-child {
+  flex: none;
 }
 @media (min-width: 640px) {
   .dock {

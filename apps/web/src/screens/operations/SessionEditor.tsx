@@ -31,7 +31,7 @@ import {
 import { Invitees, useServicePeople } from "./Invitees";
 import styles from "./operations.module.css";
 import { asOption, missingIn, toSessionInput, type SessionDraft } from "./session-draft";
-import { dayName, hoursText } from "./words";
+import { dayName, hoursText, serviceText } from "./words";
 
 const DURATIONS = [30, 45, 60, 90, 120, 180, 240, 480];
 const LIST = "/gestion/sesiones";
@@ -134,7 +134,7 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
                 error={errors.title}
                 {...form.field("title")}
               />
-              <Grid min={200} gap={5}>
+              <Grid min={240} gap={5}>
                 <DateTimeField label="Fecha y hora" error={errors.startsAt} {...form.field("startsAt")} />
                 <SelectField label="Duración" optional empty="Sin definir" options={durations} error={errors.durationMin} {...form.field("duration")} />
               </Grid>
@@ -146,10 +146,7 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
                   label="Servicio"
                   optional
                   empty="Sin servicio"
-                  options={services.map((service) => ({
-                    value: service.id,
-                    label: service.clientName ? `${service.name}, ${service.clientName}` : service.name
-                  }))}
+                  options={services.map((service) => ({ value: service.id, label: serviceText(service) }))}
                   value={values.serviceId}
                   onChange={changeService}
                   error={errors.serviceId}
@@ -160,7 +157,7 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
                 single
                 optional
                 label="Quién la da"
-                hint="Su nombre sale en las constancias de quienes asistan."
+                hint="Es quien la cierra, y su firma sale en las constancias de quienes asistan."
                 query={{ role: "TEACHER" }}
                 value={values.instructor ? [values.instructor] : []}
                 onChange={([instructor]) => set({ instructor: instructor ?? null })}
@@ -229,7 +226,7 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
           </Section>
         </Stack>
       </div>
-      <div className={styles.dock} role="region" aria-label="Guardar la capacitación">
+      <div className={styles.dock} role="region" aria-label="Guardar la capacitación" data-pinned>
         <Problem
           of={save.problem}
           action={
@@ -265,7 +262,7 @@ function createdText(saved: SessionDetail, me: Pick<PersonRef, "id">): string {
   if (!isAhead(saved)) {
     return "Quedó registrada. Ahora pasa lista.";
   }
-  return told > 0 ? `Quedó programada. Avisamos a ${plural(told, "persona", "personas")}.` : "Quedó programada.";
+  return told > 0 ? `Quedó programada. Avisamos a ${plural(told, "invitado", "invitados")}.` : "Quedó programada.";
 }
 
 function changedText(before: SessionDetail, saved: SessionDetail): string {
@@ -275,5 +272,5 @@ function changedText(before: SessionDetail, saved: SessionDetail): string {
   if (!isAhead(saved) || saved.people === 0 || (!moved && added === 0)) {
     return "Cambios guardados.";
   }
-  return moved ? "Cambios guardados. Avisamos a los invitados." : `Cambios guardados. Avisamos a ${plural(added, "persona nueva", "personas nuevas")}.`;
+  return moved ? "Cambios guardados. Avisamos a los invitados." : `Cambios guardados. Avisamos a ${plural(added, "invitado nuevo", "invitados nuevos")}.`;
 }

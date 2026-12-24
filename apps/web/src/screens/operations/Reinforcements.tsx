@@ -32,7 +32,7 @@ import {
   Tabs
 } from "@/ui";
 import styles from "./operations.module.css";
-import { dayAndTime } from "./words";
+import { dayAndTime, together } from "./words";
 
 /** Los pendientes van juntos: hay que verlos todos para saber por quién empezar. */
 const ALL = 200;
@@ -151,7 +151,8 @@ function PendingTable({ rows, label, mine }: { rows: ReinforcementRow[]; label: 
           cell: (row) =>
             row.scorePercent === null ? null : (
               <>
-                <span className={styles.big}>{scoreText(row.scorePercent)}</span> <Soft small>de {percentText(row.passingPercent)}</Soft>
+                <span className={styles.big}>{scoreText(row.scorePercent)}</span>
+                <Soft small>{together(` de ${percentText(row.passingPercent)}`)}</Soft>
               </>
             )
         },
@@ -209,7 +210,7 @@ function Released({ page, onPage }: { page: PageOf<ReinforcementRow>; onPage: (p
             )
           },
           { key: "notes", title: "Qué se repasó", full: true, cell: (row) => (row.notes ? <span className={styles.note}>{row.notes}</span> : null) },
-          { key: "days", title: "Esperó", cell: (row) => (row.daysOpen <= 0 ? "Menos de un día" : plural(row.daysOpen, "día", "días")) }
+          { key: "days", title: "Esperó", cell: (row) => (row.daysOpen <= 0 ? "Menos de un día" : together(plural(row.daysOpen, "día", "días"))) }
         ]}
       />
       <Pager of={page} onPage={onPage} noun={["refuerzo", "refuerzos"]} />

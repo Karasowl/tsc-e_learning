@@ -1,11 +1,15 @@
 /** Fechas, citas y horarios como se dicen en la operación diaria. */
-import type { IsoDate, SessionRow } from "@/lib/contract";
+import type { IsoDate, ServiceRef, SessionRow } from "@/lib/contract";
 import { dateBrief, dateShort, dateWeekday, dayKey, daysUntil, timeText } from "@/lib/format";
 
 const NEAR: Record<number, string> = { [-1]: "Ayer", 0: "Hoy", 1: "Mañana" };
 
+/** "10:00 a.m." o "8 ene 2027" no se parten en dos renglones. */
+export const together = (text: string): string => text.replaceAll(" ", "\u00a0");
+const clock = (iso: IsoDate) => together(timeText(iso));
+
 /** "Hoy, 4:00 p.m.", "Mañana, 10:00 a.m.", "26 dic, 9:00 a.m." */
-export const dayAndTime = (iso: IsoDate, now = new Date()): string => `${NEAR[daysUntil(iso, now)] ?? dateBrief(iso, now)}, ${timeText(iso)}`;
+export const dayAndTime = (iso: IsoDate, now = new Date()): string => `${NEAR[daysUntil(iso, now)] ?? dateBrief(iso, now)}, ${clock(iso)}`;
 
 /** "Hoy", "Mañana", "Viernes 25 de diciembre". El día de la semana es lo que la gente recuerda. */
 export function dayName(iso: IsoDate, now = new Date()): string {
@@ -21,13 +25,16 @@ export function dayName(iso: IsoDate, now = new Date()): string {
 export const onDay = (iso: IsoDate, now = new Date()): string =>
   `${daysUntil(iso, now) in NEAR ? "" : "el "}${dayName(iso, now).toLowerCase()}`;
 
+/** "Planta Nevado, Industrias del Nevado". Hay clientes que se llaman igual que su servicio. */
+export const serviceText = ({ name, clientName }: ServiceRef): string => (clientName && clientName !== name ? `${name}, ${clientName}` : name);
+
 type Slot = Pick<SessionRow, "startsAt" | "durationMin">;
 const endOf = ({ startsAt, durationMin }: Slot) => (durationMin === null ? null : Date.parse(startsAt) + durationMin * 60_000);
 
 /** "4:00 p.m. a 6:00 p.m.", o solo la hora si no se sabe cuánto dura. */
 export function hoursText(slot: Slot): string {
   const end = endOf(slot);
-  return end === null ? timeText(slot.startsAt) : `${timeText(slot.startsAt)} a ${timeText(new Date(end).toISOString())}`;
+  return end === null ? clock(slot.startsAt) : `${clock(slot.startsAt)} a ${clock(new Date(end).toISOString())}`;
 }
 
 /**

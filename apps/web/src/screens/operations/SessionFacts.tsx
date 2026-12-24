@@ -11,7 +11,7 @@ import { DownloadButton } from "@/parts/files";
 import { placeText } from "@/parts/rows";
 import { Button, Card, confirmAction, Facts, Soft, Stack } from "@/ui";
 import styles from "./operations.module.css";
-import { dayName, hoursText } from "./words";
+import { dayName, hoursText, serviceText } from "./words";
 
 export function SessionFacts({ session, people }: { session: SessionDetail; people: number }) {
   const { id, status, course, service, instructor, startsAt, meetingUrl, capacity, topics, notes, canManage } = session;
@@ -30,7 +30,7 @@ export function SessionFacts({ session, people }: { session: SessionDetail; peop
               </>
             ],
             ["Dónde", placeText(session)],
-            ["Servicio", service && (service.clientName && service.clientName !== service.name ? `${service.name}, ${service.clientName}` : service.name)],
+            ["Servicio", service && serviceText(service)],
             ["Curso", course?.title],
             ["La da", instructor?.name ?? <Soft>Falta escoger</Soft>],
             ["Cupo", capacity === null ? null : `${people} de ${capacity} lugares`],

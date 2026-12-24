@@ -30,7 +30,7 @@ import {
   Strong,
   Tabs
 } from "@/ui";
-import { dayName, momentOf, type SessionMoment } from "./words";
+import { dayName, momentOf, together, type SessionMoment } from "./words";
 
 const TABS = [
   { key: "SCHEDULED", label: "Pendientes", icon: CalendarClock },
@@ -154,8 +154,6 @@ function Pending({ rows, hidden }: { rows: SessionRow[]; hidden: number }) {
 }
 
 const pathOf = (session: SessionRow) => `/gestion/sesiones/${session.id}`;
-/** "1 h 30 min" no se parte en dos renglones. */
-const lasts = (minutes: number) => minutesText(minutes).replaceAll(" ", "\u00a0");
 
 const columns: ReadonlyArray<Column<SessionRow>> = [
   {
@@ -178,7 +176,7 @@ const columns: ReadonlyArray<Column<SessionRow>> = [
     cell: (session) => (
       <Stack gap={0}>
         <span>{dayName(session.startsAt)}</span>
-        <Soft small>{[timeText(session.startsAt), session.durationMin && lasts(session.durationMin)].filter(Boolean).join(" · ")}</Soft>
+        <Soft small>{[timeText(session.startsAt), session.durationMin && together(minutesText(session.durationMin))].filter(Boolean).join(" · ")}</Soft>
       </Stack>
     )
   },
@@ -203,7 +201,7 @@ const columns: ReadonlyArray<Column<SessionRow>> = [
       ) : status === "DONE" || attended > 0 ? (
         `${attended} de ${plural(people, "asistió", "asistieron")}`
       ) : (
-        plural(people, "invitado", "invitados")
+        together(plural(people, "invitado", "invitados"))
       )
   }
 ];
