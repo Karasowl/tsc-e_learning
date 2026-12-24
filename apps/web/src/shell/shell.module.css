@@ -233,7 +233,8 @@
   z-index: 30;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  /* El nombre más largo toma lo que necesita y los demás se reparten el resto. */
+  grid-auto-columns: minmax(min-content, 1fr);
   padding: 0 max(4px, var(--safe-right)) var(--safe-bottom) max(4px, var(--safe-left));
   border-top: 1px solid var(--line);
   background: var(--bar);
@@ -249,19 +250,15 @@
   min-width: 0;
   height: 62px;
   color: var(--text-soft);
-  font-size: 0.75rem;
+  /* Con letra grande en un teléfono chico, crece hasta donde caben los cinco. */
+  font-size: min(0.75rem, 3.9vw);
   font-weight: 600;
   text-align: center;
+  white-space: nowrap;
 }
 .bottom svg {
   width: 23px;
   height: 23px;
-}
-.bottom span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .bottom [aria-current] {
   color: var(--text-strong);
