@@ -41,6 +41,7 @@ const reportInput = z.object({
   from: fromDay,
   to: toDay,
   intro: optionalText(1500).transform((value) => value ?? null),
+  plan: optionalText(1500).transform((value) => value ?? null),
   options: z.object({
     summary: z.boolean(),
     courses: z.boolean(),

@@ -1,7 +1,7 @@
 /** El reporte para un cliente en Excel, con una hoja por apartado encendido. Sale de lo que se congeló al guardarlo. */
 import type { ClientReportData } from "../contract.js";
 import { checkUrl } from "./client-report-pdf.js";
-import { periodText } from "./client-report-text.js";
+import { onTimeText, periodText } from "./client-report-text.js";
 import type { ExcelColumn, ExcelFile } from "./excel.js";
 import { listText } from "./text.js";
 
@@ -24,6 +24,8 @@ export async function writeClientReport(file: ExcelFile, data: ClientReportData)
     { label: "Periodo", value: periodText(new Date(data.from), new Date(data.to)) },
     { label: "Preparado", value: date(data.generatedAt), kind: "date" },
     ...(data.intro ? [{ label: "Mensaje", value: data.intro }] : []),
+    ...(data.plan ? [{ label: "Plan de trabajo", value: data.plan }] : []),
+    ...(onTimeText(pending) ? [{ label: "En curso", value: onTimeText(pending) }] : []),
     { label: "Alcance", value: data.scopeNote },
     ...(certificates.length > 0 ? [{ label: "Para comprobar un folio", value: checkUrl() }] : []),
     { label: "Preparó", value: "TSC Private Security Consulting" }

@@ -1,14 +1,16 @@
 /**
- * Seguimiento: quién está por reforzar o fuera de plazo, qué se va a hacer y cuándo.
- * Al cliente nunca se le presenta como un señalamiento, sino como un plan.
+ * Seguimiento: quién está por reforzar o fuera de plazo, qué se va a hacer y cuándo, y cuántos
+ * siguen en curso a tiempo. Al cliente nunca se le presenta como un señalamiento, sino como un plan.
  */
 import { getPrisma } from "@tsc-capacita/db";
-import type { ClientReportData } from "../contract.js";
+import type { ClientReportData, TrainingStatus } from "../contract.js";
 import { groupBy, type ReportFacts, type ReportPair } from "./client-report-facts.js";
 import { plural } from "./text.js";
 import { localDayKey, startOfLocalDay } from "./time.js";
-import { isAccredited, isOverdue, type TrainingFacts } from "./training-status.js";
+import { isAccredited, isOverdue, trainingStatus, type TrainingFacts } from "./training-status.js";
 import { isoOrNull } from "./views.js";
+
+const ON_TIME: TrainingStatus[] = ["NOT_STARTED", "IN_PROGRESS", "WAITING_SESSION"];
 
 type Case = { pair: ReportPair; situation: string; plan: string; date: Date | null };
 
@@ -18,9 +20,9 @@ const earliest = (dates: Date[]): Date | null =>
 /**
  * Los casos que ya existían al terminar el periodo y hoy siguen abiertos, con el plan de
  * hoy. Lo que se resolvió desde entonces ya no necesita plan, y quien salió del servicio
- * tampoco lo tiene.
+ * tampoco lo tiene. En `onTime`, lo que sigue abierto sin ser un caso.
  */
-async function openCases({ pairs, cutoff }: ReportFacts, now: Date): Promise<Case[]> {
+async function openCases({ pairs, cutoff }: ReportFacts, now: Date): Promise<{ cases: Case[]; onTime: ReportPair[] }> {
   const prisma = getPrisma();
   const open = pairs.flatMap((pair): Array<{ pair: ReportPair; enrollment: TrainingFacts }> => {
     const { person, accredited, enrollment } = pair;
@@ -30,7 +32,7 @@ async function openCases({ pairs, cutoff }: ReportFacts, now: Date): Promise<Cas
       : [];
   });
   if (open.length === 0) {
-    return [];
+    return { cases: [], onTime: [] };
   }
   const userId = { in: open.map(({ pair }) => pair.person.id) };
   const courseId = { in: open.map(({ pair }) => pair.course.id) };
@@ -48,7 +50,7 @@ async function openCases({ pairs, cutoff }: ReportFacts, now: Date): Promise<Cas
   const sessionsOf = groupBy(places, (item) => `${item.userId}:${item.session.courseId}`);
   const today = startOfLocalDay(now);
 
-  return open.flatMap(({ pair, enrollment }): Case[] => {
+  const cases = open.flatMap(({ pair, enrollment }): Case[] => {
     const key = `${pair.person.id}:${pair.course.id}`;
     const mine = reinforcementsOf.get(key);
     const { expiresAt } = enrollment;
@@ -69,10 +71,11 @@ async function openCases({ pairs, cutoff }: ReportFacts, now: Date): Promise<Cas
       ? [{ pair, situation, plan: "Refuerzo y nuevo examen dentro de su plazo", date: expiresAt }]
       : [{ pair, situation, plan: "Por programar", date: null }];
   });
+  return { cases, onTime: open.flatMap(({ pair, enrollment }) => (ON_TIME.includes(trainingStatus(enrollment, now)) ? [pair] : [])) };
 }
 
 export async function followUps(facts: ReportFacts, withNames: boolean, now: Date): Promise<NonNullable<ClientReportData["pending"]>> {
-  const cases = await openCases(facts, now);
+  const { cases, onTime } = await openCases(facts, now);
   cases.sort(
     (a, b) =>
       (a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity) ||
@@ -87,8 +90,10 @@ export async function followUps(facts: ReportFacts, withNames: boolean, now: Dat
           JSON.stringify([pair.course.id, situation, plan, date && localDayKey(date)])
         ).values()
       ];
+  const peopleIn = (pairs: ReportPair[]) => new Set(pairs.map((pair) => pair.person.id)).size;
   return {
-    count: new Set(cases.map((item) => item.pair.person.id)).size,
+    count: peopleIn(cases.map((item) => item.pair)),
+    ...(onTime.length > 0 ? { onTime: { people: peopleIn(onTime), courses: onTime.length } } : {}),
     items: groups.map((group) => {
       const { pair, situation, plan, date } = group[0]!;
       return {

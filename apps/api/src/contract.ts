@@ -351,6 +351,8 @@ export type SystemStatus = {
   push: { ready: boolean; devices: number; pending: number };
   files: { count: number; bytes: number };
   people: { active: number; invited: number; disabled: number };
+  /** `altered`: las que ya no dicen lo mismo que el día que se emitieron. Lo normal es cero. */
+  certificates: { issued: number; altered: number };
 };
 
 export type JobProfile = {
@@ -1443,8 +1445,11 @@ export type ClientReportInput = {
   to: IsoDate;
   /** Mensaje de TSC al inicio del reporte. */
   intro?: string | null;
+  /** Plan de trabajo: qué va a hacer TSC y para cuándo. Sale en su propio apartado. */
+  plan?: string | null;
   options: ClientReportOptions;
 };
+/** Un apartado vacío (null) no sale: alguien lo apagó o en esas fechas no hubo nada que contar. */
 export type ClientReportData = {
   title: string;
   clientName: string | null;
@@ -1453,6 +1458,7 @@ export type ClientReportData = {
   to: IsoDate;
   generatedAt: IsoDate;
   intro: string | null;
+  plan: string | null;
   summary: { people: number; compliance: Compliance; certificates: number; hours: number; verdict: string } | null;
   courses: Array<{ title: string; kind: CourseKind; compliance: Compliance; averageScore: number | null }> | null;
   people: Array<{
@@ -1467,7 +1473,12 @@ export type ClientReportData = {
   }> | null;
   topics: TopicScore[] | null;
   sessions: Array<{ title: string; startsAt: IsoDate; place: string | null; instructorName: string | null; topics: string[]; attended: number }> | null;
-  pending: { count: number; items: Array<{ name: string | null; courseTitle: string; situation: string; plan: string; date: IsoDate | null }> } | null;
+  pending: {
+    count: number;
+    items: Array<{ name: string | null; courseTitle: string; situation: string; plan: string; date: IsoDate | null }>;
+    /** Quienes todavía llevan cursos y van a tiempo. Falta si no hay nadie. */
+    onTime?: { people: number; courses: number };
+  } | null;
   /** Qué abarca el reporte y qué se dejó fuera, para no prometer de más. */
   scopeNote: string;
   /** Avisos para quien lo prepara. No salen en el reporte. */

@@ -4,6 +4,7 @@ import type { AuthContext } from "./auth.js";
 import { startApp } from "../test/harness.js";
 import { announcementAudience, announcementsFor } from "./announcements.js";
 import { courseChecklists, pendingCount, questionProblem } from "./course-check.js";
+import { issueCertificate } from "./issue-certificate.js";
 import { averageScore, averageScoreBy, jobPath, personStats } from "./person-progress.js";
 import { clientRows, courseAdminRows, serviceRows } from "./rows.js";
 import { instructorRatings } from "./survey-results.js";
@@ -140,5 +141,17 @@ if (app) {
     const status = await systemStatus();
     assert.deepEqual([status.email.ready, status.push.ready, status.email.lastSentAt], [false, false, null]);
     assert.ok(status.people.active > 0);
+  });
+
+  test("se nota si alguien cambia una constancia por fuera de la app", async () => {
+    const guard = await app.user({ name: "Ana Peña" });
+    const course = await app.course();
+    const issue = () =>
+      app.prisma.$transaction((tx) => issueCertificate(tx, { userId: guard.id, courseId: course.id, issuedById: null, now }));
+    const { certificate } = await issue();
+    assert.deepEqual((await systemStatus()).certificates, { issued: 1, altered: 0 });
+    const snapshot = { ...(certificate.snapshot as object), personName: "Otra Persona" };
+    await app.prisma.certificate.update({ where: { id: certificate.id }, data: { snapshot } });
+    assert.deepEqual((await systemStatus()).certificates, { issued: 1, altered: 1 });
   });
 }

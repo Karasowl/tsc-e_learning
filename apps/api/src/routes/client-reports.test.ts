@@ -129,7 +129,9 @@ if (app) {
       ]
     });
     assert.match(data.scopeNote, /^Este reporte abarca a 6 colaboradores de Torre Norte y 2 cursos, del .+\. Cuenta también a quien salió en ese tiempo y toma como acreditado lo que estaba vigente el .+\.$/);
-    for (const expected of [/en rojo, con 42 %/, /constancia está revocada/, /seguimiento sin fecha/, /Curso que llegó después/]) {
+    // Nadie presentó exámenes en esas fechas: el apartado se quita y se le avisa a quien lo prepara.
+    assert.equal(data.topics, null);
+    for (const expected of [/en rojo, con 42 %/, /constancia está revocada/, /seguimiento sin fecha/, /Curso que llegó después/, /nadie presentó exámenes/]) {
       assert.ok(data.warnings.some((text) => expected.test(text)), `falta el aviso ${String(expected)}: ${data.warnings.join(" | ")}`);
     }
 
@@ -168,7 +170,7 @@ if (app) {
     assert.equal(pdf!.headers["content-type"], "application/pdf");
     assert.equal(pdf!.headers["content-disposition"], `attachment; filename="Reporte de prueba.pdf"; filename*=UTF-8''Reporte%20de%20prueba.pdf`);
     const sheets = await sheetsOf(excel!);
-    assert.deepEqual([...sheets.keys()], ["Reporte", "Resumen", "Cursos", "Colaboradores", "Constancias", "Temas", "Capacitación en sitio", "Seguimiento"]);
+    assert.deepEqual([...sheets.keys()], ["Reporte", "Resumen", "Cursos", "Colaboradores", "Constancias", "Capacitación en sitio", "Seguimiento"]);
     assert.deepEqual(sheets.get("Constancias")?.map((row) => row[2]), ["Folio", "TSC-ANA-1", "TSC-ANA-2", "TSC-ELSA"]);
     const read = pdfText(pdf!);
     if (read !== null) {
@@ -209,6 +211,44 @@ if (app) {
       "CLIENT_REPORT_SENT",
       "CLIENT_REPORT_SENT"
     ]);
+  });
+
+  test("con el plan escrito el reporte lo presenta, y quien va a tiempo no parece un problema", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const [first, second] = [await app.course({ publishedAt: at(-200) }), await app.course({ publishedAt: at(-200) })];
+    const gate = await site({ name: "Acceso Uno", clientName: "Parque Ficticio", courses: [first, second] });
+    const [done, fresh, lapsed] = [await app.user(), await app.user(), await app.user()];
+    await Promise.all([done, fresh, lapsed].map((person) => place(person, gate.id)));
+    await accredit(done, first, { on: -70, score: 90, folio: "TSC-DONE-1" });
+    await accredit(done, second, { on: -70, score: 90, folio: "TSC-DONE-2" });
+    await app.enroll(fresh.id, first.id, { enrolledAt: at(-12), expiresAt: at(5) });
+    await app.enroll(fresh.id, second.id, { enrolledAt: at(-12) });
+    // Le caducó: ni es un caso abierto ni va a tiempo.
+    await accredit(lapsed, first, { on: -400, score: 90, folio: "TSC-LAPSED", until: -15 });
+
+    const body = { serviceId: gate.id, title: "Avance", ...period, options: FULL_REPORT };
+    const plan = "Fresia termina el 5 de enero.\nLa sesión en sitio es el sábado.";
+    const without = (await app.as(admin).post("/client-reports", body)).body as ClientReportDetail;
+    const { body: report } = await app.as(admin).post("/client-reports", { ...body, plan });
+    const { data, message } = report as ClientReportDetail;
+    assert.deepEqual(data.pending, { count: 0, items: [], onTime: { people: 1, courses: 2 } });
+    assert.match(without.data.summary!.verdict, /^Requiere un plan formal/);
+    assert.match(data.summary!.verdict, /^Con plan de trabajo\. El 33 % /);
+    const asksForPlan = (warnings: string[]) => warnings.some((text) => /Escribe el plan de trabajo/.test(text));
+    assert.deepEqual([asksForPlan(without.data.warnings), asksForPlan(data.warnings)], [true, false]);
+    // Sin constancias en el periodo no se presume un cero.
+    assert.match(message, /3 colaboradores en el periodo\./);
+    assert.doesNotMatch(message, /0 constancias/);
+
+    const sheets = await sheetsOf(await app.as(admin).get(`/client-reports/${report.id}/file.xlsx`));
+    assert.match(JSON.stringify(sheets.get("Reporte")), /Plan de trabajo.*Fresia termina.*1 colaborador está terminando 2 cursos dentro de su plazo/);
+    const read = pdfText(await app.as(admin).get(`/client-reports/${report.id}/file.pdf`));
+    if (read !== null) {
+      for (const expected of ["Plan de trabajo", "La sesión en sitio es el sábado", "No hay casos por reforzar ni fuera de plazo", "está terminando 2 cursos"]) {
+        assert.ok(read.includes(expected), `el PDF no dice ${expected}`);
+      }
+      assert.doesNotMatch(read, /Capacitación en sitio|Constancias emitidas|Horas de capacitación/);
+    }
   });
 
   test("lo que se apaga no sale en los datos, el mensaje, el PDF ni el Excel", async () => {

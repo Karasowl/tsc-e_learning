@@ -22,6 +22,7 @@ export type ReportRequest = {
   from: Date;
   to: Date;
   intro: string | null;
+  plan: string | null;
   options: ClientReportOptions;
 };
 

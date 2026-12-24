@@ -1,6 +1,6 @@
 /** El reporte para un cliente, en hojas para imprimir o mandar. Sale siempre de lo que se congeló al guardarlo. */
 import type { ClientReportData, TopicScore } from "../contract.js";
-import { periodText } from "./client-report-text.js";
+import { onTimeText, periodText } from "./client-report-text.js";
 import { getConfig } from "./config.js";
 import { Sheet, type Cell, type Column } from "./pdf.js";
 import { listText, percentText, plural } from "./text.js";
@@ -40,8 +40,9 @@ function summary(sheet: Sheet, { people, compliance, certificates, hours, verdic
         tone: compliance.light
       },
       { label: people === 1 ? "Colaborador" : "Colaboradores", value: String(people) },
-      { label: "Constancias emitidas en el periodo", value: String(certificates) },
-      { label: "Horas de capacitación que respaldan esas constancias", value: String(hours) }
+      // Un mes sin constancias nuevas es normal cuando todos están al día.
+      ...(certificates > 0 ? [{ label: "Constancias emitidas en el periodo", value: String(certificates) }] : []),
+      ...(hours > 0 ? [{ label: "Horas de capacitación que respaldan esas constancias", value: String(hours) }] : [])
     ])
     .space(2)
     .paragraph(verdict, { bold: true, size: 11 });
@@ -134,9 +135,6 @@ function topics(sheet: Sheet, list: TopicScore[]) {
     { title: "Se dominan", tone: "GREEN" as const, list: best.filter((item) => item.percent >= MASTERED) },
     { title: "Los vamos a reforzar", tone: "YELLOW" as const, list: list.filter((item) => item.percent < MASTERED) }
   ].filter((group) => group.list.length > 0);
-  if (groups.length === 0) {
-    sheet.paragraph("En este periodo no hubo exámenes con temas que medir.", { muted: true });
-  }
   for (const { title, tone, list: items } of groups) {
     sheet
       .keep(60)
@@ -146,13 +144,8 @@ function topics(sheet: Sheet, list: TopicScore[]) {
 }
 
 function sessions(sheet: Sheet, list: NonNullable<ClientReportData["sessions"]>) {
-  const title = "Capacitación en sitio";
-  if (list.length === 0) {
-    sheet.section(title).paragraph("No hubo sesiones en sitio en este periodo.", { muted: true });
-    return;
-  }
   tableSection(sheet, {
-    title,
+    title: "Capacitación en sitio",
     rows: list,
     columns: [
       { label: "Fecha", width: 20, cell: (item) => day(item.startsAt) },
@@ -168,10 +161,12 @@ function sessions(sheet: Sheet, list: NonNullable<ClientReportData["sessions"]>)
   });
 }
 
-function pending(sheet: Sheet, { count, items }: NonNullable<ClientReportData["pending"]>) {
+function pending(sheet: Sheet, block: NonNullable<ClientReportData["pending"]>) {
+  const { count, items } = block;
   const title = "Seguimiento";
+  const onTime = onTimeText(block);
   if (count === 0) {
-    sheet.section(title).paragraph("No hay casos abiertos por reforzar ni fuera de plazo.", { muted: true });
+    sheet.section(title).paragraph(["No hay casos por reforzar ni fuera de plazo.", onTime].filter(Boolean).join(" "));
     return;
   }
   tableSection(sheet, {
@@ -189,6 +184,9 @@ function pending(sheet: Sheet, { count, items }: NonNullable<ClientReportData["p
       { label: "Fecha", width: 20, cell: (item) => day(item.date, "Por definir") }
     ]
   });
+  if (onTime) {
+    sheet.paragraph(`Además, ${onTime}`);
+  }
 }
 
 export async function clientReportPdf(data: ClientReportData): Promise<Buffer> {
@@ -210,6 +208,9 @@ export async function clientReportPdf(data: ClientReportData): Promise<Buffer> {
   }
   if (data.summary) {
     summary(sheet, data.summary);
+  }
+  if (data.plan) {
+    sheet.section("Plan de trabajo").paragraph(data.plan);
   }
   if (data.courses) {
     courses(sheet, data.courses);

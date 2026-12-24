@@ -44,7 +44,7 @@ function averageOf(pairs: ReportPair[]): number | null {
   return scores.length > 0 ? oneDecimal(scores.reduce((sum, score) => sum + score, 0) / scores.length) : null;
 }
 
-function summaryBlock({ people, pairs }: ReportFacts, light: Light): ClientReportData["summary"] {
+function summaryBlock({ people, pairs }: ReportFacts, light: Light, planned: boolean): ClientReportData["summary"] {
   const compliance = complianceOf(pairs, light);
   const certificates = pairs.flatMap((pair) => pair.certificates);
   return {
@@ -52,7 +52,7 @@ function summaryBlock({ people, pairs }: ReportFacts, light: Light): ClientRepor
     compliance,
     certificates: certificates.length,
     hours: oneDecimal(certificates.reduce((sum, item) => sum + (readSnapshot(item.snapshot)?.hours ?? 0), 0)),
-    verdict: verdictText(compliance, light.green)
+    verdict: verdictText(compliance, light.green, planned)
   };
 }
 
@@ -125,6 +125,9 @@ async function sessionBlock({ services, cutoff }: ReportFacts, { from, courseIds
   }));
 }
 
+/** Un apartado sin nada que contar se quita: al cliente no le dice nada y a TSC no le ayuda. */
+const orNothing = <Item>(items: Item[] | null) => (items && items.length > 0 ? items : null);
+
 export async function buildClientReport(
   auth: AuthContext,
   request: ReportRequest,
@@ -158,11 +161,12 @@ export async function buildClientReport(
     to: iso(to),
     generatedAt: iso(now),
     intro: request.intro,
-    summary: options.summary ? summaryBlock(facts, light) : null,
+    plan: request.plan,
+    summary: options.summary ? summaryBlock(facts, light, request.plan !== null) : null,
     courses: options.courses ? courseBlock(facts, options.scores, light) : null,
     people: options.people ? peopleBlock(facts, options) : null,
-    topics,
-    sessions,
+    topics: orNothing(topics),
+    sessions: orNothing(sessions),
     pending,
     scopeNote: scopeText({
       people: people.length,

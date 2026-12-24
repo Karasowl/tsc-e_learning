@@ -358,7 +358,14 @@ function recentDays(world: World, on: Schedule) {
       issuer: "Centro de capacitación de ejemplo"
     });
   });
-  on(20, "12:10", () => reportOf(world, "planta", { sent: true }));
+  on(20, "12:10", () =>
+    reportOf(world, "planta", {
+      sent: true,
+      plan:
+        "El personal de nuevo ingreso termina sus cursos dentro de su plazo de 15 días y toma la práctica de extintores en la planta.\n" +
+        "Cada lunes, quien supervisa el servicio confirma con ustedes quién falta por acreditar."
+    })
+  );
   on(14, "09:15", () =>
     announce("mario", {
       scope: "COURSE",
@@ -415,22 +422,24 @@ function recentDays(world: World, on: Schedule) {
   );
 }
 
-/** El reporte del mes para un cliente. */
-async function reportOf(world: World, service: ServiceKey, { sent }: { sent: boolean }) {
+/** El reporte de los últimos tres meses completos para un cliente. */
+async function reportOf(world: World, service: ServiceKey, { sent, plan = null }: { sent: boolean; plan?: string | null }) {
   const { api, people, services, clock, prisma } = world;
   const me = api.as(need(people, "karla"));
   const serviceId = need(services, service);
   const { clientId, name } = await prisma.service.findUniqueOrThrow({ where: { id: serviceId }, select: { clientId: true, name: true } });
   const now = localParts(clock.now());
-  const from = new Date(Date.UTC(now.year, now.month - 2, 1, 12));
-  const month = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" }).format(from);
+  const from = new Date(Date.UTC(now.year, now.month - 4, 1, 12));
+  const to = new Date(Date.UTC(now.year, now.month - 1, 0, 12));
+  const month = (date: Date, year?: "numeric") => new Intl.DateTimeFormat("es-MX", { month: "long", year, timeZone: "UTC" }).format(date);
   const { id } = await me.post<ClientReportDetail>("/client-reports", {
     clientId,
     serviceId,
-    title: `Capacitación de ${month}, ${name}`,
+    title: `Capacitación de ${month(from)} a ${month(to, "numeric")}, ${name}`,
     from: from.toISOString(),
-    to: new Date(Date.UTC(now.year, now.month - 1, 0, 12)).toISOString(),
+    to: to.toISOString(),
     intro: "Este es el avance de capacitación del personal asignado a su servicio.",
+    plan,
     options: REPORT_OPTIONS
   } satisfies ClientReportInput);
   if (sent) {

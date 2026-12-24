@@ -89,12 +89,17 @@ function certificateWarnings({ request: { from, options }, facts }: Input): stri
 }
 
 /** Lo que conviene pensar dos veces antes de que lo vea el cliente. */
-function contentWarnings({ request: { options }, data: { summary, pending } }: Input): string[] {
+function contentWarnings({ request: { options }, data: { summary, plan, topics, sessions, pending } }: Input): string[] {
   const { percent, light } = summary?.compliance ?? { percent: null, light: "NONE" };
   const open = pending !== null && pending.count > 0;
   const blocks = [options.summary, options.courses, options.people, options.topics, options.sessions, options.pending];
   return [
-    percent !== null && light === "RED" && `El cumplimiento sale en rojo, con ${percentText(percent)}. Conviene mandarlo junto con un plan de trabajo.`,
+    percent !== null &&
+      light === "RED" &&
+      !plan &&
+      `El cumplimiento sale en rojo, con ${percentText(percent)}. Escribe el plan de trabajo antes de mandarlo: qué se va a hacer y para cuándo.`,
+    options.topics && !topics && "En esas fechas nadie presentó exámenes con temas que medir. Ese apartado no sale.",
+    options.sessions && !sessions && "En esas fechas no hubo capacitación en sitio en este reporte. Ese apartado no sale.",
     options.scores && "Lleva calificaciones. Confirma que el cliente deba verlas.",
     open &&
       pending.items.some((item) => item.date === null) &&

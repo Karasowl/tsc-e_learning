@@ -19,8 +19,8 @@ export function periodText(from: Date, to: Date): string {
   return `del ${first} al ${formatLongDate(to)}`;
 }
 
-/** Lo que significa el semáforo: en regla, por corregir con aviso o plan formal. */
-export function verdictText({ percent, light }: Compliance, target: number): string {
+/** Lo que significa el semáforo: en regla, por corregir con aviso o plan formal. `planned`: el plan va escrito en el reporte. */
+export function verdictText({ percent, light }: Compliance, target: number, planned: boolean): string {
   if (percent === null) {
     return "En este periodo todavía no hay capacitación requerida que medir.";
   }
@@ -31,7 +31,11 @@ export function verdictText({ percent, light }: Compliance, target: number): str
   if (light === "GREEN") {
     return `En regla. ${current}`;
   }
-  const meaning = light === "YELLOW" ? "Por corregir, con aviso." : "Requiere un plan formal de capacitación.";
+  const meaning = planned
+    ? "Con plan de trabajo."
+    : light === "YELLOW"
+      ? "Por corregir, con aviso."
+      : "Requiere un plan formal de capacitación.";
   return `${meaning} ${current} El nivel que buscamos es ${percentText(target)}${target < 100 ? " o más" : ""}.`;
 }
 
@@ -56,6 +60,14 @@ export function scopeText(input: {
   ].join(" ");
 }
 
+/** Quienes todavía llevan cursos y van a tiempo: explica lo que falta para el 100 % sin presentarlo como un problema. */
+export function onTimeText(pending: ClientReportData["pending"]): string | null {
+  const { people, courses } = pending?.onTime ?? { people: 0, courses: 0 };
+  return people > 0
+    ? `${plural(people, "colaborador está terminando", "colaboradores están terminando")} ${plural(courses, "curso", "cursos")} dentro de su plazo.`
+    : null;
+}
+
 const MESSAGE_MAX = 600;
 
 /** La versión corta, para mandar por mensaje junto con el reporte. */
@@ -73,7 +85,10 @@ export function messageText(data: ClientReportData): string {
     "",
     summary?.verdict,
     summary &&
-      `${plural(summary.people, "colaborador", "colaboradores")} y ${plural(summary.certificates, "constancia emitida", "constancias emitidas")} en el periodo.`,
+      `${[
+        plural(summary.people, "colaborador", "colaboradores"),
+        ...(summary.certificates > 0 ? [plural(summary.certificates, "constancia emitida", "constancias emitidas")] : [])
+      ].join(" y ")} en el periodo.`,
     sessions?.length ? `Capacitación en sitio: ${plural(sessions.length, "sesión", "sesiones")}.` : null,
     pending?.count ? `En seguimiento${planned}: ${plural(pending.count, "colaborador", "colaboradores")}.` : null,
     "El detalle va en el reporte."
