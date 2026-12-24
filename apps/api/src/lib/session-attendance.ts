@@ -61,6 +61,7 @@ async function giveTo(tx: Db, auth: AuthContext, session: SessionData, userIds: 
     userIds: active.map((person) => person.id),
     courses: [{ id: course.id, trainedById }],
     trainedAt: startsAt > now ? now : startsAt,
+    attended: true,
     actorId: auth.userId,
     now
   });

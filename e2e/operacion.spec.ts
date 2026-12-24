@@ -4,7 +4,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import type { AssignmentsPage, ReinforcementRow, SessionDetail, SessionInput } from "../apps/api/src/contract";
-import { type Account, type Api, API_URL, expect, keepSession, type NewCourse, tag, test } from "./support";
+import { type Account, type Api, API_URL, expect, keepSession, type NewCourse, PASSWORD, tag, test } from "./support";
 
 const DAY = 86_400_000;
 /** El día como lo pide un campo de fecha: "2026-12-26". */
@@ -300,26 +300,103 @@ test("pasar lista sin señal no pierde a nadie, y al cerrar le corre el plazo a 
   expect(dueOf(third)).toBeNull();
 });
 
+/** Una foto de un solo color, para distinguirla de otra. */
+const picture = async (page: Page, color: string) => ({
+  name: `${color}.png`,
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    (
+      await page.evaluate((paint) => {
+        const sheet = Object.assign(document.createElement("canvas"), { width: 40, height: 30 });
+        const pen = sheet.getContext("2d")!;
+        pen.fillStyle = paint;
+        pen.fillRect(0, 0, 40, 30);
+        return sheet.toDataURL();
+      }, color)
+    ).split(",")[1]!,
+    "base64"
+  )
+});
+
+/** Alguien nuevo que capacita, con una capacitación suya de hoy. */
+async function trainerToday(api: Api) {
+  const trainer = await api.newPerson();
+  await api.appoint(trainer, { roles: ["TEACHER"], permissions: ["TRAINING_RELEASE"] });
+  const session = await api
+    .as(trainer)
+    .post<SessionDetail>("/sessions", { title: `Práctica ${tag()}`, startsAt: new Date().toISOString(), durationMin: 60, userIds: [] });
+  return { trainer, session };
+}
+
+test("una foto que ya no se acepta se dice en todas las pantallas y se puede descartar", async ({ api, enter }) => {
+  const { trainer, session } = await trainerToday(api);
+  const page = await enter(trainer, `/gestion/sesiones/${session.id}`);
+  await expect(page.getByRole("button", { name: /^Subir/ })).toBeVisible();
+  await page.route(/localhost:4000/, (route) => route.abort("internetdisconnected"));
+  await page.locator('input[type="file"]').last().setInputFiles(await picture(page, "green"));
+  await expect(page.getByText("La foto quedó guardada en este teléfono.")).toBeVisible();
+  await api.as(trainer).post(`/sessions/${session.id}/cancel`);
+  await page.unroute(/localhost:4000/);
+  await page.goto("/gestion/avisos");
+
+  const strip = page.getByRole("alert").filter({ hasText: `No se mandó la foto de ${session.title}. Esta capacitación se canceló.` });
+  await expect(strip).toBeVisible({ timeout: 30_000 });
+  await strip.getByRole("button", { name: "Descartar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Descartar" }).click();
+  await expect(strip).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(strip).toHaveCount(0);
+});
+
+test("en un teléfono compartido, quien entra no ve la foto que mandó la persona anterior", async ({ api, enter }) => {
+  const [{ trainer, session }, guard] = [await trainerToday(api), await api.newPerson()];
+  const page = await enter(trainer, `/gestion/sesiones/${session.id}`);
+  await expect(page.getByRole("button", { name: /^Subir/ })).toBeVisible();
+  const held = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const opening = indexedDB.open("tsc_fotos", 1);
+          opening.onsuccess = () => {
+            const count = opening.result.transaction("fotos").objectStore("fotos").count();
+            count.onsuccess = () => {
+              opening.result.close();
+              resolve(count.result);
+            };
+          };
+        })
+    );
+  // Llega a TSC, pero la respuesta tarda y mientras tanto entra alguien más.
+  let answer = () => {};
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/evidence$/, async (route) => {
+    const response = await route.fetch({ url: `${API_URL}${new URL(route.request().url()).pathname}` });
+    await slow;
+    await route.fulfill({ response });
+  });
+  await page.locator('input[type="file"]').last().setInputFiles(await picture(page, "green"));
+  await expect.poll(async () => (await api.as("admin").get<SessionDetail>(`/sessions/${session.id}`)).evidence).not.toBeNull();
+  expect(await held()).toBe(1);
+
+  await page.getByRole("button", { name: "Tu cuenta" }).click();
+  await page.getByRole("menuitem", { name: "Salir" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Salir" }).click();
+  await page.getByLabel("Correo, celular o número de empleado").fill(guard.identifier);
+  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/inicio$/);
+  answer();
+  await expect.poll(held).toBe(0);
+  await expect(page.getByText("Evidencia guardada")).toHaveCount(0);
+  await expect(page.getByText(session.title)).toHaveCount(0);
+});
+
 test("una foto tomada sin señal se manda sola aunque se cierre la app, y no quita la que alguien subió antes", async ({ api, enter }) => {
   const { session } = await sessionToday(api, ["Fabiola Foto"]);
   const path = `/gestion/sesiones/${session.id}`;
   const page = await enter("instructor", path);
-  const photo = async (color: string) => ({
-    name: `${color}.png`,
-    mimeType: "image/png",
-    buffer: Buffer.from(
-      (
-        await page.evaluate((paint) => {
-          const sheet = Object.assign(document.createElement("canvas"), { width: 40, height: 30 });
-          const pen = sheet.getContext("2d")!;
-          pen.fillStyle = paint;
-          pen.fillRect(0, 0, 40, 30);
-          return sheet.toDataURL();
-        }, color)
-      ).split(",")[1]!,
-      "base64"
-    )
-  });
+  const photo = (color: string) => picture(page, color);
   const evidence = async () => (await api.as("instructor").get<SessionDetail>(`/sessions/${session.id}`)).evidence?.id ?? null;
   const field = page.locator('input[type="file"]').last();
   const held = page.getByText("La foto quedó guardada en este teléfono.");

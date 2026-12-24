@@ -31,7 +31,7 @@ export type AssignmentRequest = {
   serviceId?: string | null | undefined;
   /** Quién le dio la capacitación en sitio, que es quien firma la constancia. Sin indicar: quien asigna. */
   trainedById?: string | undefined;
-  /** Solo se retoma lo que estaba en pausa. Nadie lo pide de nuevo, y sigue siendo de quien lo asignó. */
+  /** Se retoma una pausa o asistió a una capacitación en sitio. Nadie lo pide de nuevo, y sigue siendo de quien lo asignó. */
   resume?: boolean | undefined;
 };
 
@@ -116,6 +116,8 @@ export async function applyAssignments(
     notify?: boolean;
     /** Nadie lo está pidiendo a propósito: le toca por su servicio, su puesto o por ser para todos. */
     automatic?: boolean;
+    /** La persona lo adelanta por gusto: queda a su nombre y no entra en su cumplimiento hasta que lo acredite. */
+    ahead?: boolean;
     now: Date;
   }
 ): Promise<AssignmentResult> {
@@ -155,7 +157,9 @@ export async function applyAssignments(
 
   const toCreate: Prisma.EnrollmentCreateManyInput[] = [];
   const toRefresh: Array<{ userId: string; courseId: string }> = [];
-  const claimed: string[] = [];
+  const claimed = new Map<string, string | null>();
+  // A su nombre solo queda lo que alguien adelanta. Quien se asigna un curso junto con los demás sí lo debe.
+  const askedBy = (userId: string) => (options.assignedById === userId && !options.ahead ? null : options.assignedById);
   const news = new Map<string, Array<{ id: string; title: string; dueAt: Date | null }>>();
 
   for (const [key, request] of unique) {
@@ -171,9 +175,9 @@ export async function applyAssignments(
     const due = dueDates(course, request, trainedAt ?? (current?.trainedAt && !finished ? now : null), now);
     const trainedById = request.trainedById ?? options.assignedById;
     // Lo había empezado por su cuenta y ahora sí se lo piden: desde hoy cuenta en su cumplimiento.
-    const asked = current?.assignedById === request.userId && options.assignedById !== request.userId && !request.resume;
+    const asked = current?.assignedById === request.userId && !options.ahead && !request.resume;
     if (current && asked) {
-      claimed.push(current.id);
+      claimed.set(current.id, askedBy(request.userId));
     }
 
     if (!current) {
@@ -184,7 +188,7 @@ export async function applyAssignments(
         ...due,
         trainedAt,
         trainedById: trainedAt ? trainedById : null,
-        assignedById: options.assignedById,
+        assignedById: askedBy(request.userId),
         serviceId: request.serviceId ?? null
       });
       result.created += 1;
@@ -199,7 +203,7 @@ export async function applyAssignments(
           pauseReason: null,
           ...due,
           ...(trainedAt ? { trainedAt, trainedById } : {}),
-          assignedById: request.resume ? current.assignedById : options.assignedById,
+          assignedById: request.resume ? current.assignedById : askedBy(request.userId),
           serviceId: request.serviceId ?? current.serviceId
         }
       });
@@ -239,8 +243,9 @@ export async function applyAssignments(
     news.set(request.userId, mine);
   }
 
-  if (claimed.length > 0) {
-    await tx.enrollment.updateMany({ where: { id: { in: claimed } }, data: { assignedById: options.assignedById } });
+  for (const assignedById of new Set(claimed.values())) {
+    const ids = [...claimed].flatMap(([id, by]) => (by === assignedById ? [id] : []));
+    await tx.enrollment.updateMany({ where: { id: { in: ids } }, data: { assignedById } });
   }
   if (toCreate.length > 0) {
     await tx.enrollment.createMany({ data: toCreate, skipDuplicates: true });

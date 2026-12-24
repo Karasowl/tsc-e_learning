@@ -124,4 +124,26 @@ if (app) {
     const taken = await app.prisma.enrollment.findUniqueOrThrow({ where: { id } });
     assert.deepEqual([taken.assignedById, taken.dueDays], [boss.id, 5]);
   });
+
+  test("quien se asigna un curso junto con los demás sí lo debe", async () => {
+    const [course, begun] = [await app.course(), await app.course()];
+    const [boss, guard] = [await app.user({ roles: ["ADMIN", "STUDENT"] }), await app.user()];
+    // Uno de los dos ya lo adelantaba por gusto.
+    for (const person of [boss, guard]) {
+      await app.enroll(person.id, begun.id, { assignedById: person.id });
+    }
+    await transaction((tx) =>
+      applyAssignments(
+        tx,
+        [boss, guard].flatMap(({ id }) => [course, begun].map((item) => ({ userId: id, courseId: item.id, dueDays: null }))),
+        { assignedById: boss.id, notify: false, now }
+      )
+    );
+    for (const person of [boss, guard]) {
+      const counts = countsOf(await countBy("userId", { userId: person.id }, now), person.id);
+      assert.deepEqual([counts.assigned, counts.enrolled], [2, 2]);
+    }
+    const rows = await app.prisma.enrollment.findMany({ where: { courseId: { in: [course.id, begun.id] } } });
+    assert.deepEqual(new Set(rows.map((row) => `${row.userId}:${row.assignedById}`)), new Set([`${boss.id}:null`, `${guard.id}:${boss.id}`]));
+  });
 }

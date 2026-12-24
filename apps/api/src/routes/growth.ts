@@ -111,6 +111,7 @@ export async function registerGrowthRoutes(server: FastifyInstance) {
       const ahead = step.state === "NEXT";
       await applyAssignments(tx, [{ userId, courseId, ...(ahead ? { dueDays: null } : {}) }], {
         assignedById: ahead ? userId : null,
+        ahead,
         notify: false,
         now
       });

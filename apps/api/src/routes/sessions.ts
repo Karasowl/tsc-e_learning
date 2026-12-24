@@ -8,7 +8,7 @@ import { authorize, authorizeStaff, type AuthContext } from "../lib/auth.js";
 import { assertDayOrder, dayFilter, fromDay, toDay } from "../lib/day-range.js";
 import { attachment } from "../lib/downloads.js";
 import { blankToNull } from "../lib/fields.js";
-import { HttpError, idParams, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { conflict, HttpError, idParams, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { normalizeText } from "../lib/search.js";
 import { closeSession, takeAttendance } from "../lib/session-attendance.js";
 import { cancelSession, createSession, updateSession } from "../lib/session-changes.js";
@@ -149,16 +149,29 @@ export async function registerSessionRoutes(server: FastifyInstance) {
     return finish(request, auth, session.id, await cancelSession(auth, session.id, new Date()));
   });
 
-  /** La foto de la lista firmada o de la clase. Una nueva reemplaza a la anterior. */
+  /**
+   * La foto de la lista firmada o de la clase. Una nueva reemplaza a la anterior, si es la que
+   * tenía a la vista quien la tomó. La de otra persona no se quita sin preguntar.
+   */
   server.post("/sessions/:id/evidence", async (request): Promise<SessionDetail> => {
     const auth = await authorize(request, "TRAINING_RELEASE");
     const session = parse(idParams, request.params);
-    return withUpload(request, { kinds: ["IMAGE", "DOCUMENT"], maxMb: 15 }, async ({ file }) => {
+    return withUpload(request, { kinds: ["IMAGE", "DOCUMENT"], maxMb: 15 }, async ({ file, fields: { over } }) => {
       if (file.kind === "DOCUMENT" && file.mimeType !== "application/pdf") {
         throw new HttpError(415, "Sube una foto o un PDF.", { code: "FILE_TYPE" });
       }
       const { previous, change } = await changeSession(auth, session.id, async (tx, current) => {
         assertNotCancelled(current);
+        const shown = current.evidenceAssetId
+          ? await tx.asset.findUnique({ where: { id: current.evidenceAssetId }, select: { checksum: true, uploadedById: true } })
+          : null;
+        // Ya había llegado y se perdió la respuesta: el teléfono la manda otra vez.
+        if (shown?.uploadedById === auth.userId && shown.checksum === file.checksum) {
+          return { previous: null, change: null };
+        }
+        if (shown && over !== undefined && over !== current.evidenceAssetId) {
+          throw conflict("Mientras tu foto llegaba, alguien subió otra evidencia. ¿Mandas la tuya en su lugar?", "EVIDENCE_CHANGED");
+        }
         const asset = await file.save({ private: true, uploadedById: auth.userId, title: `Evidencia de ${current.title}` }, tx);
         await tx.trainingSession.update({ where: { id: current.id }, data: { evidenceAssetId: asset.id } });
         const verb = current.evidenceAssetId ? "Cambió" : "Subió";

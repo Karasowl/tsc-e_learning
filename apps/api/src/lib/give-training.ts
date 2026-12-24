@@ -25,14 +25,16 @@ export async function giveTraining(
     trainedAt: Date;
     dueDays?: number | null | undefined;
     dueAt?: Date | undefined;
+    /** Consta que asistió, y eso no le pide el curso a quien lo adelanta por su cuenta. */
+    attended?: boolean;
     actorId: string;
     now: Date;
   }
 ): Promise<TrainedResult> {
-  const { userIds, courses, trainedAt, dueDays, dueAt, actorId, now } = input;
+  const { userIds, courses, trainedAt, dueDays, dueAt, attended, actorId, now } = input;
   const result = await applyAssignments(
     tx,
-    courses.flatMap(({ id, trainedById }) => userIds.map((userId) => ({ userId, courseId: id, trainedById, dueDays, dueAt }))),
+    courses.flatMap(({ id, trainedById }) => userIds.map((userId) => ({ userId, courseId: id, trainedById, dueDays, dueAt, resume: attended }))),
     { assignedById: actorId, trainedAt, now }
   );
   // Falta quien ya lo tenía abierto.

@@ -340,6 +340,51 @@ if (app) {
     assert.equal(existsSync(storagePath(old.storageKey)), false);
   });
 
+  test("la evidencia de otra persona no se quita sin preguntar, y la misma foto no se guarda dos veces", async () => {
+    const [teacher, boss] = [await trainer("Rita Sol"), await app.user({ roles: ["ADMIN"] })];
+    const { body } = await app.as(teacher).post("/sessions", { title: "Casetas", startsAt: later(-3).toISOString(), userIds: [] });
+    const send = (user: TestUser, name: string, over?: string) =>
+      app
+        .as(user)
+        .upload(
+          `/sessions/${body.id}/evidence`,
+          { name, type: "application/pdf", bytes: Buffer.from(`%PDF-1.7 ${name}`) },
+          over === undefined ? {} : { over }
+        );
+    // Las dos se tomaron cuando no había ninguna. La segunda en llegar pregunta.
+    const first = (await send(teacher, "una.pdf", "")).body.evidence;
+    const late = await send(boss, "dos.pdf", "");
+    assert.deepEqual([late.status, late.body.code], [409, "EVIDENCE_CHANGED"]);
+    // Se perdió la respuesta y el teléfono la manda otra vez.
+    const again = await send(teacher, "una.pdf", "");
+    assert.deepEqual([again.status, again.body.evidence.id], [200, first.id]);
+    const changed = await send(boss, "dos.pdf", first.id);
+    assert.equal(changed.status, 200);
+    assert.notEqual(changed.body.evidence.id, first.id);
+    assert.equal(await prisma.asset.count({ where: { id: first.id } }), 0);
+    // Una firma, una foto o una evidencia no se renombran.
+    assert.equal((await app.as(boss).put(`/assets/${changed.body.evidence.id}`, { title: "Otra" })).status, 400);
+  });
+
+  test("asistir no le pide el curso a quien lo adelanta por su cuenta", async () => {
+    const teacher = await trainer("Saúl Vega");
+    const course = await app.course({ teacherId: teacher.id, requiresSession: true, defaultDueDays: 10 });
+    const [ahead, asked] = [await app.user(), await app.user()];
+    await app.enroll(ahead.id, course.id, { assignedById: ahead.id });
+    const as = app.as(teacher);
+    const { body } = await as.post("/sessions", {
+      title: "Radio",
+      courseId: course.id,
+      startsAt: later(-3).toISOString(),
+      userIds: [ahead.id, asked.id]
+    });
+    await as.put(`/sessions/${body.id}/attendance`, { items: [mark(ahead, true), mark(asked, true)] });
+    assert.equal((await as.post(`/sessions/${body.id}/close`)).status, 200);
+    const [own, theirs] = [await enrollmentOf(ahead.id, course.id), await enrollmentOf(asked.id, course.id)];
+    assert.deepEqual([own?.assignedById, own?.expiresAt, own?.trainedAt !== null], [ahead.id, null, true]);
+    assert.deepEqual([theirs?.assignedById, theirs?.expiresAt !== null], [teacher.id, true]);
+  });
+
   test("treinta cambios a la vez esperan su turno y ninguno falla", async () => {
     const teacher = await trainer("Pía Lugo");
     const as = app.as(teacher);

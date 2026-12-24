@@ -492,9 +492,13 @@
 .strip span {
   max-width: calc(100% - 18px - var(--s-3));
 }
-.strip button {
+.strip button,
+.strip a {
+  display: inline-flex;
+  align-items: center;
   min-height: 36px;
   padding: 0 10px;
+  color: inherit;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -504,6 +508,12 @@
 }
 .offline svg {
   color: var(--warn-text);
+}
+.refused {
+  background: var(--bad-wash);
+}
+.refused svg {
+  color: var(--bad-text);
 }
 .fresh {
   background: var(--info-wash);

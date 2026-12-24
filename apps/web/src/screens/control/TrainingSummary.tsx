@@ -24,6 +24,9 @@ export function TrainingSummary({ of: { summary, counts } }: { of: TrainingRepor
         <Stack gap={1}>
           <ComplianceMeter thick of={summary} label="Cumplimiento" noun={["curso asignado", "cursos asignados"]} />
           {counts.SUSPENDED > 0 ? <Soft small>{plural(counts.SUSPENDED, "más está en pausa y no cuenta", "más están en pausa y no cuentan")}</Soft> : null}
+          {summary.ahead > 0 ? (
+            <Soft small>{plural(summary.ahead, "más se adelanta por gusto y cuenta al acreditarse", "más se adelantan por gusto y cuentan al acreditarse")}</Soft>
+          ) : null}
         </Stack>
         <dl className={styles.figures}>
           <Figure label="Colaboradores" value={numberText(summary.people)} />

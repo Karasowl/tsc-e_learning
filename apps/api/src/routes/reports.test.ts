@@ -77,6 +77,7 @@ if (app) {
       light: "RED",
       // Tres personas con cuatro cursos: no es lo mismo.
       people: 3,
+      ahead: 0,
       overdue: 2,
       reinforcement: 1,
       averageScore: 75.5
@@ -164,6 +165,11 @@ if (app) {
     const seen = body.items.map((row: TrainingReport["items"][number]) => `${row.person.name}: ${row.course.title}`);
     assert.deepEqual(seen, ["Mi colaboradora: Accesos", "Mi guardia: Extintores"]);
     assert.equal(body.summary.assigned, 2);
+    // Lo que alguien adelanta sale en la lista, y aparte se dice que todavía no cuenta.
+    const { id } = await app.enroll(guard.id, myCourse.id, { assignedById: guard.id });
+    const { total, summary } = (await app.as(mine).get("/reports/training")).body;
+    assert.deepEqual([total, summary.assigned, summary.ahead], [3, 2, 1]);
+    await prisma.enrollment.delete({ where: { id } });
     assert.equal((await app.as(mine).get(`/reports/training?serviceId=${otherService.id}`)).body.total, 0);
 
     const { rows } = await readExcel(await app.as(mine).get("/reports/training/export.xlsx"));

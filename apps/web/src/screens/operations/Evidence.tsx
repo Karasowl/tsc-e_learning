@@ -32,7 +32,7 @@ export function Evidence({ session }: { session: SessionDetail }) {
 
   const pick = async ([file]: File[]) => {
     if (file) {
-      await sendPhoto(id, file.type.startsWith("image/") ? await shrinkImage(file) : file, evidence?.id ?? null);
+      await sendPhoto(session, file.type.startsWith("image/") ? await shrinkImage(file) : file, evidence?.id ?? null);
     }
   };
   const canChange = canManage && status !== "CANCELLED";

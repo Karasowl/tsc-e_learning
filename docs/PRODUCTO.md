@@ -96,10 +96,13 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 - Si la constancia de un curso caduca, se puede renovar desde antes. La acreditación anterior
   sigue valiendo hasta su fecha.
 - Lo que alguien adelanta por gusto entra a su cumplimiento cuando lo acredita, no antes. Si
-  después se lo pide TSC, su servicio o su puesto, cuenta desde ese día.
+  después se lo pide TSC, su servicio o su puesto, cuenta desde ese día. Asistir a una
+  capacitación en sitio no lo vuelve obligatorio. Quien se asigna un curso junto con los demás
+  sí lo debe.
 - La asistencia y la foto de una capacitación en sitio se guardan primero en el teléfono y se
   mandan solas al volver la señal. Si mientras tanto alguien subió otra evidencia, se pregunta
-  cuál se queda.
+  cuál se queda. Si una foto no se acepta, se dice en todas las pantallas hasta que la persona
+  la mande o la descarte. En un teléfono compartido cada quien ve solo las suyas.
 - Cumplimiento es acreditados entre asignados, sin contar pausas ni bajas, y se redondea hacia
   abajo. Verde desde 90%, amarillo desde 86% y rojo por debajo. Se ajusta en Ajustes.
 

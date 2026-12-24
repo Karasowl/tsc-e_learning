@@ -186,7 +186,7 @@ function AccountNotice({ file: { person }, onAccess, onReactivate, busy }: { fil
   return null;
 }
 
-function Numbers({ file: { person, growth } }: { file: PersonFile }) {
+function Numbers({ file: { person, growth, assignments } }: { file: PersonFile }) {
   const { training } = person;
   // Una cuenta suspendida no cuenta para el cumplimiento, y parte del personal no lleva cursos.
   if (person.status === "DISABLED" || (training.assigned === 0 && !person.roles.includes("STUDENT"))) {
@@ -202,7 +202,7 @@ function Numbers({ file: { person, growth } }: { file: PersonFile }) {
         label="Cumplimiento"
         value={training.assigned > 0 ? percentText(training.percent) : "Sin datos"}
         hint={
-          training.assigned === 0 ? "Todavía no tiene cursos" : person.status === "INVITED" ? "Empieza cuando entre" : <LightPill of={training.light} />
+          assignments.length === 0 ? "Todavía no tiene cursos" : training.assigned === 0 ? "Lo que lleva todavía no cuenta" : person.status === "INVITED" ? "Empieza cuando entre" : <LightPill of={training.light} />
         }
       />
       <Stat label="Acreditados" value={`${training.accredited} de ${training.assigned}`} hint="Vigentes hoy" />

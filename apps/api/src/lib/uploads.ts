@@ -71,6 +71,7 @@ export type SaveOptions = {
 export type ReceivedFile = FileType & {
   name: string;
   sizeBytes: number;
+  checksum: string;
   /** Lo guarda en su lugar definitivo y crea su registro. */
   save(options: SaveOptions, client?: Db): Promise<Asset>;
 };
@@ -192,6 +193,7 @@ export async function withUpload<T, Optional extends boolean = false>(
           ...type,
           name,
           sizeBytes: written.sizeBytes,
+          checksum: written.checksum,
           save: (options, client = getPrisma()) =>
             createAsset(client, { key, name, mimeType: type.mimeType, sizeBytes: written.sizeBytes, checksum: written.checksum }, options)
         };

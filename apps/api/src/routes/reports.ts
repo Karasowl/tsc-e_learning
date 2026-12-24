@@ -83,9 +83,9 @@ async function reportTotals(where: Prisma.EnrollmentWhereInput, status: Training
       counts[item] = await getPrisma().enrollment.count({ where: withStatus(where, item, now) });
     })
   ]);
-  const { people, overdue, reinforcement } = totals;
+  const { people, assigned, enrolled, overdue, reinforcement } = totals;
   return {
-    summary: { ...toCompliance(totals, settings.light), people, overdue, reinforcement, averageScore: score },
+    summary: { ...toCompliance(totals, settings.light), people, ahead: enrolled - assigned, overdue, reinforcement, averageScore: score },
     counts,
     total: status ? counts[status] : TRAINING_STATUSES.reduce((sum, item) => sum + counts[item], 0)
   };
@@ -185,6 +185,7 @@ function summaryFacts({ summary, counts }: Totals, applied: ExcelFact[], status:
     { label: "Cursos asignados", value: summary.assigned, kind: "number" },
     { label: "Acreditados y vigentes", value: summary.accredited, kind: "number" },
     { label: "Cumplimiento", value: summary.percent, kind: "percent" },
+    ...(summary.ahead > 0 ? [{ label: "Los adelantan por su cuenta", value: summary.ahead, kind: "number" } satisfies ExcelFact] : []),
     { label: "Calificación promedio", value: summary.averageScore, kind: "percent" },
     // Con un solo estado en el archivo, contar los demás confundiría.
     ...(status ? [] : TRAINING_STATUSES).map(
@@ -193,7 +194,7 @@ function summaryFacts({ summary, counts }: Totals, applied: ExcelFact[], status:
     {
       label: "Cómo se cuenta",
       value:
-        "El cumplimiento son los cursos acreditados y vigentes entre los asignados. No cuenta lo que está en pausa ni a quien ya se dio de baja."
+        "El cumplimiento son los cursos acreditados y vigentes entre los asignados. No cuenta lo que está en pausa, a quien ya se dio de baja ni lo que alguien adelanta por su cuenta mientras no lo acredite."
     }
   ];
 }

@@ -2,19 +2,19 @@
 
 /** Lo que comparten los armazones: campana, enlaces del menú y franjas de aviso. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, CloudOff, Ellipsis, RefreshCw, Smartphone } from "lucide-react";
+import { Bell, CloudOff, Ellipsis, ImageOff, RefreshCw, Smartphone } from "lucide-react";
 import type { Me } from "@/lib/contract";
 import { useOnline } from "@/lib/connection";
 import { plural } from "@/lib/format";
 import { usePendingLessons } from "@/lib/outbox";
-import { useHeldPhotoCount } from "@/lib/evidence";
+import { dropPhoto, useHeldPhotoCount, useRefusedPhotos } from "@/lib/evidence";
 import { usePendingMarkCount } from "@/lib/roll-call";
 import { Link, useNavigating, usePlace } from "@/lib/router";
 import { isSharedPhone } from "@/lib/session";
 import { applyUpdate, useUpdateReady } from "@/lib/worker";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
-import { Dialog } from "@/ui/dialog";
+import { confirmAction, Dialog } from "@/ui/dialog";
 import { logOut, unsent } from "./account";
 import { activeItem, type NavGroup, type NavItem } from "./nav";
 import styles from "./shell.module.css";
@@ -118,6 +118,37 @@ export function BottomBar({ items, groups, extra, className }: { items: NavItem[
   );
 }
 
+/** Una foto en sitio que no se aceptó. Sale en todas las pantallas: puede que esa capacitación ya no le toque y no la pueda abrir. */
+function RefusedPhotos() {
+  const { path } = usePlace();
+  const discard = async (sessionId: string, title: string) => {
+    const sure = await confirmAction({
+      title: `¿Descartar la foto de ${title}?`,
+      body: "Se borra de este teléfono y ya no se manda.",
+      confirm: "Descartar",
+      danger: true
+    });
+    if (sure) {
+      await dropPhoto(sessionId);
+    }
+  };
+  return useRefusedPhotos().map(({ sessionId, title, problem }) => {
+    const href = `/gestion/sesiones/${sessionId}`;
+    return path === href ? null : (
+      <div key={sessionId} className={cx(styles.strip, styles.refused)} role="alert">
+        <ImageOff aria-hidden />
+        <span>
+          No se mandó la foto de {title}. {problem}
+        </span>
+        <Link href={href}>Revisar</Link>
+        <button type="button" onClick={() => void discard(sessionId, title)}>
+          Descartar
+        </button>
+      </div>
+    );
+  });
+}
+
 /** Lo que la persona necesita saber esté donde esté. */
 export function Strips({ shared }: { shared?: boolean }) {
   const online = useOnline();
@@ -135,6 +166,7 @@ export function Strips({ shared }: { shared?: boolean }) {
           </span>
         </div>
       )}
+      <RefusedPhotos />
       {update ? (
         <div className={cx(styles.strip, styles.fresh)} role="status">
           <RefreshCw aria-hidden />

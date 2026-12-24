@@ -125,7 +125,10 @@ export async function registerAssetRoutes(server: FastifyInstance) {
     const auth = await authorize(request, "COURSES_CREATE");
     const { id } = parse(idParams, request.params);
     const { title } = parse(renameInput, request.body);
-    await editableAsset(auth, id);
+    // Las fotos, las firmas y las evidencias conservan el nombre con el que llegaron.
+    if (!(await editableAsset(auth, id)).lessonId) {
+      throw badRequest("Solo se le cambia el nombre a un documento de una clase.");
+    }
     return fileLink(await getPrisma().asset.update({ where: { id }, data: { title }, select: fileSelect }));
   });
 

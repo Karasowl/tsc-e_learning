@@ -541,7 +541,8 @@ export type ServiceLabel = { label: string; people: number; suggestion: ServiceR
 //          Registra la capacitación de quienes asistieron y les asigna el curso si no lo tenían.
 //          409 OTHER_INSTRUCTOR: con curso, la cierra y la corrige quien la imparte, o administración.
 // POST   /sessions/:id/cancel                 [TRAINING_RELEASE] → SessionDetail
-// POST   /sessions/:id/evidence multipart file [TRAINING_RELEASE] → SessionDetail
+// POST   /sessions/:id/evidence multipart over?, file [TRAINING_RELEASE] → SessionDetail
+//          over: la evidencia que había al tomar la foto, o vacío si no había. Si ya es otra, 409 EVIDENCE_CHANGED.
 // GET    /sessions/:id/sheet.pdf              [personal]         → PDF con la lista de asistencia
 
 export type AssignmentRow = {
@@ -1489,7 +1490,8 @@ export type TemplateInput = TemplateBody & { name: string };
 // GET    /audit/options                             [AUDIT_VIEW]     → AuditOptions
 
 export type TrainingReport = Page<AssignmentRow> & {
-  summary: Compliance & { people: number; overdue: number; reinforcement: number; averageScore: number | null };
+  /** `ahead`: cursos que alguien adelanta por su cuenta. Entran en el cumplimiento cuando los acredite. */
+  summary: Compliance & { people: number; ahead: number; overdue: number; reinforcement: number; averageScore: number | null };
   counts: Record<TrainingStatus, number>;
 };
 
