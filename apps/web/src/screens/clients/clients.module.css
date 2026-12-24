@@ -93,9 +93,19 @@
 }
 
 /* Lo que le falta a una persona. */
+/*
+ * Con varios cursos pendientes el renglón sale alto: el nombre y el menú van arriba, junto a cuántos le
+ * faltan, y en una tableta los cursos usan todo lo ancho de la tarjeta.
+ */
+.tall tbody td {
+  vertical-align: top;
+}
+.tall tbody tr td:nth-child(2) {
+  grid-column: 1 / -1;
+}
 .missing {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--s-2) var(--s-4);
   margin-top: 10px;
 }

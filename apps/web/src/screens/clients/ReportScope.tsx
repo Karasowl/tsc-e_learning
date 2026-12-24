@@ -38,7 +38,7 @@ export function ReportScope({
     onWhere({ clientId, serviceId });
     form.set({ courses: null });
   };
-  const upsideDown = key === "otro" && where.desde !== "" && where.hasta !== "" && where.hasta < where.desde;
+  const upsideDown = where.hasta < where.desde ? "Tiene que ir después de la primera." : undefined;
   return (
     <Section title="De quién y de cuándo" icon={MapPin}>
       <Card>
@@ -83,14 +83,14 @@ export function ReportScope({
                   value={fromDayField(where.desde)}
                   onChange={(iso) => onWhere({ desde: toDayField(iso) })}
                   max={new Date().toISOString()}
-                  error={fields.from}
+                  error={unfinished(where.desde) ?? fields.from}
                 />
                 <DateField
                   label="Hasta"
                   edge="end"
                   value={fromDayField(where.hasta, "end")}
                   onChange={(iso) => onWhere({ hasta: toDayField(iso) })}
-                  error={upsideDown ? "Tiene que ir después de la primera." : fields.to}
+                  error={unfinished(where.hasta) ?? upsideDown ?? fields.to}
                 />
               </Grid>
             ) : null}
@@ -116,6 +116,9 @@ export function ReportScope({
     </Section>
   );
 }
+
+/** Vacía o con el año a medias, como 0026. */
+const unfinished = (day: string) => (day < "2000" ? "Pon el día, el mes y el año." : undefined);
 
 /** Los que piden esos servicios: de otro curso el reporte no tendría nada que contar. */
 function Courses({ place, value, onChange }: { place: Place; value: string[]; onChange: (value: string[]) => void }) {

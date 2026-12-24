@@ -9,8 +9,10 @@ import { Avatar, Button, Card, Empty, IconButton, List, ListItem, Pill, Section,
 import { mapsUrl } from "./words";
 import styles from "./clients.module.css";
 
+type Props = { service: ServiceDetail; onManagers: (() => void) | null; onEdit: (() => void) | null };
+
 /** Lo que se consulta de un servicio sin ser la pregunta principal: próximas sesiones, quién lo lleva y dónde está. */
-export function ServiceFacts({ service, onManagers, onEdit }: { service: ServiceDetail; onManagers: (() => void) | null; onEdit: (() => void) | null }) {
+export function ServiceFacts({ service, onManagers, onEdit }: Props) {
   const me = useMe();
   const now = useNow(60_000);
   const plans = can(me, "TRAINING_RELEASE") && service.status === "ACTIVE";

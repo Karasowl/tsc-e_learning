@@ -46,8 +46,22 @@ export function ClientForm({ client, onClose, onSaved }: { client?: ClientRow; o
       }
     >
       <Stack>
-        <TextField label="Nombre del cliente" hint="Así va a salir en sus reportes." maxLength={120} autoFocus error={save.fields.name} {...form.field("name")} />
-        <TextField label="¿Con quién se trata?" optional maxLength={120} autoCapitalize="words" error={save.fields.contactName} {...form.field("contactName")} />
+        <TextField
+          label="Nombre del cliente"
+          hint="Así va a salir en sus reportes."
+          maxLength={120}
+          autoFocus
+          error={save.fields.name}
+          {...form.field("name")}
+        />
+        <TextField
+          label="¿Con quién se trata?"
+          optional
+          maxLength={120}
+          autoCapitalize="words"
+          error={save.fields.contactName}
+          {...form.field("contactName")}
+        />
         <TextField
           label="Teléfono"
           hint="Con él se le manda el reporte directo por WhatsApp."

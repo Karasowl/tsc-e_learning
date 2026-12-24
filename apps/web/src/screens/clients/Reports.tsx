@@ -37,7 +37,11 @@ export default function Reports() {
         of={reports}
         empty={({ total }) =>
           total > 0 ? false : filters > 0 ? (
-            <Empty icon={FileText} title="Todavía no hay reportes de lo que escogiste" action={<Button onClick={() => setQuery(NO_FILTERS)}>Ver todos los reportes</Button>} />
+            <Empty
+              icon={FileText}
+              title="Todavía no hay reportes de lo que escogiste"
+              action={<Button onClick={() => setQuery(NO_FILTERS)}>Ver todos los reportes</Button>}
+            />
           ) : (
             <Empty icon={FileText} title="Todavía no hay reportes" action={start}>
               Con un reporte le demuestras al cliente que la gente que lo cuida está capacitada. Aquí se van a guardar todos.

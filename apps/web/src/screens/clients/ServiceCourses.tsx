@@ -9,21 +9,29 @@ import { CourseIcon } from "@/parts/course";
 import { Button, ComplianceMeter, confirmAction, CoursePill, DataTable, Empty, Menu, Row, Soft, Stack } from "@/ui";
 import { changeCourses, CourseDialog, type CoursesSaved } from "./CourseDialog";
 import { Named } from "./pieces";
-import { courseWords } from "./words";
+import { courseWords, daysText } from "./words";
 
 /** Qué cursos pide este lugar, a qué puestos, con cuánto plazo y cómo va cada uno. Las consignas van primero. */
-export function ServiceCourses({ service, editable, onSaved }: { service: ServiceDetail; editable: boolean; onSaved: (service: ServiceDetail) => void }) {
+export function ServiceCourses({
+  service,
+  editable,
+  onSaved
+}: {
+  service: ServiceDetail;
+  editable: boolean;
+  onSaved: (service: ServiceDetail) => void;
+}) {
   const [open, setOpen] = useState<ServiceCourseRow | "new" | null>(null);
-  const remove = useAction((row: ServiceCourseRow) => changeCourses(service.id, (courses) => courses.filter((course) => course.courseId !== row.course.id)), {
-    ok: "Ya no se pide aquí",
-    onDone: (done: CoursesSaved) => onSaved(done.service)
-  });
+  const remove = useAction(
+    (row: ServiceCourseRow) => changeCourses(service.id, (courses) => courses.filter((course) => course.courseId !== row.course.id)),
+    { ok: "Ya no se pide aquí", onDone: (done: CoursesSaved) => onSaved(done.service) }
+  );
   const drop = async (row: ServiceCourseRow) => {
     const pending = row.compliance.assigned - row.compliance.accredited;
-    const body = `Se le deja de pedir a la gente de este lugar.${
-      pending > 0 ? ` A ${plural(pending, "persona que lo tiene pendiente", "personas que lo tienen pendiente")} se les queda en pausa.` : ""
-    } Quien ya lo acreditó lo conserva.`;
-    if (await confirmAction({ title: `¿Quitar ${courseWords(row.course)} de ${service.name}?`, body, confirm: "Quitar del servicio", danger: true })) {
+    const paused = `A ${plural(pending, "persona que lo tiene pendiente se le", "personas que lo tienen pendiente se les")} queda en pausa.`;
+    const body = ["Se le deja de pedir a la gente de este lugar.", pending > 0 ? paused : null, "Quien ya lo acreditó lo conserva."];
+    const question = { title: `¿Quitar ${courseWords(row.course)} de ${service.name}?`, body: body.filter(Boolean).join(" ") };
+    if (await confirmAction({ ...question, confirm: "Quitar del servicio", danger: true })) {
       void remove.run(row);
     }
   };
@@ -37,7 +45,9 @@ export function ServiceCourses({ service, editable, onSaved }: { service: Servic
     <Stack>
       {rows.length === 0 ? (
         <Empty icon={BookOpen} title="Este lugar todavía no pide ningún curso" action={add}>
-          {editable ? "Lo que agregues aquí se le asigna solo a quien trabaja en este lugar y a quien vaya entrando." : "Sin cursos no se puede saber quién está listo."}
+          {editable
+            ? "Lo que agregues aquí se le asigna solo a quien trabaja en este lugar y a quien vaya entrando."
+            : "Sin cursos no se puede saber quién está listo."}
         </Empty>
       ) : (
         <>
@@ -68,10 +78,20 @@ export function ServiceCourses({ service, editable, onSaved }: { service: Servic
                 key: "compliance",
                 title: "Lo tienen acreditado",
                 full: true,
-                cell: (row) => (row.course.status === "PUBLISHED" ? <ComplianceMeter of={row.compliance} compact hidePill /> : <Soft>Se pide cuando se publique</Soft>)
+                cell: (row) =>
+                  row.course.status === "PUBLISHED" ? (
+                    <ComplianceMeter of={row.compliance} compact hidePill />
+                  ) : (
+                    <Soft>Se pide cuando se publique</Soft>
+                  )
               },
               { key: "who", title: "Se le pide a", cell: (row) => (row.positions.length === 0 ? "Todos" : listText(row.positions)) },
-              { key: "days", title: "Plazo", right: true, cell: (row) => (row.dueDays === null ? "El del curso" : plural(row.dueDays, "día", "días")) }
+              {
+                key: "days",
+                title: "Plazo",
+                right: true,
+                cell: (row) => (row.dueDays === null ? "El del curso" : daysText(row.dueDays))
+              }
             ]}
             {...(editable
               ? {

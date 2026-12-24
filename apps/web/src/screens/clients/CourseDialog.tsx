@@ -10,7 +10,7 @@ import { plural } from "@/lib/format";
 import { askText, Button, Callout, Chips, Choice, CoursePicker, Dialog, NumberField, Problem, Stack } from "@/ui";
 import { usePositions } from "./AddPeople";
 import { unique } from "./pieces";
-import { appliesTo } from "./words";
+import { appliesTo, daysText } from "./words";
 
 export type CoursesSaved = { service: ServiceDetail; assigned: number };
 
@@ -18,7 +18,10 @@ export type CoursesSaved = { service: ServiceDetail; assigned: number };
  * La API recibe la lista completa. Se arma con la más reciente, para no quitar lo que otra
  * persona acaba de agregar.
  */
-export async function changeCourses(serviceId: string, change: (courses: ServiceCourseInput[]) => ServiceCourseInput[]): Promise<CoursesSaved> {
+export async function changeCourses(
+  serviceId: string,
+  change: (courses: ServiceCourseInput[]) => ServiceCourseInput[]
+): Promise<CoursesSaved> {
   const { courses } = await api.get<ServiceDetail>(`/services/${serviceId}`);
   const current = courses.map(({ course, dueDays, positions }) => ({ courseId: course.id, dueDays, positions }));
   return api.put<CoursesSaved>(`/services/${serviceId}/courses`, { courses: change(current) });
@@ -79,7 +82,8 @@ export function CourseDialog({
 
   const total = service.people;
   const now = service.peopleList.filter((person) => appliesTo(only, person.position));
-  const leaving = row ? service.peopleList.filter((person) => appliesTo(row.positions, person.position) && !appliesTo(only, person.position)).length : 0;
+  const before = row ? service.peopleList.filter((person) => appliesTo(row.positions, person.position)) : [];
+  const leaving = before.filter((person) => !now.includes(person)).length;
   const addPosition = async () => {
     const name = await askText({ title: "Otro puesto", label: "Nombre del puesto", confirm: "Agregar puesto", maxLength: 80 });
     if (name) {
@@ -147,7 +151,7 @@ export function CourseDialog({
         ) : null}
         <NumberField
           label="¿En cuántos días lo tienen que terminar?"
-          hint={usual ? `Si lo dejas vacío se usa el plazo del curso, que es de ${plural(usual, "día", "días")}.` : "Si lo dejas vacío se usa el plazo del curso."}
+          hint={`Si lo dejas vacío se usa el plazo del curso${usual ? `, que es de ${daysText(usual)}` : ""}.`}
           optional
           suffix="días"
           min={1}
@@ -158,8 +162,14 @@ export function CourseDialog({
         <Callout>
           {total === 0
             ? "Todavía no trabaja nadie aquí. Se le va a asignar a quien vaya entrando."
-            : `${reach(now.length, total)} ${row ? "" : "Se asigna al guardar, y también a quien vaya entrando."}`}
-          {leaving > 0 ? ` A ${plural(leaving, "persona ya no le toca", "personas ya no les toca")}: si lo ${leaving === 1 ? "tiene" : "tienen"} pendiente, queda en pausa.` : null}
+            : [
+                reach(now.length, total),
+                row ? null : "Se asigna al guardar, y también a quien vaya entrando.",
+                leaving === 1 ? "A 1 persona ya no le toca: si lo tiene pendiente, queda en pausa." : null,
+                leaving > 1 ? `A ${leaving} personas ya no les toca: si lo tienen pendiente, queda en pausa.` : null
+              ]
+                .filter(Boolean)
+                .join(" ")}
         </Callout>
         <Problem of={save.problem} />
       </Stack>

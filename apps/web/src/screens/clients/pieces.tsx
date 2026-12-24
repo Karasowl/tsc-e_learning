@@ -23,20 +23,23 @@ export const Named = ({ children, detail, end }: { children: ReactNode; detail?:
 );
 
 /**
- * Llamar, escribir por WhatsApp y mandar correo. Solo sale lo que se puede. `icons`: sin texto,
- * para un renglón de tabla. Lo de adentro son otros botones que van junto a estos.
+ * Llamar, escribir por WhatsApp y mandar correo. Solo sale lo que se puede. En una lista: `icons`
+ * los deja sin texto, y `plain` sin el verde, que repetido en cada renglón gana más que el nombre.
+ * Lo de adentro son otros botones que van junto a estos.
  */
 export function ContactButtons({
   name,
   phone,
   email = null,
   icons,
+  plain,
   children
 }: {
   name: string;
   phone: string | null;
   email?: string | null;
   icons?: boolean;
+  plain?: boolean;
   children?: ReactNode;
 }) {
   const links = phone ? phoneLinks(phone) : null;
@@ -60,7 +63,7 @@ export function ContactButtons({
           icon={icon}
           href={href}
           aria-label={label}
-          variant={text === "WhatsApp" ? "whatsapp" : "secondary"}
+          variant={text === "WhatsApp" && !plain ? "whatsapp" : "secondary"}
           target={text === "WhatsApp" ? "_blank" : undefined}
         >
           {text}

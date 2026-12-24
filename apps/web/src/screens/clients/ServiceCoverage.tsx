@@ -1,22 +1,26 @@
 "use client";
 
+import { useState } from "react";
 import { CircleCheck, LifeBuoy, SearchX, UserPlus } from "lucide-react";
 import type { CoveragePerson, PersonOption, ServiceDetail } from "@/lib/contract";
 import { useApi } from "@/lib/data";
-import { listText } from "@/lib/format";
+import { listText, plural } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { useQuery } from "@/lib/router";
-import { Button, DataTable, Empty, Loaded, PersonLine, Pill, Refreshing, SearchField, Soft, Stack, StepsMeter } from "@/ui";
+import { Button, DataTable, Empty, Loaded, PersonLine, Pill, Refreshing, Row, SearchField, Soft, Stack, StepsMeter } from "@/ui";
 import { ContactButtons } from "./pieces";
 import { phoneLinks } from "./words";
 
 /** Los que manda la API de una vez. */
 const MAX = 50;
+/** Los que se ven de entrada: con los más listos casi siempre basta. */
+const FIRST = 10;
 
 /** Cuando falta alguien: quién más puede cubrir, qué tan listo está y su teléfono a la mano. */
 export function ServiceCoverage({ service, onAdd }: { service: ServiceDetail; onAdd: ((person: PersonOption) => void) | null }) {
   const [query, setQuery] = useQuery({ cubre: "" });
   const roomy = useMedia("(min-width: 1024px)");
+  const [all, setAll] = useState(false);
   const people = useApi<CoveragePerson[]>(`/services/${service.id}/coverage`, { search: query.cubre }, { keep: true });
   return (
     <Stack>
@@ -42,7 +46,7 @@ export function ServiceCoverage({ service, onAdd }: { service: ServiceDetail; on
             <Stack gap={3}>
               <DataTable
                 label="Quién puede cubrir"
-                rows={rows}
+                rows={all ? rows : rows.slice(0, FIRST)}
                 rowKey={(person) => person.id}
                 columns={[
                   {
@@ -65,7 +69,7 @@ export function ServiceCoverage({ service, onAdd }: { service: ServiceDetail; on
                   { key: "ready", title: "De lo que se pide aquí", full: true, cell: (person) => <HowReady person={person} /> }
                 ]}
                 actions={(person) => (
-                  <ContactButtons icons={roomy} name={person.name} phone={person.phone}>
+                  <ContactButtons plain icons={roomy} name={person.name} phone={person.phone}>
                     {onAdd ? (
                       <Button icon={UserPlus} aria-label={`Agregar a ${person.name} a este servicio`} onClick={() => onAdd(person)}>
                         Agregar
@@ -74,7 +78,13 @@ export function ServiceCoverage({ service, onAdd }: { service: ServiceDetail; on
                   </ContactButtons>
                 )}
               />
-              {rows.length >= MAX ? <Soft>{`Salen los ${MAX} más listos. Busca por nombre para ver a alguien más.`}</Soft> : null}
+              {!all && rows.length > FIRST ? (
+                <Row>
+                  <Button onClick={() => setAll(true)}>{`Ver a ${plural(rows.length - FIRST, "persona más", "personas más")}`}</Button>
+                </Row>
+              ) : rows.length >= MAX ? (
+                <Soft>{`Salen los ${MAX} más listos. Busca por nombre para ver a alguien más.`}</Soft>
+              ) : null}
             </Stack>
           </Refreshing>
         )}
@@ -93,6 +103,9 @@ function HowReady({ person: { accredited, required, missing } }: { person: Cover
         Tiene todo
       </Pill>
     );
+  }
+  if (accredited === 0) {
+    return <Soft>{required === 1 ? "No tiene el curso que se pide" : `No tiene ninguno de los ${required} cursos`}</Soft>;
   }
   return (
     <Stack gap={1}>

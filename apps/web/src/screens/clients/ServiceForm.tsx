@@ -68,7 +68,14 @@ export function ServiceForm({
       }
     >
       <Stack>
-        <TextField label="Nombre del servicio" placeholder="Planta Norte, caseta 2" maxLength={120} autoFocus error={save.fields.name} {...form.field("name")} />
+        <TextField
+          label="Nombre del servicio"
+          placeholder="Planta Norte, caseta 2"
+          maxLength={120}
+          autoFocus
+          error={save.fields.name}
+          {...form.field("name")}
+        />
         <SelectField
           label="Cliente"
           hint={clients.problem ? "No se pudieron cargar los clientes. Puedes guardarlo así y escogerlo después." : undefined}

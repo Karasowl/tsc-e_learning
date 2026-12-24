@@ -71,7 +71,7 @@ export function ManagersDialog({ service, onClose, onSaved }: Props) {
             label="¿A quién le llegan los refuerzos?"
             hint="Cuando alguien de este servicio reprueba, a esa persona le toca reforzarlo."
             value={managers[0]?.id ?? null}
-            onChange={(id) => form.set({ managers: [...managers.filter((person) => person.id === id), ...managers.filter((person) => person.id !== id)] })}
+            onChange={(id) => form.set({ managers: [...managers].sort((a, b) => Number(b.id === id) - Number(a.id === id)) })}
             options={[...managers].sort((a, b) => a.name.localeCompare(b.name, "es")).map((person) => ({ value: person.id, label: person.name }))}
           />
         ) : null}

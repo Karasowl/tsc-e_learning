@@ -83,12 +83,20 @@ export default function Services() {
 
   return (
     <Page width="wide">
-      <PageHeader title="Servicios" lead="¿Quién está listo en cada lugar? Primero salen los que necesitan atención." actions={add} />
+      <PageHeader
+        title="Servicios"
+        lead="¿Quién está listo en cada lugar? Primero salen los que necesitan atención."
+        actions={services.data?.length === 0 && !search && filters === 0 ? null : add}
+      />
       {loose.length > 0 ? (
         <Callout
           tone="warn"
           icon={MapPinPlus}
-          title={loose.length === 1 ? "Hay un servicio escrito a mano que falta registrar" : `Hay ${loose.length} servicios escritos a mano que faltan de registrar`}
+          title={
+            loose.length === 1
+              ? "Hay un servicio escrito a mano que falta registrar"
+              : `Hay ${loose.length} servicios escritos a mano que falta registrar`
+          }
           action={<Button onClick={() => setOpen("labels")}>Registrarlos</Button>}
         >
           {`${plural(
@@ -99,7 +107,12 @@ export default function Services() {
         </Callout>
       ) : null}
       <Filters
-        search={{ value: search, onChange: (next) => setQuery({ search: next }), label: "Buscar servicio", placeholder: roomy ? "Servicio, cliente o ciudad" : "Buscar servicio" }}
+        search={{
+          value: search,
+          onChange: (next) => setQuery({ search: next }),
+          label: "Buscar servicio",
+          placeholder: roomy ? "Servicio, cliente o ciudad" : "Buscar servicio"
+        }}
         active={filters}
         onClear={() => setQuery(NO_FILTERS)}
       >

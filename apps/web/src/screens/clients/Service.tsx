@@ -61,7 +61,8 @@ function ServiceView({ service, onSaved }: { service: ServiceDetail; onSaved: (s
     setCover(person);
     setOpen("people");
   };
-  const facts = <ServiceFacts service={service} onManagers={manage ? () => setOpen("managers") : null} onEdit={manage ? () => setOpen("data") : null} />;
+  const edit = (what: "data" | "managers") => (manage ? () => setOpen(what) : null);
+  const facts = <ServiceFacts service={service} onManagers={edit("managers")} onEdit={edit("data")} />;
 
   const tabs = (
     <Tabs
@@ -203,7 +204,9 @@ function Ready({ service }: { service: ServiceDetail }) {
           icon={looks.icon}
           title="Faltan las consignas de este servicio"
           action={
-            can(me, "COURSES_CREATE") ? <Button href={`/gestion/cursos/nuevo?kind=SITE_ORDERS&serviceId=${service.id}`}>Escribir consignas</Button> : null
+            can(me, "COURSES_CREATE") ? (
+              <Button href={`/gestion/cursos/nuevo?kind=SITE_ORDERS&serviceId=${service.id}`}>Escribir consignas</Button>
+            ) : null
           }
         >
           Son las instrucciones propias de este lugar. Su gente las lee y presenta un examen para demostrar que las sabe.
@@ -233,10 +236,12 @@ function useServiceActions({ id, name, people }: ServiceDetail) {
     busy: activate.busy,
     activate: () => void activate.run(),
     archive: async () => {
-      const body =
+      const effect =
         people === 0
-          ? "Deja de salir en tus listas. Se puede activar otra vez cuando quieras."
-          : `A ${plural(people, "persona se le dejan", "personas se les dejan")} de pedir los cursos de este lugar. Lo pendiente queda en pausa y lo que ya acreditaron se conserva. Se puede activar otra vez cuando quieras.`;
+          ? "Deja de salir en tus listas."
+          : `A ${plural(people, "persona se le dejan", "personas se les dejan")} de pedir los cursos de este lugar. ` +
+            "Lo pendiente queda en pausa y lo que ya se acreditó se conserva.";
+      const body = `${effect} Se puede activar otra vez cuando quieras.`;
       if (await confirmAction({ title: `¿Archivar ${name}?`, body, confirm: "Archivar servicio", danger: true })) {
         void archive.run();
       }

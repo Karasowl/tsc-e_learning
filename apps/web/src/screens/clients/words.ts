@@ -1,6 +1,6 @@
 /** Lo que comparten las pantallas de clientes, servicios y reportes: cómo se ordenan y cómo se dicen. */
 import type { Compliance, CourseKind, IsoDate } from "@/lib/contract";
-import { dateLong, dayKey, fromDayField, phoneText } from "@/lib/format";
+import { dateLong, dayKey, fromDayField, phoneText, plural } from "@/lib/format";
 
 /** Del que está peor al que está mejor. Lo que todavía no se puede medir va al final. */
 export function worstFirst<T extends { name: string; compliance: Compliance }>(rows: readonly T[]): T[] {
@@ -10,6 +10,9 @@ export function worstFirst<T extends { name: string; compliance: Compliance }>(r
 
 /** Para nombrar un curso a media frase: "las consignas de Planta Norte", "el curso Bitácora". */
 export const courseWords = ({ title, kind }: { title: string; kind: CourseKind }) => (kind === "SITE_ORDERS" ? title : `el curso ${title}`);
+
+/** "15 días", sin que el número se quede solo al final del renglón. */
+export const daysText = (days: number) => plural(days, "día", "días").replace(" ", "\u00a0");
 
 // ---------------------------------------------------------------------------
 // Periodos

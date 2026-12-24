@@ -19,7 +19,9 @@ export function LabelsDialog({ labels, onClose }: { labels: ServiceLabel[]; onCl
   const clients = useApi<ClientRow[]>("/clients", { status: "ACTIVE" });
   const services = useApi<ServiceRow[]>("/services", { status: "ACTIVE" });
   const form = useForm<Record<string, Answer>>(
-    Object.fromEntries(labels.map(({ label, suggestion }) => [label, { what: suggestion ? "same" : "new", clientId: "", serviceId: suggestion?.id ?? "" }]))
+    Object.fromEntries(
+      labels.map(({ label, suggestion }) => [label, { what: suggestion ? "same" : "new", clientId: "", serviceId: suggestion?.id ?? "" }])
+    )
   );
   const [checked, setChecked] = useState(false);
   const chosen = Object.entries(form.values).filter(([, answer]) => answer.what !== "later");
@@ -28,7 +30,9 @@ export function LabelsDialog({ labels, onClose }: { labels: ServiceLabel[]; onCl
   const save = useAction(
     () =>
       api.post<{ services: number; people: number }>("/services/from-labels", {
-        labels: chosen.map(([label, { what, clientId, serviceId }]) => (what === "same" ? { label, serviceId } : { label, clientId: clientId || null }))
+        labels: chosen.map(([label, { what, clientId, serviceId }]) =>
+          what === "same" ? { label, serviceId } : { label, clientId: clientId || null }
+        )
       }),
     {
       ok: (done) => `${plural(done.services, "servicio registrado", "servicios registrados")}, con ${plural(done.people, "persona", "personas")}`,

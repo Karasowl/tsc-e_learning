@@ -14,7 +14,17 @@ export type Turned = { part: SheetPart };
  * La hoja como va a quedar, con los avisos para quien la prepara encima. En pantallas anchas va
  * a un lado y se desplaza sola: al encender algo, se mueve hasta donde salió.
  */
-export function ReportPreview({ preview, missing, turned, ref }: { preview: Preview; missing: string | null; turned: Turned | null; ref: Ref<HTMLDivElement> }) {
+export function ReportPreview({
+  preview,
+  missing,
+  turned,
+  ref
+}: {
+  preview: Preview;
+  missing: string | null;
+  turned: Turned | null;
+  ref: Ref<HTMLDivElement>;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const attended = useRef(turned);
   const { data, refreshing } = preview;

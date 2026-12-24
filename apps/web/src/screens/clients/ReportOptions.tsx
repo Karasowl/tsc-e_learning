@@ -25,17 +25,23 @@ const CARE: Partial<Record<ReportOption, Question>> = {
   },
   pending: {
     title: "¿Incluir el seguimiento?",
-    body: "El cliente va a ver cuántos reprobaron o se pasaron de su plazo, aunque no lleve nombres. Revisa antes que cada caso ya tenga una fecha para resolverse.",
+    body:
+      "El cliente va a ver cuántos reprobaron o se pasaron de su plazo, aunque no lleve nombres. " +
+      "Revisa antes que cada caso ya tenga una fecha para resolverse.",
     confirm: "Incluir seguimiento"
   },
   pendingNames: {
     title: "¿Incluir los nombres de quien va mal?",
-    body: "Es información delicada de tu gente. El cliente puede pedir que cambies a alguien que solo necesita un refuerzo. Inclúyelos solo si de verdad le hacen falta.",
+    body:
+      "Es información delicada de tu gente. El cliente puede pedir que cambies a alguien que solo necesita un refuerzo. " +
+      "Inclúyelos solo si de verdad le hacen falta.",
     confirm: "Incluir nombres"
   }
 };
 
-export function ReportOptions({ value, onChange }: { value: ClientReportOptions; onChange: (next: ClientReportOptions, turned: ReportOption, on: boolean) => void }) {
+type Props = { value: ClientReportOptions; onChange: (next: ClientReportOptions, turned: ReportOption, on: boolean) => void };
+
+export function ReportOptions({ value, onChange }: Props) {
   const turn = async (key: ReportOption, on: boolean) => {
     const question = CARE[key];
     if (on && question && !(await confirmAction(question))) {

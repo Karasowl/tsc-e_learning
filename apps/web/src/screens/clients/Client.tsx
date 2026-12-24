@@ -124,10 +124,18 @@ function ClientView({ client, onSaved }: { client: ClientDetail; onSaved: (clien
         <Stat
           label="Cumplimiento"
           value={percentText(compliance.percent)}
-          hint={compliance.assigned > 0 ? `${compliance.accredited} de ${plural(compliance.assigned, "acreditación", "acreditaciones")}` : "Todavía no hay cursos que medir"}
+          hint={
+            compliance.assigned > 0
+              ? `${compliance.accredited} de ${plural(compliance.assigned, "acreditación", "acreditaciones")}`
+              : "Todavía no hay cursos que medir"
+          }
         />
         <Stat label="Colaboradores" value={client.people} hint={`En ${plural(client.services, "servicio", "servicios")}`} />
-        <Stat label="Servicios" value={client.services} hint={attention > 0 ? `${plural(attention, "necesita", "necesitan")} atención` : client.services > 0 ? "Ninguno con pendientes" : null} />
+        <Stat
+          label="Servicios"
+          value={client.services}
+          hint={attention > 0 ? `${plural(attention, "necesita", "necesitan")} atención` : client.services > 0 ? "Ninguno con pendientes" : null}
+        />
         <Stat
           label="Último reporte"
           value={client.lastReportAt ? dateBrief(client.lastReportAt) : "Ninguno"}

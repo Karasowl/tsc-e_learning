@@ -62,7 +62,8 @@ export function placeOf(all: ServiceRow[], { clientId, serviceId }: Pick<Where, 
   // Con un solo servicio no hay nada que escoger.
   const service = asked ?? (services.length === 1 ? services[0] : undefined);
   const whole = client !== LOOSE && services.some(isActive);
-  return { client: services.length > 0 ? client : "", service, services, whole, name: service?.name ?? (whole ? (services[0]?.client?.name ?? null) : null) };
+  const name = service?.name ?? (whole ? services[0]?.client?.name : undefined) ?? null;
+  return { client: services.length > 0 ? client : "", service, services, whole, name };
 }
 
 /** Los clientes salen de sus servicios: uno sin servicios no tiene nada que contar. */
