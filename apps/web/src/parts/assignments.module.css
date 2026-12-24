@@ -7,10 +7,25 @@
 .soon {
   color: var(--warn-text);
 }
+/* Donde sobra lugar la fecha va en un renglón. */
+@container (min-width: 1200px) {
+  .date {
+    white-space: nowrap;
+  }
+}
 .pills {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* "Espera capacitación en sitio" no cabe en media tarjeta: baja a dos renglones y no se encima. */
+.pills > span {
+  white-space: normal;
+}
+@container (min-width: 760px) {
+  .pills {
+    min-width: 152px;
+  }
 }
 .course {
   display: flex;
@@ -33,6 +48,15 @@
   grid-template-columns: minmax(56px, 88px) auto;
   align-items: center;
   gap: var(--s-2);
+}
+/* En una tabla apretada basta el número: la barra empujaría los botones fuera de la vista. */
+@container (min-width: 760px) and (max-width: 1100px) {
+  .progress {
+    grid-template-columns: auto;
+  }
+  .progress > :first-child {
+    display: none;
+  }
 }
 .label {
   color: var(--text-strong);

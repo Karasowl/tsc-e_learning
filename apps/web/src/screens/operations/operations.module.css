@@ -1,0 +1,89 @@
+/* Lo que comparten refuerzos y capacitación en sitio. */
+.big {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.late {
+  color: var(--bad-text);
+  font-weight: 600;
+}
+.soon {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+.note {
+  display: -webkit-box;
+  max-width: 44ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Hoja de trabajo: contacto arriba en el teléfono, al lado en la computadora. */
+.sheet {
+  display: grid;
+  gap: var(--s-6);
+}
+.sheet > * {
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+  .side {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.lines > * + * {
+  border-top: 1px solid var(--line);
+}
+
+/* Lo principal de la pantalla, siempre a la mano. */
+.dock {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  padding: 10px 10px 10px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.dock > span {
+  flex: 1 1 200px;
+  color: var(--text-strong);
+}
+.dock > button {
+  flex: 0 0 auto;
+}
+@media (max-width: 599px) {
+  .dock {
+    padding: 10px;
+  }
+  .dock > span {
+    padding-inline: 6px;
+  }
+  .dock > button {
+    flex: 1 1 100%;
+  }
+}

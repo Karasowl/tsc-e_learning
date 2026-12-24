@@ -52,6 +52,14 @@ export function Field({
   children
 }: Common & { group?: boolean; children: (wired: Wired) => ReactNode }) {
   const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  // En un formulario largo, el primer campo que falló puede quedar fuera de la vista.
+  useEffect(() => {
+    const first = box.current?.closest("form, dialog, main")?.querySelector("[aria-invalid=true]");
+    if (error && first && box.current?.contains(first)) {
+      box.current.scrollIntoView({ block: "nearest" });
+    }
+  }, [error]);
   const described = [hint ? `${id}-h` : "", error ? `${id}-e` : ""].filter(Boolean).join(" ");
   const name = (
     <>
@@ -62,6 +70,7 @@ export function Field({
   const labelClass = hideLabel ? "sr-only" : styles.label;
   return (
     <div
+      ref={box}
       className={cx(styles.field, className)}
       {...(group ? { role: "group", "aria-labelledby": `${id}-l`, ...(described ? { "aria-describedby": described } : {}) } : {})}
     >

@@ -99,6 +99,28 @@
   height: var(--tap);
   cursor: pointer;
 }
+/* En una tableta, o junto al menú, los datos de la tarjeta caben en un solo renglón. */
+@container (min-width: 540px) {
+  .table tr {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+  .table td.full {
+    grid-column: span 2;
+  }
+  /* Los botones de la esquina tienen su lugar: ningún dato queda debajo de ellos. */
+  .table tr:has(td.menu),
+  .table tr:has(td.pick) {
+    padding-right: 56px;
+  }
+  .table tr:has(td.menu):has(td.pick) {
+    padding-right: 100px;
+  }
+  .table tr:has(td.menu) td.main,
+  .table tr:has(td.pick) td.main,
+  .table tr:has(td.menu):has(td.pick) td.main {
+    padding-right: 0;
+  }
+}
 @container (min-width: 760px) {
   .frame {
     border: 1px solid var(--line);
@@ -164,6 +186,7 @@
     position: static;
     width: 1%;
   }
+  .table th.pick,
   .table td.pick {
     padding: 4px 0 4px 8px !important;
   }
@@ -260,7 +283,8 @@
     display: contents;
   }
   .inline > * {
-    flex: 0 1 200px;
+    flex: 1 1 190px;
+    max-width: 240px;
   }
 }
 .sheet {

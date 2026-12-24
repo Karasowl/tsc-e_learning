@@ -1,0 +1,77 @@
+.entrance {
+  display: grid;
+  max-width: 480px;
+}
+/* En el teléfono la marca ya va arriba, chica. */
+.brand {
+  display: none;
+}
+.form {
+  display: grid;
+  gap: var(--s-3);
+}
+.google {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-3);
+  /* El botón de Google es claro por dentro: sin esto, en oscuro sale sobre un cuadro blanco. */
+  color-scheme: light;
+}
+.google[hidden] {
+  display: none;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  color: var(--text-faint);
+  font-size: var(--size-sm);
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.more {
+  display: grid;
+  justify-items: center;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+/* Salidas de vez en cuando: que no compitan con Entrar. */
+.more > * {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+.more svg {
+  color: var(--text-faint);
+}
+
+@media (min-width: 640px) {
+  .form {
+    gap: var(--s-4);
+  }
+}
+
+@media (min-width: 1024px) {
+  .entrance {
+    grid-template-columns: minmax(0, 1fr) 460px;
+    align-items: center;
+    gap: var(--s-16);
+    max-width: 1040px;
+  }
+  .brand {
+    display: grid;
+    gap: var(--s-8);
+  }
+  .brand p {
+    max-width: 16ch;
+    color: var(--text-strong);
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 1.2rem + 2vw, 3rem);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+}

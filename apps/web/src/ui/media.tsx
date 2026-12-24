@@ -345,6 +345,7 @@ export function FileButton({
   accept,
   onFiles,
   multiple,
+  camera,
   icon = Upload,
   busy,
   disabled,
@@ -356,6 +357,8 @@ export function FileButton({
   accept: string;
   onFiles: (files: File[]) => void;
   multiple?: boolean;
+  /** En el teléfono abre directo la cámara de atrás. En la computadora, los archivos. */
+  camera?: boolean;
   icon?: LucideIcon;
   busy?: boolean;
   disabled?: boolean;
@@ -375,6 +378,7 @@ export function FileButton({
         hidden
         accept={accept}
         multiple={multiple}
+        {...(camera ? { capture: "environment" as const } : {})}
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           // Se limpia para poder escoger otra vez el mismo archivo.

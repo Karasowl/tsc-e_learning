@@ -1,0 +1,143 @@
+.steps {
+  display: grid;
+  gap: var(--s-6);
+  counter-reset: step;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--s-3);
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-field);
+  border-radius: 50%;
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.steps p {
+  align-self: center;
+  color: var(--text-strong);
+  font-size: var(--size-lg);
+  line-height: 1.4;
+}
+.steps small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+.end {
+  margin-top: var(--s-6);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+  color: var(--text-soft);
+}
+
+/* Un pedazo de la pantalla del teléfono. Lo que hay que tocar va marcado con un aro. */
+.draw {
+  grid-column: 2;
+  max-width: 320px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg-sunken);
+  color: var(--text-faint);
+  font-size: 0.9375rem;
+}
+.draw svg {
+  width: 20px;
+  height: 20px;
+}
+.spot {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.spot.on {
+  box-shadow: 0 0 0 2px var(--red-text);
+  background: var(--red-wash);
+  color: var(--text-strong);
+}
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4) var(--s-3) var(--s-3);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3);
+}
+.address {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  background: var(--mute-wash);
+}
+.address svg {
+  width: 16px;
+  height: 16px;
+}
+.rows {
+  display: grid;
+  padding: var(--s-2);
+}
+.rows > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--r);
+}
+.rows > .on {
+  box-shadow: 0 0 0 2px var(--red-text);
+  background: var(--red-wash);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.sheet {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3);
+}
+.sheetTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheetTop .on {
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  box-shadow: 0 0 0 2px var(--red-text);
+  background: var(--red-wash);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.app {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r);
+  background: var(--mute-wash);
+  color: var(--text-strong);
+}
+.app img {
+  border-radius: 10px;
+}

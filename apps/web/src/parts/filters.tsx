@@ -31,8 +31,9 @@ export function ClientFilter({ value, onChange }: Props) {
   return <SelectField hideLabel label="Cliente" empty="Todos los clientes" value={value} onChange={onChange} options={options} />;
 }
 
+/** También los que imparte otra persona, si su gente los toma. */
 export function CourseFilter({ value, onChange }: Props) {
-  const { data = [] } = useApi<CourseOption[]>("/admin/courses/options");
+  const { data = [] } = useApi<CourseOption[]>("/admin/courses/options", { give: 1 });
   const options = data.map((course) => ({ value: course.id, label: course.title })).sort(byName);
   return <SelectField hideLabel label="Curso" empty="Todos los cursos" value={value} onChange={onChange} options={options} />;
 }

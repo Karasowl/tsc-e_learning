@@ -187,7 +187,7 @@ export function SearchPicker<T extends Row>({
 export function PeoplePicker({ query, ...props }: PickerProps<PersonOption> & { query?: Query }) {
   return (
     <SearchPicker<PersonOption>
-      placeholder="Buscar por nombre o número de empleado"
+      placeholder="Nombre o número de empleado"
       noun={["persona", "personas"]}
       {...props}
       path="/people/options"
@@ -200,15 +200,23 @@ export function PeoplePicker({ query, ...props }: PickerProps<PersonOption> & { 
   );
 }
 
-/** Cursos publicados. Con `drafts` salen también los que faltan por publicar. */
-export function CoursePicker({ drafts, exclude, ...props }: PickerProps<CourseRef> & { drafts?: boolean; exclude?: readonly string[] }) {
+/**
+ * Cursos publicados. Con `drafts` salen también los que faltan por publicar. Con `give`, todos
+ * los que le puede asignar a su gente, aunque los imparta otra persona.
+ */
+export function CoursePicker({
+  drafts,
+  give,
+  exclude,
+  ...props
+}: PickerProps<CourseRef> & { drafts?: boolean; give?: boolean; exclude?: readonly string[] }) {
   return (
     <SearchPicker<CourseRef>
       placeholder="Buscar curso"
       noun={["curso", "cursos"]}
       {...props}
       path="/admin/courses/options"
-      query={drafts ? {} : { published: 1 }}
+      query={{ published: !drafts, give: give ?? false }}
       name={(course) => course.title}
       detail={(course) =>
         [course.kind === "SITE_ORDERS" ? "Consignas de servicio" : "Curso", (course as CourseOption).status === "DRAFT" ? "borrador" : ""]

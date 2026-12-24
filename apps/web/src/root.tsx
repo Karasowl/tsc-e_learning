@@ -63,11 +63,13 @@ function whereTo({ status, me, ended }: SessionState, { path, search }: Place, m
     if (isOpen(match)) {
       return null;
     }
-    // Quien sale a propósito no necesita volver. A quien se le venció la sesión, sí.
-    return path === "/" || (leftNow && !ended) ? "/entrar" : `/entrar?volver=${encodeURIComponent(path + search)}`;
+    // Quien sale a propósito no necesita volver. A quien se le venció la sesión, sí. En un teléfono
+    // compartido que nadie usó, quien entra después suele ser otra persona.
+    return path === "/" || (leftNow && ended !== "expired") ? "/entrar" : `/entrar?volver=${encodeURIComponent(path + search)}`;
   }
   if (me.mustChangePassword) {
-    return path === FORCED || isAccessLink(path) ? null : FORCED;
+    const back = wanted(search);
+    return path === FORCED || isAccessLink(path) ? null : back ? `${FORCED}?volver=${encodeURIComponent(back)}` : FORCED;
   }
   if (path === "/" || path === "/entrar" || path === "/recuperar" || path === FORCED) {
     return wanted(search) ?? homeOf(me);

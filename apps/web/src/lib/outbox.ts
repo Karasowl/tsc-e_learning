@@ -35,46 +35,66 @@ function save(lessons: string[]) {
   }
 }
 
+/** Con la señal muy lenta es mejor seguir y mandarla después que dejar a alguien esperando. */
+const PATIENCE_MS = 12_000;
+const RETRY_MS = 20_000;
+const send = (id: string) => api.post<LessonCompleted>(`/lessons/${id}/complete`, {}, { timeoutMs: PATIENCE_MS });
+
 /** Regresa "LATER" si no hubo señal y quedó guardada para después. */
 export async function completeLesson(id: string): Promise<LessonCompleted | "LATER"> {
-  try {
-    return await api.post<LessonCompleted>(`/lessons/${id}/complete`);
-  } catch (error) {
-    if (error instanceof ApiProblem && error.offline) {
-      save([...new Set([...pending.get(), id])]);
-      return "LATER";
+  // Las que ya esperaban van primero: la API no acepta una clase si todavía no sabe de la anterior.
+  await flush();
+  if (pending.get().length === 0) {
+    try {
+      return await send(id);
+    } catch (error) {
+      if (!(error instanceof ApiProblem && error.offline)) {
+        throw error;
+      }
     }
-    throw error;
   }
+  save([...new Set([...pending.get(), id])]);
+  tryLater();
+  return "LATER";
 }
 
-let sending = false;
-async function flush() {
-  if (sending) {
-    return;
-  }
-  sending = true;
+let retry: ReturnType<typeof setTimeout> | undefined;
+/** Con la señal muy lenta nadie avisa que volvió: se insiste cada tanto. */
+function tryLater() {
+  clearTimeout(retry);
+  retry = setTimeout(() => void flush(), RETRY_MS);
+}
+
+let sending: Promise<void> | null = null;
+/** Manda lo que falta, en orden. Si ya se está mandando, espera a que acabe. */
+const flush = () =>
+  (sending ??= sendAll().finally(() => {
+    sending = null;
+  }));
+
+async function sendAll() {
+  clearTimeout(retry);
   let sent = 0;
-  try {
-    while (pending.get().length > 0) {
-      const [id, ...rest] = pending.get();
-      try {
-        await api.post(`/lessons/${id}/complete`);
-        sent += 1;
-      } catch (error) {
-        if (error instanceof ApiProblem && (error.offline || error.status >= 500 || error.status === 401)) {
-          return;
-        }
-        // Ya no se puede contar (quitaron la clase o el curso): se deja ir.
+  for (let id = pending.get()[0]; id !== undefined; id = pending.get()[0]) {
+    const current = id;
+    try {
+      await send(current);
+      sent += 1;
+    } catch (error) {
+      if (error instanceof ApiProblem && error.status === 401) {
+        break;
       }
-      save(rest);
+      if (error instanceof ApiProblem && (error.offline || error.status >= 500)) {
+        tryLater();
+        break;
+      }
+      // Ya no se puede contar (quitaron la clase o el curso): se deja ir.
     }
-  } finally {
-    sending = false;
-    if (sent > 0) {
-      toast.ok(sent === 1 ? "Ya quedó guardada la clase que terminaste sin señal." : `Ya quedaron guardadas ${plural(sent, "clase", "clases")} que terminaste sin señal.`);
-      refresh("/me/", "/courses/", "/lessons/");
-    }
+    save(pending.get().filter((item) => item !== current));
+  }
+  if (sent > 0) {
+    toast.ok(sent === 1 ? "Ya quedó guardada la clase que terminaste sin señal." : `Ya quedaron guardadas ${plural(sent, "clase", "clases")} que terminaste sin señal.`);
+    refresh("/me/", "/courses/", "/lessons/");
   }
 }
 
@@ -87,5 +107,9 @@ export function startOutbox(userId: string) {
     pending.set([]);
   }
   void flush();
-  return whenBackOnline(() => void flush());
+  const stop = whenBackOnline(() => void flush());
+  return () => {
+    clearTimeout(retry);
+    stop();
+  };
 }

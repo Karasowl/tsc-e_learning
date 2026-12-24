@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import type { Page } from "@/lib/contract";
 import { plural } from "@/lib/format";
@@ -195,6 +195,13 @@ export function DataTable<T>({
 /** "1 a 30 de 92" con sus botones. No sale si todo cabe en una página. */
 export function Pager({ of, onPage, noun = ["resultado", "resultados"] }: { of: Page<unknown>; onPage: (page: number) => void; noun?: [string, string] }) {
   const pages = Math.max(1, Math.ceil(of.total / of.pageSize));
+  // Un cambio en varios puede dejar vacía la última página: se regresa a la última que sí tiene algo.
+  const beyond = of.total > 0 && of.page > pages;
+  useEffect(() => {
+    if (beyond) {
+      onPage(pages);
+    }
+  }, [beyond, pages, onPage]);
   if (of.total === 0) {
     return null;
   }

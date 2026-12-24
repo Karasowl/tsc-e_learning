@@ -1,0 +1,16 @@
+.powers {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+}
+.powers li {
+  display: flex;
+  gap: var(--s-2);
+}
+.powers svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  color: var(--ok-text);
+}

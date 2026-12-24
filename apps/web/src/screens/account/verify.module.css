@@ -1,0 +1,114 @@
+.answer {
+  display: grid;
+  gap: var(--s-4);
+}
+/* El veredicto: lo primero y lo más grande. */
+.verdict {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  padding: var(--s-6) var(--s-4);
+  border: 1px solid;
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+.verdict > svg {
+  width: 72px;
+  height: 72px;
+  stroke-width: 1.6;
+}
+.verdict h1 {
+  font-size: var(--size-3xl);
+}
+.verdict p {
+  max-width: 40ch;
+  color: var(--text);
+  font-size: var(--size-lg);
+  line-height: 1.45;
+}
+.ok {
+  border-color: var(--ok);
+  background: var(--ok-wash);
+}
+.ok > svg {
+  color: var(--ok-text);
+}
+.warn {
+  border-color: var(--warn);
+  background: var(--warn-wash);
+}
+.warn > svg {
+  color: var(--warn-text);
+}
+.bad {
+  border-color: var(--bad);
+  background: var(--bad-wash);
+}
+.bad > svg {
+  color: var(--bad-text);
+}
+/* No hay papel que valga ni que haya valido: la orilla va cortada. */
+.none {
+  border: 2px dashed var(--line-field);
+  background: var(--mute-wash);
+}
+.none > svg {
+  color: var(--text-strong);
+}
+/* Completo en un renglón si cabe. */
+.typed {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.whose {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.whose h2 {
+  font-size: var(--size-2xl);
+  overflow-wrap: anywhere;
+}
+.course {
+  margin-top: calc(var(--s-2) * -1);
+  font-size: var(--size-lg);
+}
+.tip {
+  color: var(--text-soft);
+}
+
+.ask {
+  display: grid;
+  gap: var(--s-3);
+}
+.another {
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 640px) {
+  .ask {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .ask h2 {
+    grid-column: 1 / -1;
+  }
+  .ask button {
+    min-height: 48px;
+    padding-block: 9px;
+  }
+}
+@media (min-width: 1024px) {
+  .found {
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: var(--s-8);
+  }
+  .found .verdict {
+    align-content: center;
+  }
+}

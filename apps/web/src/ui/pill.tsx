@@ -101,7 +101,7 @@ export const TrainingPill = pill(TRAINING);
 export const LIGHT: Record<TrafficLight, Look> = {
   GREEN: { label: "En regla", tone: "ok", icon: CircleCheck },
   YELLOW: { label: "Por corregir", tone: "warn", icon: TriangleAlert },
-  RED: { label: "Con plan de acción", tone: "bad", icon: TriangleAlert },
+  RED: { label: "Necesita plan", tone: "bad", icon: TriangleAlert },
   NONE: { label: "Sin datos", tone: "neutral", icon: Circle }
 };
 export const LightPill = pill(LIGHT);
@@ -139,7 +139,7 @@ export const AttemptPill = pill(ATTEMPT);
 export const USER: Record<UserStatus, Look> = {
   ACTIVE: { label: "Activa", tone: "ok", icon: UserCheck },
   INVITED: { label: "Falta que active", tone: "warn", icon: Mail },
-  DISABLED: { label: "Dada de baja", tone: "neutral", icon: UserX }
+  DISABLED: { label: "Suspendida", tone: "neutral", icon: UserX }
 };
 export const UserPill = pill(USER);
 

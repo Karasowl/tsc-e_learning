@@ -504,14 +504,25 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-height: 100dvh;
-  padding: calc(var(--safe-top) + var(--s-5)) max(var(--page-pad), var(--safe-right)) calc(var(--safe-bottom) + var(--s-5))
+  padding: calc(var(--safe-top) + var(--s-3)) max(var(--page-pad), var(--safe-right)) calc(var(--safe-bottom) + var(--s-5))
     max(var(--page-pad), var(--safe-left));
 }
+.public > header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+/* En el teléfono empieza arriba: con el teclado abierto queda a la vista lo que se está llenando. */
 .publicMain {
   display: grid;
-  align-content: center;
+  align-content: start;
   justify-items: center;
-  padding-block: var(--s-6);
+  padding-block: var(--s-5) var(--s-6);
+}
+@media (min-width: 640px) {
+  .publicMain {
+    align-content: center;
+  }
 }
 .publicMain > * {
   width: 100%;

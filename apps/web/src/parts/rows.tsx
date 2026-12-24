@@ -151,7 +151,7 @@ export function ReinforcementItem({ row, hidePerson }: { row: ReinforcementRow; 
               <br />
             </>
           )}
-          {weak.length > 0 ? `Le falta: ${listText(weak, 2)}` : `Sacó ${percentText(row.scorePercent)}`}
+          {weak.length > 0 ? `${row.status === "PENDING" ? "Le falta" : "Falló en"}: ${listText(weak, 2)}` : `Sacó ${percentText(row.scorePercent)}`}
         </>
       }
       status={

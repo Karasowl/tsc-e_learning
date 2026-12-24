@@ -36,6 +36,8 @@ export type Loadable<T> = {
 };
 
 const read = (key: string) => api.get<unknown>(key);
+/** Solo vale la pena repetir lo que no llegó o falló del otro lado. */
+const worthRetrying = (error: unknown) => error instanceof ApiProblem && (error.offline || error.status >= 500);
 
 /** `path` en null: todavía no hay nada que pedir. */
 export function useApi<T>(
@@ -51,7 +53,8 @@ export function useApi<T>(
   const key = path === null ? null : withQuery(path, query);
   const { data, error, isLoading, isValidating, mutate } = useSWR<unknown, ApiProblem>(key, read, {
     keepPreviousData: options.keep ?? false,
-    refreshInterval: options.every ?? 0
+    refreshInterval: options.every ?? 0,
+    shouldRetryOnError: worthRetrying
   });
   return {
     data: data as T | undefined,
@@ -72,9 +75,12 @@ let refreshScoped: Refresh = () => {};
  */
 export const refresh: Refresh = (...paths) => refreshScoped(...paths);
 
-/** Deja listo un dato antes de que se abra su pantalla. */
-let warmScoped: (path: string) => void = () => {};
-export const warm = (path: string) => warmScoped(path);
+/**
+ * Deja listo un dato antes de que se abra su pantalla. Con `from` lo pide en otra dirección y
+ * lo guarda en la suya: así el teléfono ya trae la clase que sigue si se va la señal.
+ */
+let warmScoped: (path: string, from: string) => Promise<void> = async () => {};
+export const warm = (path: string, from = path) => warmScoped(path, from).catch(() => {});
 
 // ---------------------------------------------------------------------------
 // Cambiar
@@ -150,7 +156,7 @@ export function asProblem(error: unknown): ApiProblem {
 // ---------------------------------------------------------------------------
 
 const SAVED = "tsc_datos";
-const FOR_LATER = ["/me/home", "/me/courses", "/me/growth", "/me/certificates", "/me/notices", "/me/sessions", "/courses/", "/lessons/", "/certificates/"];
+const FOR_LATER = ["/me/home", "/me/courses", "/me/growth", "/me/certificates", "/me/notices", "/me/announcements", "/me/sessions", "/courses/", "/lessons/", "/certificates/"];
 const SAVED_MAX = 1_500_000;
 
 type Saved = { userId: string; version: string | undefined; items: Array<[string, unknown]> };
@@ -223,8 +229,6 @@ export function DataProvider({ userId, children }: { userId: string; children: R
         focusThrottleInterval: 15_000,
         dedupingInterval: 1500,
         errorRetryCount: 3,
-        // Solo vale la pena repetir lo que no llegó o falló del otro lado.
-        shouldRetryOnError: (error: unknown) => error instanceof ApiProblem && (error.offline || error.status >= 500),
         // De eso se encarga connection.ts, que comprueba que la señal sirva de verdad.
         revalidateOnReconnect: false
       }}
@@ -236,15 +240,18 @@ export function DataProvider({ userId, children }: { userId: string; children: R
 }
 
 function Bridge() {
-  const { mutate } = useSWRConfig();
+  const { mutate, cache } = useSWRConfig();
   useEffect(() => {
     refreshScoped = (...paths) => {
       void mutate((key) => typeof key === "string" && paths.some((path) => key.startsWith(path)));
     };
-    warmScoped = (path) => {
-      void mutate(path, (current: unknown) => current ?? read(path), { revalidate: false }).catch(() => {});
+    warmScoped = async (path, from) => {
+      if (cache.get(path)?.data === undefined) {
+        const data = await read(from);
+        await mutate(path, (current: unknown) => current ?? data, { revalidate: false });
+      }
     };
     return whenBackOnline(() => refreshScoped("/"));
-  }, [mutate]);
+  }, [mutate, cache]);
   return null;
 }

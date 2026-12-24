@@ -16,11 +16,11 @@ const day = (n: number) => new Date(now + n * 86_400_000).toISOString();
 const course: CourseCard = {
   id: "c1", title: "Conato de incendio y uso del extintor en planta", excerpt: null, kind: "COURSE", coverUrl: null, status: "IN_PROGRESS", locked: false, lockReason: null,
   overdue: false, progressPercent: 50, lessonsDone: 3, lessonsTotal: 6, exams: 1, minutes: 45, dueAt: day(3), daysLeft: 3, accreditedUntil: null, scorePercent: null,
-  instructorName: "Mario Salas", serviceName: null, certificateId: null, next: { label: "Seguir con la clase 4", href: "/cursos/c1" }
+  instructorName: "Mario Salas", serviceName: null, certificateId: null, next: { kind: "LESSON", label: "Seguir con la clase 4", href: "/cursos/c1" }
 };
 const courses: CourseCard[] = [
   course,
-  { ...course, id: "c2", title: "Consignas de Planta Nevado", kind: "SITE_ORDERS", serviceName: "Planta Nevado", status: "OVERDUE", overdue: true, daysLeft: -2, lessonsDone: 0, next: { label: "Empezar", href: "/" } },
+  { ...course, id: "c2", title: "Consignas de Planta Nevado", kind: "SITE_ORDERS", serviceName: "Planta Nevado", status: "OVERDUE", overdue: true, daysLeft: -2, lessonsDone: 0, next: { kind: "LESSON", label: "Empezar", href: "/" } },
   { ...course, id: "c3", title: "Rondines", status: "COMPLETED", lessonsDone: 6, accreditedUntil: day(300), scorePercent: 92, daysLeft: null },
   { ...course, id: "c4", title: "Primeros auxilios básicos", status: "NOT_STARTED", lessonsDone: 0, locked: true, lockReason: "Termina antes Rondines" }
 ];
@@ -29,7 +29,7 @@ const service = { id: "s1", name: "Planta Nevado", clientId: "k1", clientName: "
 const rows: AssignmentRow[] = (["IN_PROGRESS", "OVERDUE", "REINFORCEMENT", "COMPLETED", "SUSPENDED"] as const).map((status, i) => ({
   id: `a${i}`, person: { ...person, id: `p${i}`, name: ["María Fernanda Hernández de la Cruz", "Luis Pérez", "Ana Sol", "José Ramírez", "Iván Cruz"][i]! }, course: { id: "c1", title: courses[i % 4]!.title, kind: "COURSE" }, service,
   status, overdue: i === 1 || i === 2, accredited: i === 3, progressPercent: [40, 10, 100, 100, 0][i]!, lastScorePercent: i === 2 ? 62.5 : null, scorePercent: i === 3 ? 92 : null, assignedAt: day(-20), dueAt: day([2, -3, -1, 0, 9][i]!), dueDays: 15,
-  trainedAt: null, completedAt: null, accreditedUntil: i === 3 ? day(200) : null, cycle: 1, lastActivityAt: null, pauseText: i === 4 ? "Ya no trabaja en el servicio que lo pedía." : null
+  trainedAt: null, completedAt: null, accreditedUntil: i === 3 ? day(200) : null, cycle: 1, lastActivityAt: null, pauseText: i === 4 ? "Ya no trabaja en el servicio que lo pedía." : null, requiredText: null
 }));
 const session: SessionRow = { id: "t1", title: "Práctica de extintores", course: null, service, instructor: person, place: "Patio de maniobras", meetingUrl: null, startsAt: day(4), durationMin: 120, capacity: 20, topics: [], status: "SCHEDULED", people: 12, attended: 0 };
 const reinforcement: ReinforcementRow = { id: "r1", status: "PENDING", person, service, course: { id: "c1", title: "Conato de incendio", kind: "COURSE" }, quiz: { id: "q", title: "Examen" }, attemptId: "x", scorePercent: 62, passingPercent: 80, topics: [{ topic: "Tipos de fuego", correct: 1, total: 4, percent: 25 }, { topic: "Uso del extintor", correct: 2, total: 3, percent: 66 }], assignee: null, scheduledFor: null, createdAt: day(-8), daysOpen: 8, attempts: 1, resolvedAt: null, resolvedByName: null, method: null, notes: null };

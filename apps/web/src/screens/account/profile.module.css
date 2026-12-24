@@ -1,0 +1,172 @@
+.layout {
+  display: grid;
+  gap: var(--s-6);
+  align-items: start;
+}
+/* En computadora, quién eres y Salir quedan a la vista mientras se recorre lo demás. */
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+  .who {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+  }
+}
+
+.card {
+  display: grid;
+  gap: var(--s-4);
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.identity > div {
+  min-width: 0;
+}
+.identity h2 {
+  font-size: var(--size-xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.identity p {
+  margin-top: var(--s-1);
+  color: var(--text-soft);
+}
+@media (min-width: 1024px) {
+  .identity {
+    display: grid;
+  }
+}
+.corrections {
+  display: grid;
+  gap: var(--s-1);
+}
+.corrections > a {
+  justify-self: start;
+  margin-left: -12px;
+}
+.note {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+.photo {
+  display: grid;
+  gap: var(--s-3);
+}
+.photo > span {
+  justify-self: center;
+  margin-bottom: var(--s-2);
+}
+.photo > p {
+  color: var(--text-strong);
+  text-align: center;
+}
+
+.push {
+  display: flex;
+  gap: var(--s-4);
+  padding: var(--s-5);
+}
+.push > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.push strong {
+  color: var(--text-strong);
+  font-size: var(--size-lg);
+}
+.push p {
+  color: var(--text-soft);
+}
+.push p + div {
+  margin-top: var(--s-3);
+}
+
+.preferences {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+.preferences > * {
+  padding-inline: var(--s-5);
+}
+.which {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 60px;
+  padding-block: 12px;
+}
+.which > span {
+  flex: 1;
+  min-width: 0;
+}
+.which strong,
+.setting strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.which small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.which svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-faint);
+  transition: transform var(--fast);
+}
+.which.open svg {
+  transform: rotate(180deg);
+}
+.kinds {
+  display: grid;
+  gap: var(--s-1);
+  padding-bottom: var(--s-4);
+}
+.mail {
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+.saving {
+  padding-bottom: var(--s-4);
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  min-height: 60px;
+  padding: 12px var(--s-5);
+}
+
+.fields,
+.draw {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.signature {
+  display: grid;
+  gap: var(--s-4);
+}
+/* Sobre blanco en los dos temas: así se ve en la constancia. */
+.signature img {
+  width: 100%;
+  max-width: 420px;
+  height: 140px;
+  padding: var(--s-3);
+  border-radius: var(--r);
+  background: #fff;
+  object-fit: contain;
+}

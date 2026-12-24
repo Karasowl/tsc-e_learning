@@ -120,27 +120,31 @@ export function ComplianceMeter({
   label,
   noun = ["acreditación", "acreditaciones"],
   thick,
-  hidePill
+  hidePill,
+  compact
 }: {
   of: Compliance;
   label?: ReactNode;
   noun?: [string, string];
   thick?: boolean;
   hidePill?: boolean;
+  /** Para un renglón de tabla: la cuenta va en la misma línea que el porcentaje. */
+  compact?: boolean;
 }) {
+  const count = of.assigned === 0 ? "Todavía no hay nada asignado" : `${numberText(of.accredited)} de ${plural(of.assigned, ...noun)}`;
   return (
     <Meter
       value={of.percent}
-      label={label}
+      label={compact ? <span className={styles.meterDetail}>{of.assigned === 0 ? "Nada asignado" : `${numberText(of.accredited)} de ${numberText(of.assigned)}`}</span> : label}
       tone={LIGHT_FILL[of.light]}
-      ariaLabel={typeof label === "string" ? label : "Cumplimiento"}
+      ariaLabel={typeof label === "string" ? label : compact ? `Cumplimiento, ${count}` : "Cumplimiento"}
       text={
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
           {percentText(of.percent)}
           {hidePill || of.light === "NONE" ? null : <LightPill of={of.light} />}
         </span>
       }
-      detail={of.assigned === 0 ? "Todavía no hay nada asignado" : `${numberText(of.accredited)} de ${plural(of.assigned, ...noun)}`}
+      {...(compact ? {} : { detail: count })}
       {...(thick ? { thick } : {})}
     />
   );

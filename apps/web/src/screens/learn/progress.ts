@@ -1,0 +1,143 @@
+"use client";
+
+/**
+ * En qué va un curso, contando lo que se terminó sin señal y todavía no llega a TSC. La ficha y
+ * la clase salen de aquí, para que las dos digan lo mismo.
+ */
+import { useEffect, useMemo, useRef } from "react";
+import { useOnline } from "@/lib/connection";
+import type { CourseCard, CourseDetail, ExamCard, LessonItem } from "@/lib/contract";
+import { useApi, warm, type Loadable } from "@/lib/data";
+import { usePendingLessons } from "@/lib/outbox";
+
+/** Lo tiene acreditado hoy, aunque ya lo pueda renovar. */
+export const isDone = ({ status }: CourseCard) => status === "COMPLETED";
+
+/** Está en pausa o TSC lo quitó por un tiempo: no lo puede tomar y nadie espera que lo haga. */
+export const isOff = ({ next, locked }: CourseCard) => next.kind === "PAUSED" || (next.kind === "CLOSED" && !locked);
+
+export const lessonsOf = (course: CourseDetail): LessonItem[] => course.modules.flatMap((module) => module.lessons);
+
+export const lessonPath = (courseId: string, lessonId: string) => `/cursos/${courseId}/clase/${lessonId}`;
+
+/** En pausa, sin publicar o a la espera de otro curso: nada se abre hasta que eso cambie. */
+export const isStopped = ({ next }: CourseDetail) => next.kind === "PAUSED" || next.kind === "CLOSED";
+
+const whatIsMissing = (count: number) => (count === 1 ? "la clase que te falta" : `las ${count} clases que te faltan`);
+
+/** El curso como queda con esas clases terminadas: abre la que sigue y dice a dónde va el botón. */
+export function withDone(course: CourseDetail, ids: ReadonlySet<string>): CourseDetail {
+  if (course.preview || isStopped(course) || !lessonsOf(course).some((lesson) => !lesson.done && ids.has(lesson.id))) {
+    return course;
+  }
+  let open = true;
+  const modules = course.modules.map((module) => ({
+    ...module,
+    lessons: module.lessons.map((lesson) => {
+      const done = lesson.done || ids.has(lesson.id);
+      const locked = lesson.locked && !open;
+      open &&= done;
+      return { ...lesson, done, locked };
+    })
+  }));
+  const lessons = modules.flatMap((module) => module.lessons);
+  const missing = lessons.filter((lesson) => !lesson.done);
+  const [first] = missing;
+  return {
+    ...course,
+    modules,
+    lessonsDone: lessons.length - missing.length,
+    next: first
+      ? {
+          kind: "LESSON",
+          label: `Seguir en la clase ${lessons.indexOf(first) + 1} de ${lessons.length}`,
+          href: lessonPath(course.id, first.id)
+        }
+      : { kind: "WAIT", label: "Falta mandar tu avance", href: `/cursos/${course.id}` },
+    examList: course.examList.map((exam) =>
+      exam.state === "LOCKED_LESSONS"
+        ? { ...exam, stateText: first ? `Se abre al terminar ${whatIsMissing(missing.length)}.` : "Se abre en cuanto haya señal y se mande tu avance." }
+        : exam
+    )
+  };
+}
+
+/** now: lo que sigue. open: se puede abrir. wait: depende de alguien más. closed: todavía no. */
+export type StepState = "done" | "now" | "open" | "wait" | "closed";
+export type LessonStep = LessonItem & { number: number; state: StepState; reason: string | null };
+
+/** Las clases por sección, numeradas de corrido, con el motivo de las que siguen cerradas. */
+export function lessonSteps(course: CourseDetail): Array<{ id: string; title: string; lessons: LessonStep[] }> {
+  const all = lessonsOf(course);
+  const now = course.next.kind === "LESSON" && !course.preview ? all.find((lesson) => !lesson.done && !lesson.locked) : undefined;
+  return course.modules.map(({ id, title, lessons }) => ({
+    id,
+    title,
+    lessons: lessons.map((lesson) => {
+      const number = all.indexOf(lesson) + 1;
+      const state = lesson.done ? "done" : lesson.locked ? "closed" : lesson === now ? "now" : "open";
+      // Si lo que está detenido es el curso, el motivo ya va arriba, una sola vez.
+      const reason = state === "closed" && !isStopped(course) ? `Se abre al terminar la clase ${number - 1}` : null;
+      return { ...lesson, number, state, reason };
+    })
+  }));
+}
+
+/** El examen que ya puede presentar o que dejó a medias. */
+const readyExam = (course: CourseDetail): ExamCard | undefined =>
+  course.examList.find((exam) => exam.state === "IN_PROGRESS" || exam.state === "READY");
+
+/** A dónde se va después de una clase ya hecha: la que sigue, el examen o de regreso al curso. */
+export function afterLesson(course: CourseDetail, lessonId: string): { href: string; label: string } {
+  const lessons = lessonsOf(course);
+  const following = lessons[lessons.findIndex((lesson) => lesson.id === lessonId) + 1];
+  const missing = course.preview ? undefined : lessons.find((lesson) => !lesson.done);
+  const next = following && !following.locked ? following : missing;
+  if (next) {
+    return { href: lessonPath(course.id, next.id), label: "Siguiente" };
+  }
+  const exam = readyExam(course);
+  return exam ? { href: `/examen/${exam.id}`, label: "Ir al examen" } : { href: `/cursos/${course.id}`, label: "Regresar al curso" };
+}
+
+/**
+ * La ficha del curso. De paso deja en el teléfono las clases que faltan, por si se va la señal.
+ * `reading` es la que ya se está abriendo.
+ */
+export function useCourse(id: string, reading?: string): Loadable<CourseDetail> {
+  const course = useApi<CourseDetail>(`/courses/${id}`);
+  const pending = usePendingLessons();
+  // Una clase sale de pendientes un momento antes de que el curso llegue al día. Sin esta memoria
+  // se vería otra vez sin terminar.
+  const finished = useRef(new Set<string>());
+  const data = useMemo(() => {
+    pending.forEach((lesson) => finished.current.add(lesson));
+    return course.data && withDone(course.data, finished.current);
+  }, [course.data, pending]);
+
+  const online = useOnline();
+  const missing =
+    online && course.data && !course.data.preview && !isStopped(course.data)
+      ? lessonsOf(course.data)
+          .filter((lesson) => !lesson.done && lesson.id !== reading)
+          .map((lesson) => lesson.id)
+          .join(" ")
+      : "";
+  useEffect(() => {
+    let left = false;
+    void (async () => {
+      // De una en una: con poca señal, la que se está abriendo va primero.
+      for (const lesson of missing.split(" ").filter(Boolean)) {
+        if (left) {
+          return;
+        }
+        await warm(`/lessons/${lesson}`, `/lessons/${lesson}?ahead=1`);
+      }
+    })();
+    return () => {
+      left = true;
+    };
+  }, [missing]);
+
+  return { ...course, data };
+}

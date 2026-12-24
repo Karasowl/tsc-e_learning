@@ -198,6 +198,11 @@
   width: 18px;
   height: 18px;
 }
+@media (pointer: coarse) {
+  .back {
+    min-height: var(--tap);
+  }
+}
 .title {
   display: flex;
   flex-wrap: wrap;
