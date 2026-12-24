@@ -124,7 +124,7 @@ function Place({ person }: { person: PersonFile["person"] }) {
           <Link href={`/gestion/servicios/${person.service.id}`} className={styles.link}>
             {person.service.name}
           </Link>
-          {person.service.clientName ? `, ${person.service.clientName}` : ""}
+          {person.service.clientName && person.service.clientName !== person.service.name ? `, ${person.service.clientName}` : ""}
         </>
       ) : person.roles.includes("STUDENT") ? (
         `${position || staff.length > 0 ? " · " : ""}Sin servicio`
@@ -201,7 +201,9 @@ function Numbers({ file: { person, growth } }: { file: PersonFile }) {
       <Stat
         label="Cumplimiento"
         value={training.assigned > 0 ? percentText(training.percent) : "Sin datos"}
-        hint={training.assigned > 0 ? <LightPill of={training.light} /> : "Todavía no tiene cursos"}
+        hint={
+          training.assigned === 0 ? "Todavía no tiene cursos" : person.status === "INVITED" ? "Empieza cuando entre" : <LightPill of={training.light} />
+        }
       />
       <Stat label="Acreditados" value={`${training.accredited} de ${training.assigned}`} hint="Vigentes hoy" />
       <Stat label="Por atender" value={numberText(training.overdue + training.reinforcement)} hint={pending.join(", ") || "Nada pendiente"} />

@@ -12,6 +12,7 @@ import { refresh, useAction, useApi } from "@/lib/data";
 import { useForm } from "@/lib/form";
 import { phoneText } from "@/lib/format";
 import { navigate } from "@/lib/router";
+import { serviceOption } from "@/parts/filters";
 import { Button, Callout, DateField, Dialog, Grid, Problem, SelectField, Stack, TextField } from "@/ui";
 import { MovePreviewNote } from "./MovePreview";
 import { PositionField } from "./PositionField";
@@ -28,7 +29,7 @@ const VERB: Partial<Record<Role, { title: string; save: string }>> = {
 
 export function PersonForm({
   person,
-  name = "",
+  searched = "",
   roles,
   onClose,
   onCreated,
@@ -36,8 +37,8 @@ export function PersonForm({
 }: {
   /** A quién se corrige. Sin esto es un alta. */
   person?: Existing;
-  /** Nombre ya escrito, si se buscó y no estaba. */
-  name?: string;
+  /** Lo que se buscó y no estaba: si es un nombre o un celular, ya sale escrito. */
+  searched?: string;
   /** Solo al dar de alta a alguien del personal. */
   roles?: Role[];
   onClose: () => void;
@@ -45,8 +46,8 @@ export function PersonForm({
   onSaved?: (file: PersonFile, changes: { linkExpired: boolean }) => void;
 }) {
   const form = useForm({
-    name: person?.name ?? name,
-    phone: phoneText(person?.phone),
+    name: person?.name ?? (/^[\p{L}\s.'-]+$/u.test(searched) ? searched : ""),
+    phone: phoneText(person?.phone ?? (/^[\d\s()+-]{10,}$/.test(searched) ? searched : "")),
     employeeCode: person?.employeeCode ?? "",
     email: person?.email ?? "",
     job: person?.jobProfile?.id ?? (person?.jobTitle ? OTHER : ""),
@@ -180,10 +181,7 @@ export function PersonForm({
               label="Servicio"
               optional
               empty="Sin servicio por ahora"
-              options={(services.data ?? []).map((service) => ({
-                value: service.id,
-                label: service.client ? `${service.name}, ${service.client.name}` : service.name
-              }))}
+              options={(services.data ?? []).map(serviceOption)}
               error={save.fields.serviceId}
               {...form.field("serviceId")}
             />

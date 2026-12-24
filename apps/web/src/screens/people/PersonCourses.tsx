@@ -2,14 +2,14 @@
 
 /** Expediente, cursos: lo que tiene que hacer, en orden de urgencia, y qué le falta para subir. */
 import { BookPlus, CircleCheck, ClipboardList, Hammer, Milestone, TrendingUp } from "lucide-react";
-import { api } from "@/lib/api";
-import type { AssignmentRow, AssignResult, PersonFile, TrainingStatus } from "@/lib/contract";
-import { refresh, useAction } from "@/lib/data";
+import type { AssignmentRow, PersonFile, TrainingStatus } from "@/lib/contract";
 import { firstName, plural } from "@/lib/format";
 import { can, useMe } from "@/lib/session";
-import { AssignmentsTable, refreshAssignments, useAssignmentActions } from "@/parts/assignments";
+import { AssignmentsTable, useAssignmentActions } from "@/parts/assignments";
 import { ReinforcementItem } from "@/parts/rows";
-import { Button, Card, confirmAction, Empty, List, ListItem, Menu, Row, Section, Stack, StepsMeter, TrainingPill } from "@/ui";
+import { Button, Card, Empty, List, ListItem, Menu, Row, Section, Stack, StepsMeter, TrainingPill } from "@/ui";
+import { usePromotion } from "./promotion";
+import styles from "./person.module.css";
 
 /** Lo que urge va primero, y lo que ya está al final. */
 const URGENCY: Record<TrainingStatus, number> = {
@@ -30,8 +30,8 @@ export function PersonCourses({ file, onAssign }: { file: PersonFile; onAssign: 
   const { person, assignments, reinforcements, nextProfile } = file;
   const actions = useAssignmentActions();
   const pending = reinforcements.filter((row) => row.status === "PENDING");
-  // La ruta de puestos es para quien está en ella o apenas empieza, no para el personal de oficina.
-  const onRoute = person.jobProfile !== null || person.roles.every((role) => role === "STUDENT");
+  // La ruta de puestos es para quien está en ella o apenas empieza, no para el personal de oficina ni para quien ya se fue.
+  const onRoute = person.status !== "DISABLED" && (person.jobProfile !== null || person.roles.every((role) => role === "STUDENT"));
   return (
     <Stack gap={6}>
       {pending.length > 0 && can(me, "TRAINING_RELEASE") ? (
@@ -82,43 +82,16 @@ export function PersonCourses({ file, onAssign }: { file: PersonFile; onAssign: 
 function NextProfile({ file: { person, assignments }, next, canAssign }: { file: PersonFile; next: NonNullable<PersonFile["nextProfile"]>; canAssign: boolean }) {
   const status = (courseId: string) => assignments.find((row) => row.course.id === courseId)?.status;
   const unassigned = next.missing.filter((course) => [undefined, "SUSPENDED"].includes(status(course.id)));
-  const assign = useAction(() => api.post<AssignResult>("/assignments", { courseIds: unassigned.map((course) => course.id), userIds: [person.id] }), {
-    ok: (result) => result.message,
-    onDone: refreshAssignments
-  });
-  const promote = useAction(() => api.put<PersonFile>(`/people/${person.id}`, { name: person.name, jobProfileId: next.id }), {
-    ok: `${person.name} ya es ${next.name}.`,
-    onDone: () => refresh("/people", "/job-profiles", "/assignments")
-  });
+  const { promote, prepare, busy } = usePromotion();
   const ready = next.done === next.total;
-  const askAssign = async () => {
-    const sure = await confirmAction({
-      title: `¿Asignarle ${plural(unassigned.length, "curso", "cursos")} a ${person.name}?`,
-      body: `${unassigned.map((course) => course.title).join(", ")}. Es lo que le falta para ${next.name}.`,
-      confirm: "Asignar"
-    });
-    if (sure) {
-      await assign.run();
-    }
-  };
-  const askPromote = async () => {
-    const sure = await confirmAction({
-      title: `¿Subir a ${person.name} a ${next.name}?`,
-      body: "Cambia su puesto en su expediente y le llegan los cursos que pida ese puesto.",
-      confirm: `Subir a ${next.name}`
-    });
-    if (sure) {
-      await promote.run();
-    }
-  };
   return (
     <Section
       title={`Para ${person.jobProfile ? "subir a" : "el puesto de"} ${next.name}`}
       icon={Milestone}
-      lead={ready ? `Ya tiene todo lo que pide el puesto.` : `Lleva ${next.done} de ${plural(next.total, "curso", "cursos")} que pide el puesto.`}
+      lead={ready ? "Ya tiene todo lo que pide el puesto." : `Lleva ${next.done} de ${plural(next.total, "curso", "cursos")} que pide el puesto.`}
     >
       <Card flush>
-        <div style={{ padding: "var(--s-5) var(--s-5) var(--s-4)" }}>
+        <div className={styles.advance}>
           <StepsMeter done={next.done} total={next.total} label={`Avance para ${next.name}`} tone={ready ? "ok" : "red"} />
         </div>
         {next.missing.length > 0 ? (
@@ -132,20 +105,20 @@ function NextProfile({ file: { person, assignments }, next, canAssign }: { file:
       </Card>
       {ready && person.canEdit ? (
         <Row>
-          <Button icon={TrendingUp} busy={promote.busy} onClick={() => void askPromote()}>
-            Subir a {next.name}
+          <Button icon={TrendingUp} busy={busy} onClick={() => void promote(person, next, { first: !person.jobProfile })}>
+            {person.jobProfile ? "Subir a" : "Poner como"} {next.name}
           </Button>
         </Row>
       ) : canAssign && unassigned.length > 0 ? (
         <Row>
-          <Button icon={BookPlus} busy={assign.busy} onClick={() => void askAssign()}>
+          <Button icon={BookPlus} busy={busy} onClick={() => void prepare([person], unassigned, next)}>
             Asignarle lo que falta
           </Button>
         </Row>
       ) : ready ? (
         <Row gap={2}>
           <CircleCheck aria-hidden size={18} />
-          Pide a la administración que lo suba de puesto.
+          Pide a la administración su cambio de puesto.
         </Row>
       ) : null}
     </Section>

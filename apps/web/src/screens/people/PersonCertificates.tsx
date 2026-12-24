@@ -11,6 +11,7 @@ import { CertificateItem } from "@/parts/rows";
 import { Files } from "@/parts/files";
 import { Button, Card, confirmAction, Empty, IconButton, IconTile, List, ListItem, Pill, Section, Stack } from "@/ui";
 import { ExternalCertificateForm } from "./ExternalCertificateForm";
+import styles from "./person.module.css";
 
 export function PersonCertificates({ file: { person, certificates, externalCertificates } }: { file: PersonFile }) {
   const [adding, setAdding] = useState(false);
@@ -79,7 +80,7 @@ export function PersonCertificates({ file: { person, certificates, externalCerti
                   />
                 </List>
                 {certificate.file ? (
-                  <div style={{ padding: "0 var(--s-5) var(--s-4)" }}>
+                  <div className={styles.attached}>
                     <Files files={[certificate.file]} />
                   </div>
                 ) : null}

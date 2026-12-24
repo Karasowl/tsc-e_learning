@@ -27,7 +27,7 @@ import {
 import { ImportRowForm } from "./ImportRowForm";
 import { askToSave, ImportSaveBar } from "./ImportSaveBar";
 import { ImportServices } from "./ImportServices";
-import { unknownServices, type Draft, type Reviewed, type Work } from "./import-draft";
+import { shortLabel, unknownServices, type Draft, type Reviewed, type Work } from "./import-draft";
 import { COLUMN_KINDS, valuesOf } from "./import-reader";
 import styles from "./import.module.css";
 
@@ -203,7 +203,7 @@ const COLUMNS: Column<Reviewed>[] = [
     cell: ({ cells: { service, position } }) =>
       service || position ? (
         <Stack gap={0}>
-          {service ? <span>{service}</span> : null}
+          {service ? <span>{shortLabel(service)}</span> : null}
           {position ? <Soft small>{position}</Soft> : null}
         </Stack>
       ) : null

@@ -7,7 +7,7 @@ import type { Action } from "@/lib/data";
 import { useForm } from "@/lib/form";
 import { phoneText } from "@/lib/format";
 import { Button, Callout, Dialog, Grid, Problem, SelectField, Stack, TextField } from "@/ui";
-import { serviceLabel, servicesNamed, type Draft, type Reviewed, type Work } from "./import-draft";
+import { serviceLabel, servicesNamed, shortLabel, type Draft, type Reviewed, type Work } from "./import-draft";
 import { withoutEmpty } from "./import-reader";
 
 export function ImportRowForm({
@@ -105,7 +105,7 @@ export function ImportRowForm({
             empty="Sin servicio"
             options={[
               ...(cells.service && !known ? [{ value: cells.service, label: `${cells.service}, como viene en la lista` }] : []),
-              ...services.map((service) => ({ value: serviceLabel(service), label: serviceLabel(service) }))
+              ...services.map(serviceLabel).map((label) => ({ value: label, label: shortLabel(label) }))
             ]}
             error={fields.service}
             {...form.field("service")}

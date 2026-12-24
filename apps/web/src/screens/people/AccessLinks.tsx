@@ -120,7 +120,7 @@ export function useNewLinks() {
   const open = async (people: Array<Pick<PersonLink, "id" | "name" | "detail">>) => {
     const sure = await confirmAction({
       title: `¿Sacar enlaces nuevos para ${plural(people.length, "persona", "personas")}?`,
-      body: "Los que ya les habías mandado dejan de servir.",
+      body: people.length === 1 ? "El que ya le habías mandado deja de servir." : "Los que ya les habías mandado dejan de servir.",
       confirm: "Sacar enlaces"
     });
     if (!sure) {

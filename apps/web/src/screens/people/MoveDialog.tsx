@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { PersonFile, ServiceRow } from "@/lib/contract";
 import { refresh, useAction, useApi } from "@/lib/data";
 import { useForm } from "@/lib/form";
+import { serviceOption } from "@/parts/filters";
 import { Button, Dialog, Problem, SelectField, Stack } from "@/ui";
 import { MovePreviewNote } from "./MovePreview";
 import { PositionField } from "./PositionField";
@@ -29,7 +30,7 @@ export function MoveDialog({ person, onClose }: { person: PersonFile["person"]; 
     <Dialog
       open
       title={person.service ? `Cambiar de servicio a ${person.name}` : `Servicio de ${person.name}`}
-      {...(person.service ? { lead: `Hoy está en ${person.service.name}. Al cambiarlo, esa etapa queda guardada en su historia.` } : {})}
+      {...(person.service ? { lead: `Hoy está en ${person.service.name}. Al cambiar, esa etapa queda guardada en su historia.` } : {})}
       dirty={form.dirty}
       onClose={onClose}
       onSubmit={() => void save.run()}
@@ -49,10 +50,7 @@ export function MoveDialog({ person, onClose }: { person: PersonFile["person"]; 
           value={serviceId}
           // El puesto es de cada servicio: el de antes no pasa al nuevo.
           onChange={(next) => form.set({ serviceId: next, position: next === person.service?.id ? (person.service.position ?? "") : "" })}
-          options={(services.data ?? []).map((service) => ({
-            value: service.id,
-            label: service.client ? `${service.name}, ${service.client.name}` : service.name
-          }))}
+          options={(services.data ?? []).map(serviceOption)}
           error={save.fields.serviceId}
         />
         {serviceId ? (

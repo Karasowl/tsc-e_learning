@@ -25,12 +25,16 @@ export function ImportDone({
   onFix: (draft: Draft) => void;
   onRestart: () => void;
 }) {
+  const how =
+    links.length === 1
+      ? "Ya tiene los cursos que le tocan. Para entrar, abre su enlace y pone su contraseña."
+      : "Ya tienen los cursos que les tocan. Para entrar, cada quien abre su enlace y pone su contraseña.";
   const changed = updated > 0 ? `${plural(updated, "persona quedó", "personas quedaron")} con sus datos al día.` : null;
   return (
     <Stack gap={6}>
       {links.length + updated > 0 ? (
         <Callout tone="ok" title={links.length > 0 ? plural(links.length, "persona ya está de alta", "personas ya están de alta") : changed}>
-          {links.length > 0 ? `Ya tienen sus cursos. Para entrar, cada quien abre su enlace y pone su contraseña.${changed ? ` ${changed}` : ""}` : null}
+          {links.length > 0 ? [how, changed].filter(Boolean).join(" ") : null}
         </Callout>
       ) : null}
       {rest ? (

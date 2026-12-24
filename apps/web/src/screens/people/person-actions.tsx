@@ -27,10 +27,8 @@ export function usePersonActions(file: PersonFile) {
   const { suspend, reactivate, busy: changing } = useAccountStatus(person);
   const remove = useAction(() => api.delete<Ok>(`/people/${person.id}`), {
     ok: `Se eliminó la cuenta de ${person.name}.`,
-    onDone: () => {
-      void navigate("/gestion/personas", { replace: true });
-      refreshAccounts();
-    }
+    // Primero se sale de su expediente: si no, se volvería a pedir a alguien que ya no existe.
+    onDone: () => void navigate("/gestion/personas", { replace: true }).then(refreshAccounts)
   });
 
   const erase = async () => {
@@ -65,7 +63,7 @@ export function usePersonActions(file: PersonFile) {
     ...(person.canEdit
       ? [
           { label: "Editar datos", icon: Pencil, onSelect: () => setOpen("edit") },
-          { label: person.service ? "Cambiar de servicio" : "Ponerlo en un servicio", icon: MapPin, onSelect: () => setOpen("move") },
+          { label: person.service ? "Cambiar de servicio" : "Asignarle un servicio", icon: MapPin, onSelect: () => setOpen("move") },
           ...(suspended ? [] : (["line", ...access.menu(person)] satisfies MenuItem[]))
         ]
       : []),

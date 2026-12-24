@@ -39,6 +39,9 @@ export function linesOf({ table, columns, known, edits, removed }: Draft): Line[
 /** Con su cliente, como lo escribe la API: dos clientes pueden tener un servicio que se llama igual. */
 export const serviceLabel = ({ name, client }: ServiceRow) => (client ? `${name} (${client.name})` : name);
 
+/** Para leerlo: si el cliente se llama igual que su servicio, no se dice dos veces. */
+export const shortLabel = (label: string) => label.replace(/^(.+) \(\1\)$/, "$1");
+
 /** Los servicios que se podrían llamar así: con su nombre solo o con el de su cliente. */
 export const servicesNamed = (services: ServiceRow[], text: string) =>
   services.filter((service) => [service.name, serviceLabel(service)].some((name) => sameName(name) === sameName(text)));

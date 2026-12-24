@@ -25,9 +25,9 @@ export function PersonData({ file: { person, growth }, onEdit }: { file: PersonF
         : null;
   return (
     <Stack gap={4}>
-      <Row between>
+      <Row between tight>
         <Row gap={3} tight>
-          <Avatar person={person} size={64} />
+          <Avatar person={person} size={52} />
           {person.canEdit ? (
             <FileButton accept={ACCEPT.image} icon={Camera} size="sm" busy={photo.busy} onFiles={([picture]) => picture && void photo.run(picture)}>
               {person.photoUrl ? "Cambiar foto" : "Poner foto"}

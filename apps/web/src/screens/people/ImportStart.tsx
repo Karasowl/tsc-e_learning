@@ -112,7 +112,7 @@ export function ImportStart({
           {count > 0 ? `Revisar ${plural(count, "persona", "personas")}` : "Revisar la lista"}
         </Button>
         <FileDrop
-          hint="¿La tienes en un archivo CSV? Suéltalo aquí."
+          hint="¿La tienes en un archivo CSV? Escógelo o suéltalo aquí."
           accept={ACCEPT.sheet}
           icon={FileSpreadsheet}
           busy={busy}

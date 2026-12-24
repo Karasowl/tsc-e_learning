@@ -120,6 +120,7 @@ export default function People() {
       </Loaded>
       {creating ? (
         <PersonForm
+          searched={people.data?.total === 0 ? query.search : ""}
           onClose={() => setCreating(false)}
           onCreated={({ person, access: link, assigned }) => {
             toast.ok(assigned > 0 ? `${person.name} ya está de alta, con ${plural(assigned, "curso", "cursos")}.` : `${person.name} ya está de alta.`);
@@ -235,7 +236,7 @@ function PeopleTable({ page, onPage }: { page: PageOf<PersonRow>; onPage: (page:
       <Pager of={page} onPage={onPage} noun={["persona", "personas"]} />
       <BulkBar count={picked.size} noun={["persona escogida", "personas escogidas"]} onClear={clear}>
         {assigns ? (
-          <Button size="sm" variant="primary" icon={BookPlus} onClick={() => setAssigning(true)}>
+          <Button size="sm" icon={BookPlus} onClick={() => setAssigning(true)}>
             Asignar cursos
           </Button>
         ) : null}

@@ -19,7 +19,7 @@ export function PersonServices({ file: { person, services, sessions }, onMove }:
         action={
           onMove && services.length > 0 ? (
             <Button size="sm" icon={MapPin} onClick={onMove}>
-              {person.service ? "Cambiar de servicio" : "Ponerlo en un servicio"}
+              {person.service ? "Cambiar de servicio" : "Asignarle un servicio"}
             </Button>
           ) : null
         }
@@ -34,7 +34,7 @@ export function PersonServices({ file: { person, services, sessions }, onMove }:
                   title={item.service.name}
                   detail={
                     <>
-                      {[item.position, item.service.clientName].filter(Boolean).join(" · ")}
+                      {[item.position, item.service.clientName !== item.service.name && item.service.clientName].filter(Boolean).join(" · ")}
                       <br />
                       {item.endedAt ? `Del ${dateShort(item.startedAt)} al ${dateShort(item.endedAt)}` : `Desde el ${dateShort(item.startedAt)}`}
                     </>
@@ -52,12 +52,12 @@ export function PersonServices({ file: { person, services, sessions }, onMove }:
             action={
               onMove ? (
                 <Button icon={MapPin} onClick={onMove}>
-                  Ponerlo en un servicio
+                  Asignarle un servicio
                 </Button>
               ) : null
             }
           >
-            Al ponerlo en uno le llegan solos los cursos y las consignas de ese lugar.
+            Con él le llegan solos los cursos y las consignas de ese lugar.
           </Empty>
         )}
       </Section>

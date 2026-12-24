@@ -60,10 +60,10 @@ export function ImportSaveBar({
 }) {
   const { failed, ready, button } = countOf(rows);
   return (
-    <div className={styles.bar} role="region" aria-label="Guardar la lista">
+    <div className={styles.bar} role="region" aria-label="Guardar la lista" data-pinned>
       <span>
         <strong>
-          {ready > 0 ? plural(ready, "lista para guardar", "listas para guardar") : failed > 0 ? "Nada listo para guardar" : "Todos ya están al día"}
+          {ready > 0 ? plural(ready, "persona lista", "personas listas") : failed > 0 ? "Nada listo para guardar" : "Todos ya están al día"}
         </strong>
         {failed > 0 ? <small>{failed} por corregir</small> : null}
         {problem ? (

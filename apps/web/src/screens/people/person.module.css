@@ -49,6 +49,8 @@
   font-family: var(--font-body);
 }
 .link {
+  /* Un renglón suelto es muy bajo para el dedo. Así crece lo que se toca, no lo que se ve. */
+  padding-block: 12px;
   color: var(--text-strong);
   text-decoration: underline;
   text-decoration-color: var(--line-field);
@@ -68,7 +70,6 @@
 @media (min-width: 1280px) {
   .file {
     grid-template-columns: minmax(0, 1fr) 300px;
-    gap: var(--s-6);
   }
   .side {
     position: sticky;
@@ -124,6 +125,13 @@
 }
 .bio {
   color: var(--text-soft);
+}
+/* Dentro de una tarjeta que lleva una lista de orilla a orilla. */
+.advance {
+  padding: var(--s-5) var(--s-5) var(--s-4);
+}
+.attached {
+  padding: 0 var(--s-5) var(--s-4);
 }
 .contact {
   display: inline-flex;

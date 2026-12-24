@@ -6,7 +6,7 @@ import type { ServiceRow } from "@/lib/contract";
 import { plural } from "@/lib/format";
 import { can, isAdmin, useMe } from "@/lib/session";
 import { Card, Section, SelectField, Soft, Stack, Strong, Switch } from "@/ui";
-import { serviceLabel, servicesNamed, type Draft, type UnknownService } from "./import-draft";
+import { serviceLabel, servicesNamed, shortLabel, type Draft, type UnknownService } from "./import-draft";
 import { sameName } from "./import-reader";
 import styles from "./import.module.css";
 
@@ -50,7 +50,7 @@ export function ImportServices({
                   empty={draft.createServices && !repeated ? "Se da de alta" : "Escoge cuál es"}
                   value=""
                   disabled={busy}
-                  options={(repeated ? servicesNamed(services, name) : services).map((service) => ({ value: serviceLabel(service), label: serviceLabel(service) }))}
+                  options={(repeated ? servicesNamed(services, name) : services).map(serviceLabel).map((label) => ({ value: label, label: shortLabel(label) }))}
                   onChange={(service) =>
                     onChange({ ...draft, known: { ...draft.known, services: new Map(draft.known.services).set(sameName(name), service) } })
                   }
