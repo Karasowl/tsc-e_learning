@@ -6,14 +6,17 @@ import { gapsIn, waysToSay } from "./question-draft";
 
 export type Quiz = QuizEditor;
 
-/** En el orden en que más se usan, cada uno con un ejemplo para escoger sin tener que probar. */
+/**
+ * En el orden en que más se usan, cada uno con un ejemplo para escoger sin tener que probar. El
+ * ejemplo cabe en un renglón: con dos, los últimos tipos quedan fuera de la vista.
+ */
 export const QUESTION_TYPES: ReadonlyArray<{ type: QuestionType; icon: LucideIcon; example: string }> = [
-  { type: "SINGLE_CHOICE", icon: CircleDot, example: "¿Quién autoriza la entrada? El residente, el guardia o nadie." },
-  { type: "MULTIPLE_CHOICE", icon: SquareCheck, example: "¿Qué se anota de una visita? Nombre, hora y placas." },
+  { type: "SINGLE_CHOICE", icon: CircleDot, example: "¿Quién autoriza la entrada?" },
+  { type: "MULTIPLE_CHOICE", icon: SquareCheck, example: "¿Qué se anota de cada visita?" },
   { type: "TRUE_FALSE", icon: ToggleLeft, example: "El gafete se devuelve al salir." },
-  { type: "FILL_IN_THE_BLANK", icon: TextCursorInput, example: "Toda visita entrega su ___ y recibe un ___." },
-  { type: "SHORT_TEXT", icon: PenLine, example: "¿Con qué clave se pide apoyo por radio?" },
-  { type: "MATCHING", icon: ArrowLeftRight, example: "Cada clave de radio con lo que quiere decir." },
+  { type: "FILL_IN_THE_BLANK", icon: TextCursorInput, example: "Toda visita entrega su ___." },
+  { type: "SHORT_TEXT", icon: PenLine, example: "¿Con qué clave se pide apoyo?" },
+  { type: "MATCHING", icon: ArrowLeftRight, example: "Cada clave con lo que quiere decir." },
   { type: "ORDERING", icon: ListOrdered, example: "Los pasos para revisar un vehículo." }
 ];
 
@@ -21,7 +24,7 @@ export const QUESTION_TYPES: ReadonlyArray<{ type: QuestionType; icon: LucideIco
 export const FEEDBACK: Record<FeedbackMode, { label: string; hint: string }> = {
   TOPICS: { label: "Solo los temas que debe repasar", hint: "No sabe cuáles falló, así nadie pasa las respuestas." },
   ERRORS: { label: "También en qué preguntas falló", hint: "Ve cuáles tuvo mal, sin la respuesta correcta." },
-  FULL: { label: "También la respuesta correcta", hint: "La ve cuando ya no le quedan intentos. Sirve para cursos de práctica." }
+  FULL: { label: "También la respuesta correcta", hint: "La ve cuando ya aprobó, con su explicación. Antes no, para no regalarle el siguiente intento." }
 };
 
 /** Lo correcto de una pregunta, un renglón por cosa. */
@@ -34,7 +37,7 @@ export function rightAnswers({ type, prompt, options }: Pick<QuestionEditor, "ty
     case "MATCHING":
       return options.map((option) => `${option.label}: ${option.match ?? ""}`);
     case "ORDERING":
-      return options.map((option, index) => `${index + 1}. ${option.label}`);
+      return options.map((option) => option.label);
     case "SHORT_TEXT":
     case "FILL_IN_THE_BLANK": {
       const labels = options.flatMap((option) => (option.label ? option.label : []));
@@ -63,7 +66,8 @@ export function examInWords({ timeLimitMin, passingPercent, questionsPerAttempt 
   }
   const served = Math.min(questionsPerAttempt || total, total);
   const count = served < total ? `Salen ${served} de ${total} preguntas` : total === 1 ? "Sale 1 pregunta" : `Salen las ${total} preguntas`;
-  return `${count}, ${timeInWords(timeLimitMin)}${passingPercent ? `, se aprueba con ${percentText(passingPercent)}${neededInWords(ready, served, passingPercent)}` : ""}.`;
+  const passing = passingPercent && passingPercent <= 100 ? `, se aprueba con ${percentText(passingPercent)}${neededInWords(ready, served, passingPercent)}` : "";
+  return `${count}, ${timeInWords(timeLimitMin)}${passing}.`;
 }
 
 /** Aprobar se decide por puntos: en preguntas solo se puede decir si todas valen lo mismo. */

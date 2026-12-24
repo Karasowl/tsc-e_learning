@@ -128,6 +128,20 @@ export function changePrompt(draft: QuestionDraft, prompt: string): QuestionDraf
   return { ...draft, prompt, lines };
 }
 
+/** Pone un espacio donde está el cursor. Si hay una palabra escogida, esa es la respuesta. */
+export function insertGap(draft: QuestionDraft, from: number, to: number): { draft: QuestionDraft; caret: number } {
+  const before = draft.prompt.slice(0, from);
+  const word = draft.prompt.slice(from, to).trim();
+  const after = draft.prompt.slice(to);
+  const start = `${before}${/(^|[\s¿¡("])$/.test(before) ? "" : " "}___`;
+  const next = changePrompt(draft, `${start}${/^($|[\s.,:;?!)"])/.test(after) ? "" : " "}${after}`);
+  const index = gapsIn(before);
+  return {
+    draft: word ? { ...next, lines: next.lines.map((line, at) => (at === index ? { ...line, label: word } : line)) } : next,
+    caret: start.length
+  };
+}
+
 function optionsOf({ type, prompt, lines }: QuestionDraft): QuestionOptionInput[] {
   const kept = ({ id, label }: Line) => ({ ...(id ? { id } : {}), label: label.trim() });
   switch (type) {

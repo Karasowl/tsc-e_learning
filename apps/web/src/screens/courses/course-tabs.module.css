@@ -1,0 +1,79 @@
+/* Lo que las piezas no dan en Resultados, Anuncios, Vista previa y Ajustes. */
+
+.quotesTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: 1rem;
+}
+.quotesTitle svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+}
+.quotes {
+  display: grid;
+  gap: var(--s-3);
+}
+.quotes li {
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--line-strong);
+  overflow-wrap: anywhere;
+}
+
+.goals {
+  display: grid;
+  gap: var(--s-2);
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.announcements {
+  display: grid;
+  gap: var(--s-3);
+}
+.announcement {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.announcement > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.announcement h2 {
+  overflow-wrap: anywhere;
+}
+.body {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* El colaborador trae su propio regreso. Aquí ya hay uno. */
+.preview > :first-child > div > a:first-child {
+  display: none;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+.top > :first-child {
+  margin-right: auto;
+}
+
+/* Al llegar desde un pendiente, el apartado queda debajo de la barra de arriba. */
+.view section[id] {
+  scroll-margin-top: calc(var(--top-bar) + var(--s-4));
+}
+.cover {
+  max-width: 420px;
+}
+.note {
+  display: block;
+  margin-top: var(--s-2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

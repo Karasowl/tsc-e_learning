@@ -1,0 +1,66 @@
+/* La clase mientras se escribe. En el teléfono va en el orden en que la ve la gente: video, texto y documentos. */
+.room {
+  container-type: inline-size;
+}
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+/* Según el lugar que haya: con el menú de administración a un lado, en la tableta no caben dos columnas. */
+@container (min-width: 860px) {
+  /* El último renglón se queda con lo que sobra: así un texto largo no separa lo de al lado. */
+  .form {
+    grid-template: "text video" auto "text documents" auto "text minutes" auto "text ." 1fr / minmax(0, 1fr) 340px;
+  }
+  .video {
+    grid-area: video;
+  }
+  .text {
+    grid-area: text;
+  }
+  .documents {
+    grid-area: documents;
+  }
+  .minutes {
+    grid-area: minutes;
+  }
+}
+
+.look {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.look h2 {
+  font-size: var(--size-2xl);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.saved {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+@media (max-width: 599px) {
+  .word {
+    display: none;
+  }
+  .bar > a {
+    padding-inline: 14px;
+  }
+}

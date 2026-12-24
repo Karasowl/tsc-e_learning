@@ -1,0 +1,349 @@
+/* Un examen por dentro. */
+
+/* El resumen arriba en el teléfono, y al lado en la computadora. */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+.desk > * {
+  min-width: 0;
+}
+.side:empty {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--s-6);
+    align-items: start;
+  }
+  .side {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+    grid-column: 2;
+  }
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+@media (max-width: 1023px) {
+  .pinned {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-2));
+    z-index: 5;
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-lg);
+  }
+  .pinned > div {
+    padding: var(--s-3) var(--s-4);
+  }
+}
+
+.words small,
+.topics > small,
+.instructions small {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.words p {
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.note {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.topics {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+.seen {
+  scroll-margin-top: calc(var(--top-bar) + var(--s-4));
+}
+.instructions {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* La lista ---------------------------------------------------------------- */
+
+/* No es la tarjeta de siempre: esa recorta lo que se queda pegado abajo. */
+.list {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.list > li {
+  min-width: 0;
+}
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+/* Cuál se está escribiendo. */
+.editing {
+  box-shadow: inset 3px 0 0 var(--red);
+}
+.editing:first-child {
+  border-top-left-radius: var(--r-lg);
+}
+.editing:last-child {
+  border-bottom-left-radius: var(--r-lg);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-1);
+  padding-right: 6px;
+}
+.row > span {
+  margin-top: 6px;
+}
+.open {
+  /* Al regresar a la lista, que no lo tapen la barra de arriba ni el botón de abajo. */
+  scroll-margin-block: calc(var(--top-bar) + var(--s-4)) calc(var(--bottom-bar) + var(--safe-bottom) + 110px);
+  display: flex;
+  flex: 1;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: 14px var(--s-2) 14px var(--s-4);
+  border-radius: var(--r-lg);
+}
+@media (hover: hover) {
+  button.open:hover strong {
+    color: var(--red-text);
+  }
+}
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--mute-wash);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.what {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.what strong {
+  display: -webkit-box;
+  padding-top: 2px;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.what small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.detail {
+  display: grid;
+  gap: 3px;
+}
+.right,
+.other,
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.right svg,
+.problem svg {
+  width: 17px;
+  height: 17px;
+  margin-top: 4px;
+}
+.right svg {
+  color: var(--ok-text);
+  stroke-width: 3;
+}
+.right > b {
+  flex: none;
+  width: 17px;
+  color: var(--ok-text);
+  font-weight: 700;
+  text-align: center;
+}
+.other {
+  color: var(--text-soft);
+}
+.other > span {
+  width: 17px;
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--size-sm);
+  line-height: 1.6;
+  text-align: center;
+}
+.problem {
+  color: var(--warn-text);
+  font-weight: 500;
+}
+.others {
+  padding-left: 24px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.quote {
+  padding-left: var(--s-3);
+  border-left: 3px solid var(--line-strong);
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Acomodar --------------------------------------------------------------- */
+.sort {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 8px 10px 8px var(--s-3);
+}
+.short {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Lo principal, siempre a la mano. Al final de la página queda en el mismo lugar que pegado. */
+.dock {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: grid;
+  margin-bottom: calc(10px - var(--s-10));
+  gap: var(--s-2);
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.pairOf,
+.steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+
+/* Pegar varias ------------------------------------------------------------ */
+.paste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+@media (min-width: 768px) {
+  .paste {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+.how {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--s-3);
+}
+.how pre {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--mute-wash);
+  font-family: inherit;
+  font-size: var(--size-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.how ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.1em;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  list-style: disc;
+}
+.found > li {
+  display: flex;
+  gap: var(--s-3);
+  padding: 14px 0;
+}
+.found > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* Resultados -------------------------------------------------------------- */
+.missed {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+}
+.missed > strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.missed b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.missedEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+.missed details[open] {
+  flex-basis: 100%;
+}
+.missed summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.missed summary svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-soft);
+  transition: rotate var(--fast);
+}
+.missed [open] summary svg {
+  rotate: 180deg;
+}
+.missed details ul {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+}

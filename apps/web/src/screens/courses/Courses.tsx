@@ -1,10 +1,10 @@
 "use client";
 
-/** Los cursos que cada quien puede armar o ver: en qué va cada uno, quién lo lleva y qué le falta. */
+/** Los cursos que cada quien puede armar o ver: en qué va cada uno, cómo va su gente y qué le falta. */
 import { BookOpen, BookPlus, CircleCheck, Eye, SearchX } from "lucide-react";
 import type { CourseAdminRow, Page as PageOf } from "@/lib/contract";
 import { useApi } from "@/lib/data";
-import { agoText, listText, plural } from "@/lib/format";
+import { agoText, listText, numberText, plural } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { useQuery, useTitle } from "@/lib/router";
 import { can, isAdmin, useMe } from "@/lib/session";
@@ -40,7 +40,7 @@ export default function Courses() {
   const roomy = useMedia("(min-width: 768px)");
   const others = isAdmin(me) || can(me, "COURSES_ALL");
   // Publicar lo que armó otra persona pide los dos permisos.
-  const reviews = can(me, "COURSES_ALL", "COURSES_PUBLISH");
+  const reviews = can(me, "COURSES_ALL") && can(me, "COURSES_PUBLISH");
   const waiting = useApi<PageOf<CourseAdminRow>>(reviews && !status ? "/admin/courses" : null, { status: "IN_REVIEW", pageSize: 1 });
   const view = viewOf(status);
   useTitle(view?.title ?? "Cursos");
@@ -73,7 +73,7 @@ export default function Courses() {
     }
     return add ? (
       <Empty icon={BookOpen} title="Todavía no hay cursos" action={add}>
-        Aquí vas a ver los que armes, quién los lleva y qué les falta para publicarse.
+        Aquí vas a ver los que armes, cómo va su gente y qué les falta para publicarse.
       </Empty>
     ) : (
       <Empty icon={BookOpen} title="Todavía no impartes ningún curso">
@@ -84,7 +84,7 @@ export default function Courses() {
 
   return (
     <Page width="wide">
-      <PageHeader title={view?.title ?? "Cursos"} lead={view?.lead ?? "En qué va cada uno, quién lo lleva y qué le falta."} actions={add} />
+      <PageHeader title={view?.title ?? "Cursos"} lead={view?.lead ?? "En qué va cada uno, cómo va su gente y qué le falta para publicarse."} actions={add} />
       <Waiting page={waiting.data} onAll={() => setQuery({ ...NO_FILTERS, search: "", status: "IN_REVIEW" }, { push: true })} />
       <Filters
         search={{ value: search, onChange: (next) => setQuery({ search: next }), label: "Buscar curso", placeholder: roomy ? "Curso, instructor o servicio" : "Buscar curso" }}
@@ -190,11 +190,7 @@ function Rows({ rows, others }: { rows: CourseAdminRow[]; others: boolean }) {
           )
         },
         ...(others ? [{ key: "teacher", title: "Instructor", cell: (course: CourseAdminRow) => course.teacher?.name ?? <Soft>Sin instructor</Soft> }] : []),
-        {
-          key: "people",
-          title: "Quién lo lleva",
-          cell: (course) => (course.people > 0 ? plural(course.people, "persona", "personas") : <Soft>Nadie</Soft>)
-        },
+        { key: "people", title: "Personas", right: true, cell: (course) => (course.people > 0 ? numberText(course.people) : <Soft>Nadie</Soft>) },
         {
           key: "compliance",
           title: "Cumplimiento",

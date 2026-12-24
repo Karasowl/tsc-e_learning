@@ -1,0 +1,28 @@
+/* El asistente de curso nuevo. */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.question {
+  color: var(--text-strong);
+  font-size: var(--size-xl);
+  line-height: 1.25;
+}
+.question:focus {
+  outline: none;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 639px) {
+  .foot > div {
+    flex: 1;
+  }
+  .foot button {
+    flex: 1;
+  }
+}

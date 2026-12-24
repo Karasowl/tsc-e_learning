@@ -17,14 +17,11 @@ export const THE_COURSE: Record<CourseKind, string> = { COURSE: "el curso", SITE
 
 export const pendingText = (count: number) => `${count === 1 ? "Falta" : "Faltan"} ${plural(count, "cosa", "cosas")} para publicarlo`;
 
-/** Las que TSC confirmó. Se puede escribir otra. */
-export const SERVICE_LINES = ["Protección ejecutiva", "Custodia de mercancía", "Seguridad intramuros"];
-
 type Audience = CourseEditor["audience"];
 export const AUDIENCE: Record<Audience, ChoiceOption<Audience>> = {
   SELECTED: { value: "SELECTED", label: "A quien se le asigne", hint: "Tú o la administración escogen quién lo toma." },
   EVERYONE: { value: "EVERYONE", label: "A toda la empresa", hint: "Le llega solo a cada colaborador, también a los que entren después." },
-  SERVICE: { value: "SERVICE", label: "A la gente de un servicio", hint: "Le llega solo a quien trabaje en los servicios que lo piden." }
+  SERVICE: { value: "SERVICE", label: "A la gente de ciertos servicios", hint: "Le llega solo a quien trabaje en los servicios que lo pidan." }
 };
 
 type SurveyMode = CourseEditor["surveyMode"];
