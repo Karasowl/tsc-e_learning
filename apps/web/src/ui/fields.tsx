@@ -447,9 +447,14 @@ export function SearchField({
   className?: string;
 }) {
   const [text, setText] = useState(value);
+  const input = useRef<HTMLInputElement>(null);
   const sent = useRef(value);
   const latest = useRef(onChange);
   latest.current = onChange;
+  const clear = () => {
+    setText("");
+    input.current?.focus();
+  };
   useEffect(() => {
     if (value !== sent.current) {
       sent.current = value;
@@ -471,6 +476,7 @@ export function SearchField({
     <span className={cx(styles.box, styles.withIcon, text && styles.withEnd, className)} role="search">
       <Search className={styles.leading} aria-hidden />
       <input
+        ref={input}
         className={styles.input}
         type="search"
         enterKeyHint="search"
@@ -481,7 +487,7 @@ export function SearchField({
         onChange={(event) => setText(event.target.value)}
         {...(autoFocus ? { "data-autofocus": true, autoFocus } : {})}
       />
-      {text ? <IconButton className={styles.trailing} icon={X} label="Borrar búsqueda" onClick={() => setText("")} /> : null}
+      {text ? <IconButton className={styles.trailing} icon={X} label="Borrar búsqueda" onClick={clear} /> : null}
     </span>
   );
 }

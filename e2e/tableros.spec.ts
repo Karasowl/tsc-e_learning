@@ -65,7 +65,7 @@ test("quien acaba de ser nombrado ve por dónde empezar, y no entra a la bitáco
   await page.goto("/gestion/reportes");
   await settled(page);
   await expect(page.getByText("Todavía no hay cursos asignados")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Bajar en Excel" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Descargar en Excel" })).toBeDisabled();
 
   await page.goto("/gestion/bitacora");
   await expect(page.getByText("Tu cuenta no tiene acceso a esta parte")).toBeVisible();
@@ -121,7 +121,7 @@ test("el Excel trae lo mismo que se está viendo, y dos toques lo bajan una sola
   await expect(table.getByRole("link")).toHaveCount(1);
 
   const file = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Bajar en Excel" }).dblclick();
+  await page.getByRole("button", { name: "Descargar en Excel" }).dblclick();
   await file;
 
   // Abrir a la persona y volver no pierde los filtros. La ficha los quita.

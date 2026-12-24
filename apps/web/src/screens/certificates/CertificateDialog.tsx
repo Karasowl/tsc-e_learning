@@ -6,7 +6,7 @@ import { Ban, FilePlus2, Link2, Printer, UserRound } from "lucide-react";
 import type { CertificateRow, CertificatesPage } from "@/lib/contract";
 import { copyText } from "@/lib/copy";
 import { useApi } from "@/lib/data";
-import { dateLong, firstName, listText, percentText, plural } from "@/lib/format";
+import { dateLong, firstName, hoursText, listText, percentText } from "@/lib/format";
 import { can, useMe } from "@/lib/session";
 import { DownloadButton, ShareButton } from "@/parts/files";
 import { Button, Buttons, Callout, Dialog, Facts, Menu, Row, Stack } from "@/ui";
@@ -72,7 +72,7 @@ export function CertificateDialog({ of: opened, onOpen, onClose }: { of: Certifi
             ["Servicio", row.service?.name],
             ["Número de empleado", person.employeeCode ? <span className="mono">{person.employeeCode}</span> : null],
             ["Calificación", row.scorePercent === null ? null : percentText(row.scorePercent)],
-            ["Duración", row.hours ? plural(row.hours, "hora", "horas") : null],
+            ["Duración", row.hours ? hoursText(row.hours) : null],
             ["La firman", listText(row.signatories.map((item) => item.name), 4)]
           ]}
         />
@@ -80,7 +80,7 @@ export function CertificateDialog({ of: opened, onOpen, onClose }: { of: Certifi
           <Stack gap={2}>
             <Buttons>
               <DownloadButton path={`/certificates/${row.id}/pdf`} query={{ variant: "digital", download: 1 }}>
-                Bajar PDF firmado
+                Descargar PDF firmado
               </DownloadButton>
               <ShareButton path={`/certificates/${row.id}/pdf`} query={{ variant: "digital", download: 1 }}>
                 Mandar

@@ -37,7 +37,7 @@ export default function Training() {
         lead="Cómo va cada persona en cada curso. El Excel trae la lista completa con los filtros que pongas."
         actions={
           <DownloadButton variant="primary" icon={FileSpreadsheet} path="/reports/training/export.xlsx" query={filters} disabled={!report.data?.total}>
-            Bajar en Excel
+            Descargar en Excel
           </DownloadButton>
         }
       />
@@ -166,7 +166,7 @@ function Nobody({ query: { search, status, ...others }, onClear }: { query: Quer
         ) : null
       }
     >
-      Aquí vas a ver cómo va cada persona en cada curso, y lo vas a poder bajar en Excel.
+      Aquí vas a ver cómo va cada persona en cada curso, y lo vas a poder descargar en Excel.
     </Empty>
   );
 }

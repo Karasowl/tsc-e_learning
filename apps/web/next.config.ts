@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   devIndicators: false,
+  // Las fotos las entrega la API ya reducidas: el optimizador de Next no se usa y se queda apagado.
+  images: { unoptimized: true },
   env: { NEXT_PUBLIC_VERSION: VERSION },
   async headers() {
     return [

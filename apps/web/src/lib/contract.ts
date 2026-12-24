@@ -768,7 +768,6 @@ export type CourseCard = {
   daysLeft: number | null;
   accreditedUntil: IsoDate | null;
   scorePercent: number | null;
-  instructorName: string | null;
   serviceName: string | null;
   certificateId: string | null;
   /** Qué sigue, en una frase, y a dónde lleva el botón. */

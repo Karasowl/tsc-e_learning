@@ -7,6 +7,9 @@ export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** "media hora", "1 hora", "2.5 horas". */
+export const hoursText = (hours: number): string => (hours === 0.5 ? "media hora" : plural(hours, "hora", "horas"));
+
 /** "Bitácora, Rondines y Extintor". Con `max`, el resto se resume: "Bitácora, Rondines y 3 más". */
 export function listText(items: string[], max = Infinity): string {
   return items.length > max ? list.format([...items.slice(0, max), `${items.length - max} más`]) : list.format(items);

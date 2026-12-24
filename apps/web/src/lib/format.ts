@@ -128,6 +128,9 @@ export const numberText = (value: number) => NUMBER.format(value);
 /** "3 cursos", "1 curso". */
 export const plural = (count: number, one: string, many: string) => `${numberText(count)} ${count === 1 ? one : many}`;
 
+/** "media hora", "1 hora", "2.5 horas". */
+export const hoursText = (hours: number) => (hours === 0.5 ? "media hora" : plural(hours, "hora", "horas"));
+
 /** Nunca redondea a favor: 79.96 se queda en 79.9 y no en 80. */
 export function percentText(value: number | null | undefined): string {
   if (value === null || value === undefined) {

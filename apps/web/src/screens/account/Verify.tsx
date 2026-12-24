@@ -11,7 +11,7 @@ import type { ApiProblem } from "@/lib/api";
 import { whenBackOnline } from "@/lib/connection";
 import type { CertificateCheck } from "@/lib/contract";
 import { useApi, type Loadable } from "@/lib/data";
-import { dateLong, listText, plural } from "@/lib/format";
+import { dateLong, hoursText, listText } from "@/lib/format";
 import { navigate, useParams, useTitle } from "@/lib/router";
 import { Bones, Button, cx, Facts, TextField } from "@/ui";
 import { Door, DoorHead } from "./Door";
@@ -84,7 +84,7 @@ function Answer({ check, code }: { check: Loadable<CertificateCheck>; code: stri
             ["Emitida", dateLong(issuedAt)],
             [data.result === "VALID" ? "Vale hasta" : "Valió hasta", validUntil ? dateLong(validUntil) : "No caduca"],
             ["Folio", <span key="folio" className="mono">{folio}</span>],
-            ["Duración", hours ? plural(hours, "hora", "horas") : null]
+            ["Duración", hours ? hoursText(hours) : null]
           ]}
         />
         {topics.length > 0 ? <p>Temas: {listText(topics, 8)}.</p> : null}

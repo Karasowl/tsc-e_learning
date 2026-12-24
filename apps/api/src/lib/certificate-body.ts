@@ -6,7 +6,7 @@ import { rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { CENTER, HEIGHT, balance, drawLine, type CertificateFonts, type PrintableCertificate, type TextStyle } from "./certificate-sheet.js";
 import { fillTemplate } from "./certificate-template.js";
 import { INK, cleanText, fitSize } from "./pdf.js";
-import { percentText, plural } from "./text.js";
+import { hoursText, percentText, plural } from "./text.js";
 import { formatLongDate } from "./time.js";
 
 const GOLD = rgb(0.76, 0.54, 0.19);
@@ -118,7 +118,7 @@ const SMALLEST = 0.45;
 export function drawBody(page: PDFPage, fonts: CertificateFonts, item: PrintableCertificate, showScore: boolean) {
   const { snapshot } = item;
   const { regular, semibold, display } = fonts;
-  const hours = snapshot.hours === null ? null : plural(snapshot.hours, "hora", "horas");
+  const hours = snapshot.hours === null ? null : hoursText(snapshot.hours);
   const score = showScore && snapshot.scorePercent !== null ? percentText(snapshot.scorePercent) : null;
   const issued = formatLongDate(item.issuedAt);
   const values = {

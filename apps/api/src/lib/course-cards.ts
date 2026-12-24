@@ -43,7 +43,6 @@ const cardSelect = (userId: string) =>
     status: true,
     durationSec: true,
     thumbnailAsset: { select: assetLinkSelect },
-    teacher: { select: { displayName: true } },
     lessons: {
       orderBy: LESSON_ORDER,
       select: {
@@ -170,8 +169,7 @@ export async function learnerCourses(
       coverUrl: optionalAssetUrl(course.thumbnailAsset),
       lessonsTotal: facts.lessons.length,
       exams: facts.exams.length,
-      minutes: toMinutes(course.durationSec || course.lessons.reduce((sum, lesson) => sum + (lesson.durationSec ?? 0), 0)),
-      instructorName: course.teacher?.displayName ?? null
+      minutes: toMinutes(course.durationSec || course.lessons.reduce((sum, lesson) => sum + (lesson.durationSec ?? 0), 0))
     };
     if (!enrollment) {
       const step = previewStep(facts);

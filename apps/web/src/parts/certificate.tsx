@@ -2,7 +2,7 @@
 
 /** La constancia como se ve en pantalla: papel claro en los dos temas, igual que la impresa. */
 import type { CertificateCard } from "@/lib/contract";
-import { dateLong, listText, plural } from "@/lib/format";
+import { dateLong, hoursText, listText } from "@/lib/format";
 import { cx, Qr } from "@/ui";
 import { Shield } from "@/shell/brand";
 import styles from "./certificate.module.css";
@@ -34,7 +34,7 @@ export function CertificateFace({ of, verifyUrl, stamp }: { of: FaceData; verify
             <span>Constancia</span>
             {stamp ? <strong className={styles.stamp}>{stamp}</strong> : null}
           </p>
-          <p>Se otorga a</p>
+          <p>TSC Private Security Consulting otorga el presente diploma a</p>
           <h2>{of.personName}</h2>
           <p>por acreditar</p>
           <h3>{of.courseTitle}</h3>
@@ -46,7 +46,7 @@ export function CertificateFace({ of, verifyUrl, stamp }: { of: FaceData; verify
             {of.hours ? (
               <div>
                 <dt>Duración</dt>
-                <dd>{plural(of.hours, "hora", "horas")}</dd>
+                <dd>{hoursText(of.hours)}</dd>
               </div>
             ) : null}
             <div>

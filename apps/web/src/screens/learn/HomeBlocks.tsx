@@ -3,7 +3,7 @@
 /** Los bloques del inicio que van debajo de lo que sigue. El que no tiene nada que decir no sale. */
 import { useState } from "react";
 import { CalendarClock, CalendarX, CircleCheck, Flame, MapPin, Megaphone, RotateCcw, TriangleAlert, Video } from "lucide-react";
-import type { AnnouncementItem, CourseCard, LearnerHome, TrafficLight } from "@/lib/contract";
+import type { AnnouncementItem, CourseCard, LearnerHome } from "@/lib/contract";
 import { agoText, daysUntil, dueText, numberText, plural } from "@/lib/format";
 import { Link } from "@/lib/router";
 import { CourseTile } from "@/parts/course";
@@ -15,25 +15,34 @@ import { useRenew } from "./useRenew";
 import { dots } from "./words";
 import styles from "./home.module.css";
 
-/** El semáforo con palabras para la persona, no para quien la supervisa. */
-const LIGHT: Record<Exclude<TrafficLight, "NONE">, { label: string; tone: Tone; fill: FillTone; icon: typeof CircleCheck }> = {
-  GREEN: { label: "Vas bien", tone: "ok", fill: "ok", icon: CircleCheck },
-  YELLOW: { label: "Te falta poco", tone: "warn", fill: "warn", icon: TriangleAlert },
-  RED: { label: "Te falta avanzar", tone: "bad", fill: "bad", icon: TriangleAlert }
-};
+type Standing = { label: string; tone: Tone; fill: FillTone; icon: typeof CircleCheck };
 
-export function Progress({ summary: { assigned, accredited, light, overdue } }: { summary: LearnerHome["summary"] }) {
-  if (assigned === 0 || light === "NONE") {
+/**
+ * Cómo va, dicho para la persona. El semáforo de TSC mide cuánto falta por acreditar, y a quien le
+ * acaban de asignar sus cursos le saldría en rojo sin deber nada. Aquí el rojo es solo de lo vencido.
+ */
+function standing({ assigned, accredited, overdue }: LearnerHome["summary"]): Standing {
+  if (overdue > 0) {
+    return { label: "Ponte al día", tone: "bad", fill: "bad", icon: TriangleAlert };
+  }
+  return accredited >= assigned
+    ? { label: "Vas al corriente", tone: "ok", fill: "ok", icon: CircleCheck }
+    : { label: "Vas a tiempo", tone: "info", fill: "blue", icon: CalendarClock };
+}
+
+export function Progress({ summary }: { summary: LearnerHome["summary"] }) {
+  const { assigned, accredited, overdue } = summary;
+  if (assigned === 0) {
     return null;
   }
-  const { label, tone, fill, icon } = LIGHT[light];
+  const { label, tone, fill, icon } = standing(summary);
   return (
     <Card>
       <div className={styles.progress}>
         <div>
           <h2>Cursos al día</h2>
           <Pill tone={tone} icon={icon}>
-            {overdue > 0 && light === "RED" ? "Ponte al día" : label}
+            {label}
           </Pill>
         </div>
         <p className={styles.figure}>

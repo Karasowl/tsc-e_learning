@@ -36,10 +36,10 @@ export function SendReport({ report, onSaved }: { report: ClientReportDetail; on
               Compartir PDF
             </ShareButton>
             <DownloadButton path={`${file}.pdf`} name={`${title}.pdf`} variant={shares ? "secondary" : "primary"} wide icon={Download}>
-              Bajar PDF
+              Descargar PDF
             </DownloadButton>
             <DownloadButton path={`${file}.xlsx`} name={`${title}.xlsx`} wide icon={FileSpreadsheet}>
-              Bajar Excel
+              Descargar Excel
             </DownloadButton>
           </Stack>
           <Stack gap={3}>

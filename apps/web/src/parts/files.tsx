@@ -92,7 +92,7 @@ type ButtonLook = {
 /**
  * Baja un archivo y lo guarda.
  *
- *   <DownloadButton path="/reports/training/export.xlsx" query={filters}>Bajar en Excel</DownloadButton>
+ *   <DownloadButton path="/reports/training/export.xlsx" query={filters}>Descargar en Excel</DownloadButton>
  */
 export function DownloadButton({ children, variant, size, wide, icon = DownloadIcon, disabled, onDone, ...request }: FileRequest & ButtonLook & { onDone?: () => void }) {
   const get = useAction(() => fetchFile(request), {

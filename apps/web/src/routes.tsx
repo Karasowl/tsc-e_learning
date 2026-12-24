@@ -42,8 +42,6 @@ const staff = (path: string, title: string, load: Loader, allow: (me: Me) => boo
   route(path, title, "staff", load, (me) => isStaff(me) && allow(me));
 
 export const ROUTES: Route[] = [
-  route("/muestra", "Muestra", "either", () => import("./screens/dev/Muestra")),
-  route("/piezas", "Piezas", "either", () => import("./screens/dev/Piezas")),
   // Sin sesión
   route("/entrar", "Entrar", "public", () => import("./screens/account/Login")),
   route("/recuperar", "Recuperar acceso", "public", () => import("./screens/account/Recover")),

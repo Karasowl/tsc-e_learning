@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import type { CertificateCard, MyCertificates } from "@/lib/contract";
 import { useApi } from "@/lib/data";
-import { dateLong, listText, percentText, plural } from "@/lib/format";
+import { dateLong, hoursText, listText, percentText } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { useParams, useTitle } from "@/lib/router";
 import { can, useMe } from "@/lib/session";
@@ -95,7 +95,7 @@ function Details({ certificate }: { certificate: CertificateCard }) {
           ["Folio", <span key="folio" className="mono">{folio}</span>],
           until,
           ["Emitida", dateLong(issuedAt)],
-          ["Duración", hours ? plural(hours, "hora", "horas") : null],
+          ["Duración", hours ? hoursText(hours) : null],
           ["Calificación", scorePercent === null ? null : percentText(scorePercent)]
         ]}
       />

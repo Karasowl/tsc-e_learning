@@ -49,6 +49,7 @@ export function ProfileSignature() {
 }
 
 function SignatureDialog({ replaces, onClose }: { replaces: boolean; onClose: () => void }) {
+  const [drawn, setDrawn] = useState(false);
   const save = useAction((image: Blob) => upload<Me>("/me/signature", image), {
     inline: true,
     ok: "Firma guardada.",
@@ -62,10 +63,11 @@ function SignatureDialog({ replaces, onClose }: { replaces: boolean; onClose: ()
       open
       title="Dibuja tu firma"
       lead={`Hazla grande, como en papel.${replaces ? " Las constancias que ya se emitieron conservan la anterior." : ""}`}
+      dirty={drawn}
       onClose={onClose}
     >
       <div className={styles.draw}>
-        <SignaturePad busy={save.busy} onSave={(image) => void save.run(image)} />
+        <SignaturePad busy={save.busy} onDraw={setDrawn} onSave={(image) => void save.run(image)} />
         <Problem of={save.problem} />
       </div>
     </Dialog>

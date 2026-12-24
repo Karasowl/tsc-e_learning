@@ -3,7 +3,7 @@
 /** Cómo se presenta el curso, quién lo da, qué dice su constancia, y archivarlo o eliminarlo. */
 import type { CertificateTemplate, CourseEditor } from "@/lib/contract";
 import { useApi } from "@/lib/data";
-import { dateLong, numberText, plural } from "@/lib/format";
+import { dateLong, hoursText, numberText } from "@/lib/format";
 import { Card, DateField, Facts, Field, Grid, NumberField, RichEditor, RichText, Section, SelectField, Stack, TagsField, TextArea, TextField } from "@/ui";
 import { PART } from "./CourseChecklist";
 import { CourseCoverField } from "./CourseCoverField";
@@ -117,7 +117,7 @@ function SettingsFacts({ course }: { course: CourseEditor }) {
             items={[
               ["Tipo de servicio", course.serviceLine],
               ["Instructor", course.teacher?.name ?? "Todavía no tiene"],
-              ["Horas en su constancia", course.certificateHours ? plural(course.certificateHours, "hora", "horas") : null],
+              ["Horas en su constancia", course.certificateHours ? hoursText(course.certificateHours) : null],
               ["Diseño de su constancia", template?.name ?? (course.certificateEnabled ? "El de siempre" : null)],
               ["Visto bueno", approved],
               ["Versión", numberText(course.version)]

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cutText, listText, normalizePhone, percentText, plural, sentence, whatsappUrl } from "./text.js";
+import { cutText, hoursText, listText, normalizePhone, percentText, plural, sentence, whatsappUrl } from "./text.js";
 import { formatDateTime } from "./time.js";
 
 test("cuenta y enumera como se habla", () => {
@@ -8,6 +8,7 @@ test("cuenta y enumera como se habla", () => {
   assert.equal(plural(0, "persona", "personas"), "0 personas");
   assert.equal(listText(["Bitácora", "Rondines"]), "Bitácora y Rondines");
   assert.equal(listText(["A", "B", "C", "D"], 2), "A, B y 2 más");
+  assert.deepEqual([0.5, 1, 2.5].map(hoursText), ["media hora", "1 hora", "2.5 horas"]);
 });
 
 test("una frase que acaba en una hora no lleva dos puntos finales", () => {
