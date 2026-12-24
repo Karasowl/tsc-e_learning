@@ -4,6 +4,7 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
 import type { CourseDetail } from "@/lib/contract";
 import { Button } from "@/ui";
+import { asPreview } from "./progress";
 import { useRenew } from "./useRenew";
 import { GO_TO_PRIOR } from "./words";
 import styles from "./course.module.css";
@@ -21,7 +22,7 @@ export function CourseAction({ course, pinned }: { course: CourseDetail; pinned?
         {label}
       </Button>
     ) : (
-      <Button variant="primary" size="lg" wide iconEnd={ArrowRight} href={href}>
+      <Button variant="primary" size="lg" wide iconEnd={ArrowRight} href={asPreview(href, course.preview)}>
         {kind === "CLOSED" ? GO_TO_PRIOR : label}
       </Button>
     );

@@ -288,12 +288,14 @@ export function QuestionResult({
       <dl>
         <div>
           <dt>{mine ? "Contestaste" : "Contestó"}</dt>
-          <dd>{given || "Sin contestar"}</dd>
+          <dd>{given ? <Lines of={given} /> : "Sin contestar"}</dd>
         </div>
         {!correct && expected ? (
           <div className={styles.expected}>
             <dt>Lo correcto</dt>
-            <dd>{expected}</dd>
+            <dd>
+              <Lines of={expected} />
+            </dd>
           </div>
         ) : null}
       </dl>
@@ -304,5 +306,19 @@ export function QuestionResult({
         </p>
       ) : null}
     </article>
+  );
+}
+
+/** Varias respuestas vienen una por renglón. */
+function Lines({ of }: { of: string }) {
+  const lines = of.split("\n");
+  return lines.length > 1 ? (
+    <ul>
+      {lines.map((line, index) => (
+        <li key={index}>{line}</li>
+      ))}
+    </ul>
+  ) : (
+    of
   );
 }

@@ -100,6 +100,7 @@ export default function Courses() {
           options={[
             { value: "PUBLISHED", label: "Publicados" },
             { value: "DRAFT", label: "En borrador" },
+            { value: "RETURNED", label: "Con comentarios" },
             { value: "IN_REVIEW", label: "En revisión" },
             { value: "ARCHIVED", label: "Archivados" }
           ]}

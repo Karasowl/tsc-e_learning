@@ -6,7 +6,7 @@ import { useOnline } from "@/lib/connection";
 import type { CourseDetail, LessonDetail } from "@/lib/contract";
 import { goBack, Link } from "@/lib/router";
 import { IconButton, StepsMeter } from "@/ui";
-import { lessonsOf } from "./progress";
+import { coursePath, lessonsOf, usePreview } from "./progress";
 import styles from "./lesson.module.css";
 
 export function LessonHead({
@@ -21,14 +21,15 @@ export function LessonHead({
   lessonId: string;
 }) {
   const online = useOnline();
+  const sheet = coursePath(courseId, usePreview());
   const lessons = course ? lessonsOf(course) : [];
   const position = lessons.findIndex((item) => item.id === lessonId) + 1 || lesson?.position;
   const total = lessons.length || lesson?.total;
   return (
     <header className={styles.head}>
       <div className={styles.headRow}>
-        <IconButton icon={ArrowLeft} label="Regresar" onClick={() => goBack(`/cursos/${courseId}`)} />
-        <Link href={`/cursos/${courseId}`} replace className={styles.course}>
+        <IconButton icon={ArrowLeft} label="Regresar" onClick={() => goBack(sheet)} />
+        <Link href={sheet} replace className={styles.course}>
           <strong>{course?.title ?? lesson?.course.title ?? "Curso"}</strong>
           {position && total ? (
             <span>

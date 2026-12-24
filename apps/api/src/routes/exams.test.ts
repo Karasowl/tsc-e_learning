@@ -292,8 +292,14 @@ if (app) {
     await app.enroll(teacher.id, course.id);
     assert.equal((await api.post(attempts, { quizId: quiz.id })).body.code, "LOCKED_LESSONS", "ser instructor no quita candados");
     await app.prisma.lessonProgress.create({ data: { userId: teacher.id, lessonId: course.lessonIds[0]!, completedAt: new Date() } });
+    const asks = async (query = "") => {
+      const { body } = await api.get(`/quizzes/${quiz.id}/intro${query}`);
+      return [body.preview, body.state];
+    };
+    assert.deepEqual([await asks(), await asks("?preview=1")], [[false, "READY"], [true, "READY"]]);
     const real = await open(teacher, quiz.id);
     assert.equal(real.preview, false);
+    assert.deepEqual(await asks("?preview=1"), [false, "IN_PROGRESS"], "primero termina el de verdad");
     assert.equal((await submit(teacher, real.id)).state, "REINFORCEMENT");
   });
 }

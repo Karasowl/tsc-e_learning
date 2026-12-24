@@ -18,6 +18,7 @@ import {
 } from "../lib/course-life.js";
 import { savePrerequisites, updateCourse } from "../lib/course-settings.js";
 import { TITLE_MAX, addLesson, addModule, changeLesson, removeLesson, removeModule, saveOrder } from "../lib/course-structure.js";
+import { RETURNED } from "../lib/dashboard-tasks.js";
 import { dayField } from "../lib/day-input.js";
 import { blankToNull } from "../lib/fields.js";
 import { conflict, idParams, notFound, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
@@ -45,7 +46,7 @@ const audience = z.enum(["SELECTED", "EVERYONE", "SERVICE"]).exactOptional();
 
 const listQuery = pageQuery.extend({
   search,
-  status: z.enum(["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"]).optional(),
+  status: z.enum(["DRAFT", "RETURNED", "IN_REVIEW", "PUBLISHED", "ARCHIVED"]).optional(),
   kind: kind.optional(),
   teacherId: id.optional()
 });
@@ -122,7 +123,8 @@ export async function registerAuthoringRoutes(server: FastifyInstance) {
       where: {
         AND: [
           courseScope(auth),
-          { ...(status && { status }), ...(query.kind && { kind: query.kind }), ...(teacherId && { teacherId }) }
+          status === "RETURNED" ? RETURNED : status ? { status } : {},
+          { ...(query.kind && { kind: query.kind }), ...(teacherId && { teacherId }) }
         ]
       },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
@@ -216,6 +218,18 @@ export async function registerAuthoringRoutes(server: FastifyInstance) {
       await removeUnusedAssets([previous]);
       return courseEditor(auth, course.id);
     });
+  });
+
+  server.delete("/admin/courses/:id/cover", async (request): Promise<CourseEditor> => {
+    const auth = await authorizeStaff(request);
+    const course = parse(idParams, request.params);
+    const previous = await editCourse(auth, course.id, async (tx) => {
+      const { thumbnailAssetId } = await tx.course.findUniqueOrThrow({ where: course, select: { thumbnailAssetId: true } });
+      await tx.course.update({ where: course, data: { thumbnailAssetId: null } });
+      return thumbnailAssetId;
+    });
+    await removeUnusedAssets([previous]);
+    return courseEditor(auth, course.id);
   });
 
   server.put("/admin/courses/:id/prerequisites", async (request): Promise<CourseEditor> => {

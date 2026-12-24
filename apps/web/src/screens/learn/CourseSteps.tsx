@@ -5,7 +5,7 @@ import { ClipboardCheck, ClipboardList } from "lucide-react";
 import type { CourseDetail, ExamCard, SessionRow } from "@/lib/contract";
 import { dateLong, listText, minutesText, percentText, plural } from "@/lib/format";
 import { Card, IconTile, List, ListItem, Section } from "@/ui";
-import { isStopped, lessonSteps, type StepState } from "./progress";
+import { asPreview, isStopped, lessonSteps, type StepState } from "./progress";
 import { StepMark } from "./StepMark";
 import { dots, LESSON_KIND, sentence, whenText, whereText } from "./words";
 import styles from "./steps.module.css";
@@ -109,7 +109,7 @@ function Exam({ exam, course }: { exam: ExamCard; course: CourseDetail }) {
             )}
           </>
         }
-        href={ready ? `/examen/${exam.id}` : null}
+        href={ready ? asPreview(`/examen/${exam.id}`, course.preview) : null}
       />
       {exam.lastAttemptId ? (
         <ListItem

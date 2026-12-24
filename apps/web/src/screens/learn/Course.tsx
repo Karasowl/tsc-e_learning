@@ -17,13 +17,16 @@ import { CourseAction } from "./CourseAction";
 import { CourseNotice } from "./CourseNotice";
 import { CourseReview } from "./CourseReview";
 import { CourseSteps } from "./CourseSteps";
-import { isOff, isWithdrawn, useCourse } from "./progress";
+import { isOff, isWithdrawn, useCourse, usePreview } from "./progress";
 import { amountText, dots } from "./words";
 import styles from "./course.module.css";
 
 export default function Course() {
-  const { id } = useParams<"id">();
-  const course = useCourse(id);
+  return <CourseSheet {...useParams<"id">()} preview={usePreview()} />;
+}
+
+export function CourseSheet({ id, preview }: { id: string; preview: boolean }) {
+  const course = useCourse(id, { preview });
   useTitle(course.data?.title);
   return (
     <Page>

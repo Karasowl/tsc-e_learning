@@ -162,6 +162,9 @@ export const optionalText = (max = 500) =>
 /** `{ id }` que viene en la dirección. */
 export const idParams = z.object({ id: z.string().min(1).max(60) });
 
+/** `?preview=1`: verlo como quien apenas lo va a empezar. */
+export const previewQuery = z.object({ preview: z.enum(["0", "1"]).optional() });
+
 // ---------------------------------------------------------------------------
 // Listas por páginas
 // ---------------------------------------------------------------------------

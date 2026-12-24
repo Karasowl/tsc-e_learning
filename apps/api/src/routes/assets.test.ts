@@ -201,6 +201,10 @@ if (app) {
     const [first, second] = course.lessonIds as [string, string];
     const document = (await app.as(teacher).upload("/assets", { name: "Croquis.pdf", type: "application/pdf", bytes: PDF }, { lessonId: first })).body;
     await app.prisma.lesson.update({ where: { id: second }, data: { body: `<a href="/assets/${document.id}/file">Croquis</a>` } });
+    const renamed = await app.as(teacher).put(`/assets/${document.id}`, { title: "Croquis de la planta" });
+    assert.deepEqual([renamed.status, renamed.body.title], [200, "Croquis de la planta"]);
+    assert.equal((await app.as(teacher).put(`/assets/${document.id}`, { title: " " })).status, 400);
+    assert.ok((await app.as(other).put(`/assets/${document.id}`, { title: "Ajeno" })).status >= 403);
     assert.deepEqual((await app.as(teacher).delete(`/assets/${document.id}`)).body, { ok: true });
     assert.equal((await app.prisma.asset.findUniqueOrThrow({ where: { id: document.id } })).lessonId, null);
     assert.equal((await app.as(null).get(document.url)).status, 200);

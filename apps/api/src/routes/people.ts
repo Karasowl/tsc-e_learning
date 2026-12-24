@@ -14,7 +14,6 @@ import { emailField, employeeCodeField, phoneField } from "../lib/identity.js";
 import { importInput } from "../lib/people-import-plan.js";
 import { importPeople } from "../lib/people-import.js";
 import {
-  ROLE_LABEL,
   TRAINING_FILTERS,
   assertRolesAllowed,
   manageablePerson,
@@ -22,6 +21,7 @@ import {
   personRows,
   personRowSelect,
   roleSchema,
+  rolesText,
   sortRoles,
   trainingFilter,
   visiblePerson
@@ -151,11 +151,11 @@ export async function registerPeopleRoutes(server: FastifyInstance) {
     const emailSent = await trySendLink(data!, link, request.log);
     const service = data!.serviceAssignments[0]?.service;
     const place = service ? ` en ${serviceText(service)}` : "";
-    const staff = input.roles.filter((role) => role !== "STUDENT").map((role) => ROLE_LABEL[role]);
+    const staff = input.roles.filter((role) => role !== "STUDENT");
     await logAdminAction({
       actorId: auth.userId,
       action: "USER_CREATED",
-      summary: `Dio de alta a ${input.name}${place}${staff.length > 0 ? ` como ${listText(staff)}` : ""}.`,
+      summary: `Dio de alta a ${input.name}${place}${staff.length > 0 ? ` con ${rolesText(staff)}` : ""}.`,
       targetType: "USER",
       targetId: personId,
       logger: request.log

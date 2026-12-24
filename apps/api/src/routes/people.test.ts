@@ -382,10 +382,10 @@ if (app) {
     assert.equal((await put(root, ["STUDENT"])).status, 200);
     assert.equal((await (await again()).get("/people")).status, 403);
     assert.deepEqual((await history(guard.id)).map((item) => item.summary), [
-      "Nombró a Rita Asciende Instructor. Antes era Colaborador.",
-      "Nombró a Rita Asciende Administrador. Antes era Instructor y Colaborador.",
-      "Le quitó a Rita Asciende el rol de Instructor. Antes era Instructor y Colaborador.",
-      "Le quitó a Rita Asciende el rol de Administrador. Antes era Administrador y Colaborador."
+      "Le dio a Rita Asciende el rol de Instructor. Antes tenía el rol de Colaborador.",
+      "Le dio a Rita Asciende el rol de Administración. Antes tenía los roles de Instructor y Colaborador.",
+      "Le quitó a Rita Asciende el rol de Instructor. Antes tenía los roles de Instructor y Colaborador.",
+      "Le quitó a Rita Asciende el rol de Administración. Antes tenía los roles de Administración y Colaborador."
     ]);
   });
 

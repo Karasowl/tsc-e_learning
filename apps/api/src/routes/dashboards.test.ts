@@ -146,6 +146,7 @@ if (app) {
       "emails-failed 1",
       "people-invited 1"
     ]);
+    assert.equal(tasks.find((task) => task.key === "courses-returned")!.href, `/gestion/cursos?status=RETURNED&teacherId=${admin.id}`);
     assert.deepEqual([...new Set(tasks.map((task) => task.tone))], ["RED", "YELLOW", "INFO"]);
     assert.deepEqual([compliance.assigned, compliance.accredited, compliance.percent, compliance.people], [7, 1, 14, 4]);
 

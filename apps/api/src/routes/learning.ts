@@ -17,7 +17,7 @@ import { closeExpiredAttempts } from "../lib/exam-closing.js";
 import { visibleStreak } from "../lib/gating.js";
 import { rankInfo, totalXp } from "../lib/gamification.js";
 import { holdEnrollment } from "../lib/hold-enrollment.js";
-import { conflict, forbidden, idParams, notFound, optionalText, parse } from "../lib/http.js";
+import { conflict, forbidden, idParams, notFound, optionalText, parse, previewQuery } from "../lib/http.js";
 import { byUrgency, homeNext } from "../lib/learner-home.js";
 import { examCards } from "../lib/learner-state.js";
 import { transaction, type Db } from "../lib/notify.js";
@@ -39,7 +39,7 @@ import {
 } from "../lib/views.js";
 
 const reviewInput = z.object({ rating: z.number().int().min(1).max(5), body: optionalText(1000) });
-const lessonQuery = z.object({ ahead: z.enum(["0", "1"]).optional() });
+const lessonQuery = previewQuery.extend({ ahead: z.enum(["0", "1"]).optional() });
 
 const accessSelect = (userId: string) =>
   ({ ...courseSelect, teacherId: true, enrollments: { where: { userId }, select: { id: true } } }) satisfies Prisma.CourseSelect;
@@ -50,28 +50,35 @@ type CourseAccess = Prisma.CourseGetPayload<{ select: ReturnType<typeof accessSe
  * Lo abre quien lo tiene asignado y, en vista previa, el personal que lo imparte o que se lo
  * puede dar a su gente: hay que poder repasar una clase con quien reprobó. Para los demás no existe.
  */
-async function accessTo(auth: AuthContext, course: CourseAccess | undefined | null, message: string) {
-  if (!course || (course.enrollments.length === 0 && !canSeeCourseResults(auth, course) && !(await canGive(auth, course.id)))) {
+async function accessTo(auth: AuthContext, course: CourseAccess | undefined | null, asked: boolean, message: string) {
+  const enrolled = course ? course.enrollments.length > 0 : false;
+  const inside = course && (!enrolled || asked) ? canSeeCourseResults(auth, course) || (await canGive(auth, course.id)) : false;
+  if (!course || (!enrolled && !inside)) {
     throw notFound(message);
   }
-  return { course, preview: course.enrollments.length === 0 };
+  const preview = !enrolled || inside;
+  // Quien lo arma y también lo lleva ve la vista previa sin su propio avance.
+  return { course, preview, viewerId: enrolled && preview ? NOBODY : auth.userId };
 }
+
+/** Un id que nadie tiene: el curso sale como a quien apenas lo va a empezar. */
+const NOBODY = "vista-previa";
 
 async function canGive(auth: AuthContext, courseId: string): Promise<boolean> {
   return isStaff(auth) && (await getPrisma().course.count({ where: { AND: [{ id: courseId }, await givableCourses(auth)] } })) > 0;
 }
 
-async function courseAccess(auth: AuthContext, courseId: string) {
+async function courseAccess(auth: AuthContext, courseId: string, preview = false) {
   const course = await getPrisma().course.findUnique({ where: { id: courseId }, select: accessSelect(auth.userId) });
-  return accessTo(auth, course, "No encontramos ese curso en tu lista.");
+  return accessTo(auth, course, preview, "No encontramos ese curso en tu lista.");
 }
 
-async function lessonAccess(auth: AuthContext, lessonId: string) {
+async function lessonAccess(auth: AuthContext, lessonId: string, preview = false) {
   const lesson = await getPrisma().lesson.findUnique({
     where: { id: lessonId },
     select: { course: { select: accessSelect(auth.userId) } }
   });
-  return accessTo(auth, lesson?.course, "No encontramos esa clase. Regresa a tu curso.");
+  return accessTo(auth, lesson?.course, preview, "No encontramos esa clase. Regresa a tu curso.");
 }
 
 export async function registerLearningRoutes(server: FastifyInstance) {
@@ -129,8 +136,8 @@ export async function registerLearningRoutes(server: FastifyInstance) {
   server.get("/courses/:id", async (request): Promise<CourseDetail> => {
     const auth = await authenticate(request);
     const { id } = parse(idParams, request.params);
-    await courseAccess(auth, id);
-    return courseDetail(auth.userId, id, new Date());
+    const { viewerId } = await courseAccess(auth, id, parse(previewQuery, request.query).preview === "1");
+    return courseDetail(viewerId, id, new Date());
   });
 
   // No anota que la abrió: el teléfono pide las que siguen por adelantado, para que quien se
@@ -138,14 +145,13 @@ export async function registerLearningRoutes(server: FastifyInstance) {
   server.get("/lessons/:id", async (request): Promise<LessonDetail> => {
     const auth = await authenticate(request);
     const { id } = parse(idParams, request.params);
-    const { ahead } = parse(lessonQuery, request.query);
-    const { course, preview } = await lessonAccess(auth, id);
-    const { userId } = auth;
+    const query = parse(lessonQuery, request.query);
+    const { course, preview, viewerId: userId } = await lessonAccess(auth, id, query.preview === "1");
     const prisma = getPrisma();
     const { enrollment, stop, lessons } = await courseLessons(prisma, { userId, courseId: course.id });
     const index = lessons.findIndex((item) => item.id === id);
     const lesson = lessons[index]!;
-    if (lesson.lockReason && (stop || ahead !== "1")) {
+    if (lesson.lockReason && (stop || query.ahead !== "1")) {
       throw conflict(lesson.lockReason, "LOCKED");
     }
     const [content, exams] = await Promise.all([

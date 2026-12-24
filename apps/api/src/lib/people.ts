@@ -17,16 +17,20 @@ import {
 import { managedPersonScope, personScope } from "./scope.js";
 import { getSettings } from "./settings.js";
 import { accreditedWhere, trainingStatusWhere } from "./training-status.js";
+import { listText } from "./text.js";
 import { activeServicesSelect, currentService, isoOrNull, personRef, personSelect } from "./views.js";
 
 /** Del que más alcance tiene al que menos. */
 const ROLES: Role[] = ["SUPERADMIN", "ADMIN", "TEACHER", "STUDENT"];
-export const ROLE_LABEL: Record<Role, string> = {
-  SUPERADMIN: "Superadministrador",
-  ADMIN: "Administrador",
+const ROLE_LABEL: Record<Role, string> = {
+  SUPERADMIN: "Superadministración",
+  ADMIN: "Administración",
   TEACHER: "Instructor",
   STUDENT: "Colaborador"
 };
+/** "el rol de Instructor", "los roles de Instructor y Colaborador". */
+export const rolesText = (roles: Role[]): string =>
+  `${roles.length === 1 ? "el rol" : "los roles"} de ${listText(roles.map((role) => ROLE_LABEL[role]))}`;
 export const roleSchema = z.enum(["SUPERADMIN", "ADMIN", "TEACHER", "STUDENT"]);
 export const sortRoles = (roles: Role[]): Role[] => ROLES.filter((role) => roles.includes(role));
 export const rolesOf = (person: { roles: Array<{ role: Role }> }): Role[] => sortRoles(person.roles.map((entry) => entry.role));

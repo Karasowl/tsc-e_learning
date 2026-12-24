@@ -281,6 +281,9 @@ if (app) {
     assert.deepEqual(await titles("?search=eventos"), ["Atención a víctimas"]);
     assert.equal((await list("?search=nunez", admin)).total, 3);
     assert.deepEqual(await titles("?status=DRAFT"), ["Extintores básicos"]);
+    const returned = await app.course({ ...mine, ...draft, title: "Con comentarios", reviewNote: "Falta el examen" });
+    assert.deepEqual([await titles("?status=RETURNED"), (await titles("?status=DRAFT")).length], [["Con comentarios"], 2]);
+    await prisma.course.delete({ where: { id: returned.id } });
     assert.deepEqual(await titles("?kind=SITE_ORDERS"), []);
     assert.deepEqual(await titles(`?teacherId=${other.id}`, admin), ["Ajeno en borrador", "Ajeno"]);
     const page = await list("?page=2&pageSize=2");
@@ -470,6 +473,11 @@ if (app) {
     const bad = await api.upload(`/admin/courses/${course.id}/cover`, pdf("portada.pdf"));
     assert.equal(bad.status, 415);
     assert.match((await editor(teacher, course.id)).coverUrl!, new RegExp(second));
+    // Quitarla deja el curso sin portada y borra el archivo.
+    const removed = await api.delete(`/admin/courses/${course.id}/cover`);
+    assert.deepEqual([removed.status, removed.body.coverUrl], [200, null]);
+    assert.equal(await prisma.asset.count({ where: { id: second } }), 0);
+    assert.equal((await app.as(await newTeacher("Otra Persona")).delete(`/admin/courses/${course.id}/cover`)).status, 404);
   });
 
   test("los cursos previos no pueden dar la vuelta, y uno archivado deja de estorbar", async () => {

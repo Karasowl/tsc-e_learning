@@ -6,6 +6,7 @@ import type { AttemptRow, ReinforcementDetail } from "@/lib/contract";
 import { dateShort, dateTime, listText, percentText, plural, scoreText } from "@/lib/format";
 import { QuestionResult } from "@/parts/question";
 import { AttemptPill, Card, IconTile, List, ListItem, METHOD_LABEL, Section, Stack, TopicBars } from "@/ui";
+import { lessonPath } from "../learn/progress";
 import styles from "./operations.module.css";
 
 export function ReinforcementWork({ item, own }: { item: ReinforcementDetail; own: boolean }) {
@@ -42,7 +43,7 @@ export function ReinforcementWork({ item, own }: { item: ReinforcementDetail; ow
                     key={lesson.id}
                     start={<IconTile icon={BookOpen} tone="red" />}
                     title={lesson.title}
-                    href={`/cursos/${course.id}/clase/${lesson.id}`}
+                    href={lessonPath(course.id, lesson.id, !own)}
                   />
                 ))}
               </List>

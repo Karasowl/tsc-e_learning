@@ -125,21 +125,21 @@ function legacyValues(raw: string): string[] {
 const isTextType = (type: GradingQuestionType) => type === "SHORT_TEXT" || type === "FILL_IN_THE_BLANK" || type === "OPEN_ENDED";
 const shown = (option: RulesSnapshotOption) => withoutTags(option.label.trim() || option.value);
 const sorted = (question: RulesSnapshotQuestion) => [...question.options].sort((a, b) => a.position - b.position);
-const steps = (labels: string[]) => labels.map((label, index) => `${index + 1}. ${label}`).join(", ");
+const steps = (labels: string[]) => labels.map((label, index) => `${index + 1}. ${label}`).join("\n");
 
 function describeGiven(question: RulesSnapshotQuestion, given: Given): string {
   const byId = new Map(question.options.map((option) => [option.id, option]));
   if (isTextType(question.type)) {
-    return given.texts.some(Boolean) ? given.texts.map((text) => text || "(vacío)").join(", ") : (given.text ?? "");
+    return given.texts.some(Boolean) ? given.texts.map((text) => text || "(vacío)").join("\n") : (given.text ?? "");
   }
   if (question.type === "MATCHING") {
     return given.matches
       .filter((match) => byId.has(match.optionId))
       .map((match) => `${shown(byId.get(match.optionId)!)}: ${match.value}`)
-      .join(", ");
+      .join("\n");
   }
   const labels = given.selectedOptionIds.flatMap((id) => (byId.has(id) ? [shown(byId.get(id)!)] : []));
-  return question.type === "ORDERING" ? steps(labels) : labels.join(", ");
+  return question.type === "ORDERING" ? steps(labels) : labels.join("\n");
 }
 
 function describeExpected(question: RulesSnapshotQuestion): string {
@@ -151,17 +151,17 @@ function describeExpected(question: RulesSnapshotQuestion): string {
       return options
         .filter((option) => option.gapMatch)
         .map((option) => `${shown(option)}: ${option.gapMatch}`)
-        .join(", ");
+        .join("\n");
     case "SHORT_TEXT":
     case "FILL_IN_THE_BLANK":
     case "OPEN_ENDED": {
       const accepted = options.filter((option) => option.isCorrect);
-      return (accepted.length > 0 ? accepted : options).map((option) => withoutTags(option.value.trim() || option.label)).join(", ");
+      return (accepted.length > 0 ? accepted : options).map((option) => withoutTags(option.value.trim() || option.label)).join("\n");
     }
     default:
       return options
         .filter((option) => option.isCorrect)
         .map(shown)
-        .join(", ");
+        .join("\n");
   }
 }

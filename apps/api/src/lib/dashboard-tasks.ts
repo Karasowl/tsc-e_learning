@@ -15,7 +15,11 @@ import { daysUntil, endOfLocalDay, startOfLocalDay } from "./time.js";
 import { trainingStatusWhere, type TrainingStatus } from "./training-status.js";
 import { sessionScope } from "./training-sessions.js";
 
-type Task = Pick<TaskItem, "key" | "label" | "tone" | "href"> & {
+/** Regresados de revisión. En un borrador, la nota de revisión es la de quien lo regresó. */
+export const RETURNED = { status: "DRAFT", reviewNote: { not: null } } satisfies Prisma.CourseWhereInput;
+
+type Task = Pick<TaskItem, "key" | "label" | "tone"> & {
+  href: string | ((auth: AuthContext) => string);
   /** La puede resolver, y puede abrir la pantalla a la que lleva. */
   allow: (auth: AuthContext) => boolean;
   look: (auth: AuthContext, now: Date) => Promise<Pick<TaskItem, "count" | "detail">>;
@@ -170,11 +174,11 @@ const TASKS: Task[] = [
     key: "courses-returned",
     label: "Cursos con comentarios",
     tone: "YELLOW",
-    href: "/gestion/cursos?status=DRAFT",
+    // Quien ve los de todos llega solo a los suyos, que son los que se cuentan.
+    href: (auth) => `/gestion/cursos?status=RETURNED${isAdmin(auth) || can(auth, "COURSES_ALL") ? `&teacherId=${auth.userId}` : ""}`,
     allow: (auth) => can(auth, "COURSES_CREATE"),
     look: async (auth) => ({
-      // En un borrador, la nota de revisión es la de quien lo regresó.
-      count: await getPrisma().course.count({ where: { teacherId: auth.userId, status: "DRAFT", reviewNote: { not: null } } }),
+      count: await getPrisma().course.count({ where: { AND: [RETURNED, { teacherId: auth.userId }] } }),
       detail: "Te los regresaron de revisión. Corrígelos y vuelve a mandarlos."
     })
   },
@@ -223,7 +227,7 @@ export async function dashboardTasks(auth: AuthContext, now: Date): Promise<Task
       key,
       label,
       tone,
-      href,
+      href: typeof href === "string" ? href : href(auth),
       ...(await look(auth, now))
     }))
   );

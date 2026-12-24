@@ -78,10 +78,12 @@ export async function assertOpen(attempt: AttemptAccess, now: Date): Promise<voi
 
 /**
  * Lo que se lee antes de tocar Comenzar. Al personal que no lo tiene asignado, o que lo
- * está armando, se le ofrece en vista previa.
+ * está armando, se le ofrece en vista previa. Quien también lo lleva la tiene que pedir, y solo
+ * si no dejó empezado el de verdad.
  */
-export async function examIntro(auth: AuthContext, quizId: string, now: Date): Promise<ExamIntro> {
+export async function examIntro(auth: AuthContext, input: { quizId: string; preview: boolean }, now: Date): Promise<ExamIntro> {
   const prisma = getPrisma();
+  const { quizId } = input;
   const { userId } = auth;
   await closeExpiredAttempts(now, userId);
   const [quiz, assigned, person] = await Promise.all([
@@ -101,7 +103,8 @@ export async function examIntro(auth: AuthContext, quizId: string, now: Date): P
     throw notFound(NO_EXAM);
   }
   const real = assigned > 0 ? await examCard(prisma, { userId, quizId }) : null;
-  const card = real ?? (canSeeCourseResults(auth, quiz.course) ? await examCard(prisma, { userId, quizId, preview: true }) : null);
+  const tries = (real === null || (input.preview && real.state !== "IN_PROGRESS")) && canSeeCourseResults(auth, quiz.course);
+  const card = tries ? await examCard(prisma, { userId, quizId, preview: true }) : real;
   if (!card) {
     throw notFound(NO_EXAM);
   }
@@ -113,7 +116,7 @@ export async function examIntro(auth: AuthContext, quizId: string, now: Date): P
     topics: topics.filter((topic, index) => topics.findIndex((other) => normalizeText(other) === normalizeText(topic)) === index),
     lockOnFail: quiz.lockOnFail,
     person: { ...personRef(person), employeeCode: person.employeeCode },
-    preview: real === null
+    preview: tries
   };
 }
 

@@ -244,6 +244,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.result dd ul {
+  display: grid;
+  gap: 4px;
+}
 .expected dd {
   color: var(--ok-text);
   font-weight: 600;

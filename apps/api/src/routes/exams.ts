@@ -7,7 +7,7 @@ import { assertOpen, examIntro, findAttempt, openAttempt, saveAnswers, serveAtte
 import { closeAttempt, isOver } from "../lib/exam-closing.js";
 import { examResult } from "../lib/exam-result.js";
 import { answersInput } from "../lib/exam-seal.js";
-import { forbidden, idParams, parse } from "../lib/http.js";
+import { forbidden, idParams, parse, previewQuery } from "../lib/http.js";
 
 const startInput = z.object({ quizId: z.string().min(1).max(60), preview: z.boolean().default(false) });
 /** Es una seña para quien revisa. Pasado cierto punto da igual cuántas fueron. */
@@ -21,7 +21,8 @@ export async function registerExamRoutes(server: FastifyInstance) {
   server.get("/quizzes/:id/intro", async (request): Promise<ExamIntro> => {
     const auth = await authenticate(request);
     const { id } = parse(idParams, request.params);
-    return examIntro(auth, id, new Date());
+    const { preview } = parse(previewQuery, request.query);
+    return examIntro(auth, { quizId: id, preview: preview === "1" }, new Date());
   });
 
   server.post("/quizzes/attempts", async (request, reply): Promise<ExamAttempt> => {

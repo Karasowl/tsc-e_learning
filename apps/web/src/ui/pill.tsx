@@ -219,7 +219,7 @@ export function CertificatePill({ of }: { of: Pick<CertificateCard, "status" | "
 export const ROLE_LABEL: Record<Role, string> = {
   SUPERADMIN: "Superadministración",
   ADMIN: "Administración",
-  TEACHER: "Instrucción",
+  TEACHER: "Instructor",
   STUDENT: "Colaborador"
 };
 

@@ -1,4 +1,4 @@
-/** Archivos de los cursos: subir, entregar y borrar. */
+/** Archivos de los cursos: subir, cambiar de nombre, entregar y borrar. */
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import path from "node:path";
@@ -20,10 +20,11 @@ import {
   uploadProgress,
   withUpload
 } from "../lib/uploads.js";
-import { fileLink } from "../lib/views.js";
+import { fileLink, fileSelect } from "../lib/views.js";
 
 const purposeSchema = z.enum(["cover", "inline", "question", "document"]);
 const uploadStart = z.object({ name: z.string().trim().min(1).max(255), sizeBytes: z.number().int().positive() });
+const renameInput = z.object({ title: z.string().trim().min(1, "Escribe el nombre del documento.").max(160) });
 const attachTo = z.object({ courseId: z.string().max(60).nullish(), lessonId: z.string().max(60).nullish() });
 
 /**
@@ -117,25 +118,21 @@ export async function registerAssetRoutes(server: FastifyInstance) {
   });
 
   // -------------------------------------------------------------------------
-  // Borrar y entregar
+  // Cambiar de nombre, borrar y entregar
   // -------------------------------------------------------------------------
+
+  server.put("/assets/:id", async (request): Promise<UploadedFile> => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    const { id } = parse(idParams, request.params);
+    const { title } = parse(renameInput, request.body);
+    await editableAsset(auth, id);
+    return fileLink(await getPrisma().asset.update({ where: { id }, data: { title }, select: fileSelect }));
+  });
 
   server.delete("/assets/:id", async (request) => {
     const auth = await authorize(request, "COURSES_CREATE");
     const { id } = parse(idParams, request.params);
-    const asset = await getPrisma().asset.findUnique({
-      where: { id },
-      select: { courseId: true, lessonId: true, uploadedById: true, lesson: { select: { courseId: true } } }
-    });
-    if (!asset) {
-      throw notFound("Ese archivo ya no existe.");
-    }
-    const courseId = asset.courseId ?? asset.lesson?.courseId ?? null;
-    if (courseId) {
-      await assertCanEditCourse(auth, courseId);
-    } else if (asset.uploadedById !== auth.userId && !isAdmin(auth)) {
-      throw forbidden("Solo puede borrarlo quien lo subió.");
-    }
+    const asset = await editableAsset(auth, id);
     if (asset.lessonId) {
       await getPrisma().asset.update({ where: { id }, data: { lessonId: null } });
     }
@@ -148,6 +145,24 @@ export async function registerAssetRoutes(server: FastifyInstance) {
   });
 
   server.get("/assets/:id/file", { compress: false }, async (request, reply) => sendAsset(request, reply));
+}
+
+/** El archivo, si quien pide lo puede cambiar: el de un curso, quien edita el curso. */
+async function editableAsset(auth: AuthContext, id: string) {
+  const asset = await getPrisma().asset.findUnique({
+    where: { id },
+    select: { courseId: true, lessonId: true, uploadedById: true, lesson: { select: { courseId: true } } }
+  });
+  if (!asset) {
+    throw notFound("Ese archivo ya no existe.");
+  }
+  const courseId = asset.courseId ?? asset.lesson?.courseId ?? null;
+  if (courseId) {
+    await assertCanEditCourse(auth, courseId);
+  } else if (asset.uploadedById !== auth.userId && !isAdmin(auth)) {
+    throw forbidden("Solo puede cambiarlo quien lo subió.");
+  }
+  return asset;
 }
 
 function isStream(body: unknown): body is Readable {

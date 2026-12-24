@@ -17,14 +17,15 @@ import { LessonBody } from "@/parts/lesson";
 import { Bones, Button, Dialog, Empty, ErrorState, Problem, toast } from "@/ui";
 import { LessonHead } from "./LessonHead";
 import { LessonIndex } from "./LessonIndex";
-import { afterLesson, isAfterAnother, isOff, isStopped, lessonPath, lessonsOf, useCourse, withDone } from "./progress";
+import { afterLesson, coursePath, isAfterAnother, isOff, isStopped, lessonPath, lessonsOf, useCourse, usePreview, withDone } from "./progress";
 import { GO_TO_PRIOR } from "./words";
 import styles from "./lesson.module.css";
 
 export default function Lesson() {
   const { id, lessonId } = useParams<"id" | "lessonId">();
-  const course = useCourse(id, lessonId);
-  const lesson = useApi<LessonDetail>(`/lessons/${lessonId}`);
+  const preview = usePreview();
+  const course = useCourse(id, { reading: lessonId, preview });
+  const lesson = useApi<LessonDetail>(`/lessons/${lessonId}`, preview ? { preview: 1 } : undefined);
   const wide = useMedia("(min-width: 1024px)");
   const { data } = lesson;
   const here = course.data && lessonsOf(course.data).find((item) => item.id === lessonId);
@@ -128,8 +129,8 @@ function Reading({
   const next = course
     ? afterLesson(course, lesson.id)
     : lesson.next
-      ? { href: lessonPath(courseId, lesson.next.id), label: "Siguiente" }
-      : { href: `/cursos/${courseId}`, label: "Regresar al curso" };
+      ? { href: lessonPath(courseId, lesson.next.id, lesson.preview), label: "Siguiente" }
+      : { href: coursePath(courseId, lesson.preview), label: "Regresar al curso" };
   const eyebrow = [lesson.moduleTitle, lesson.minutes ? minutesText(lesson.minutes) : null].filter(Boolean).join(" · ");
 
   return (
@@ -163,7 +164,7 @@ function Reading({
           </Button>
         )}
         {lesson.previous ? (
-          <Link href={lessonPath(courseId, lesson.previous.id)} replace className={styles.previous}>
+          <Link href={lessonPath(courseId, lesson.previous.id, lesson.preview)} replace className={styles.previous}>
             <ChevronLeft aria-hidden />
             Clase anterior
           </Link>
@@ -199,7 +200,7 @@ function Ascended({ rank, points, to, onContinue }: Ascent & { onContinue: () =>
 
 /** No se abre: qué falta y, si depende de la persona, un botón que lleva justo ahí. */
 function Closed({ courseId, course, reason }: { courseId: string; course: CourseDetail | undefined; reason: string | undefined }) {
-  const sheet = `/cursos/${courseId}`;
+  const sheet = coursePath(courseId, usePreview());
   const lessons = course ? lessonsOf(course) : [];
   const number = lessons.findIndex((lesson) => !lesson.done && !lesson.locked) + 1;
   const first = lessons[number - 1];
@@ -233,12 +234,13 @@ function Closed({ courseId, course, reason }: { courseId: string; course: Course
 }
 
 function Missing({ courseId, problem, retry, busy }: { courseId: string; problem: ApiProblem; retry: () => Promise<unknown>; busy: boolean }) {
+  const sheet = coursePath(courseId, usePreview());
   return problem.offline ? (
     <Empty
       icon={CloudOff}
       title="Esta clase no está guardada en tu teléfono"
       action={
-        <Button replace href={`/cursos/${courseId}`}>
+        <Button replace href={sheet}>
           Regresar al curso
         </Button>
       }
@@ -248,7 +250,7 @@ function Missing({ courseId, problem, retry, busy }: { courseId: string; problem
   ) : (
     <>
       <ErrorState problem={problem} onRetry={() => void retry()} busy={busy} />
-      <Button replace href={`/cursos/${courseId}`}>
+      <Button replace href={sheet}>
         Regresar al curso
       </Button>
     </>

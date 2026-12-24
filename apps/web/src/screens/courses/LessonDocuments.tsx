@@ -1,12 +1,13 @@
 "use client";
 
 /** Los documentos que acompañan a la clase. Se suben uno tras otro. */
-import { X } from "lucide-react";
+import { SquarePen, X } from "lucide-react";
 import { api, ApiProblem } from "@/lib/api";
 import type { FileLink } from "@/lib/contract";
 import { asProblem, useAction } from "@/lib/data";
 import { Files } from "@/parts/files";
-import { ACCEPT, Card, confirmAction, FileDrop, IconButton, Problem, Section, Stack } from "@/ui";
+import { ACCEPT, askText, Card, confirmAction, FileDrop, IconButton, Problem, Section, Stack } from "@/ui";
+import { TITLE_MAX } from "./course-words";
 import type { LessonEditing } from "./lesson-editing";
 import type { Track } from "./uploads";
 import { UploadProgress } from "./UploadProgress";
@@ -32,6 +33,13 @@ export function LessonDocuments({ editing: { lesson, reload }, track }: { editin
     },
     { inline: true }
   );
+  const rename = useAction(async (file: FileLink) => {
+    const title = await askText({ title: "Cambiar el nombre del documento", label: "Nombre", initial: file.title, maxLength: TITLE_MAX, confirm: "Cambiar nombre" });
+    if (title && title !== file.title) {
+      await api.put(`/assets/${file.id}`, { title });
+      await reload();
+    }
+  });
   const remove = useAction(async (file: FileLink) => {
     const sure = await confirmAction({
       title: `¿Quitar ${file.title}?`,
@@ -51,7 +59,12 @@ export function LessonDocuments({ editing: { lesson, reload }, track }: { editin
           {lesson.documents.length > 0 ? (
             <Files
               files={lesson.documents}
-              end={(file) => <IconButton icon={X} label={`Quitar ${file.title}`} disabled={remove.busy} onClick={() => void remove.run(file)} />}
+              end={(file) => (
+                <>
+                  <IconButton icon={SquarePen} label={`Cambiar el nombre de ${file.title}`} disabled={rename.busy} onClick={() => void rename.run(file)} />
+                  <IconButton icon={X} label={`Quitar ${file.title}`} disabled={remove.busy} onClick={() => void remove.run(file)} />
+                </>
+              )}
             />
           ) : null}
           {upload ? (

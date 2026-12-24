@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CircleAlert, CircleCheck, CloudOff, Info, Lock, RotateCw, SearchX, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ApiProblem } from "@/lib/api";
 import type { Loadable } from "@/lib/data";
+import { navigate } from "@/lib/router";
 import { Button } from "./button";
 import { cx } from "./cx";
 import styles from "./states.module.css";
@@ -65,6 +66,14 @@ export function ErrorState({ problem, onRetry, busy }: { problem: ApiProblem; on
         ? [Lock, "No tienes acceso"]
         : [CircleAlert, "No se pudo cargar"];
   const [Icon, title] = look;
+  // Con un filtro que no existe, pedir lo mismo otra vez falla igual.
+  if (problem.status === 400 && location.search) {
+    return (
+      <Empty icon={SearchX} title="Ese filtro no existe" action={<Button onClick={() => void navigate(location.pathname)}>Quitar filtros</Button>}>
+        La dirección que abriste trae un filtro que no reconocemos.
+      </Empty>
+    );
+  }
   return (
     <div className={styles.empty} role="alert">
       <Icon aria-hidden />

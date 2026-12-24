@@ -713,7 +713,9 @@ export type SessionDetail = SessionRow & {
 // GET    /me/home                                                → LearnerHome
 // GET    /me/courses                                             → CourseCard[]
 // GET    /courses/:id                                            → CourseDetail (el personal con acceso lo ve como vista previa)
+//          ?preview=1 en vista previa aunque quien lo pide también lo lleve
 // GET    /lessons/:id                                            → LessonDetail   409 LOCKED
+//          ?preview=1 igual que el curso
 //          ?ahead=1 también trae la que se abre al terminar las anteriores, para guardarla en el teléfono
 // POST   /lessons/:id/complete                                   → LessonCompleted  409 LOCKED
 // POST   /courses/:id/renew                                      → CourseDetail (cuando está por vencer o ya venció)
@@ -900,6 +902,7 @@ export type MyCertificates = { items: CertificateCard[]; external: ExternalCerti
 // 7. Examen
 // ===========================================================================
 // GET    /quizzes/:id/intro                                      → ExamIntro
+//          ?preview=1 para probarlo aunque también le toque. Si ya lo tiene empezado, sale el de verdad
 // POST   /quizzes/attempts   {quizId, preview?}                  → 201 ExamAttempt (si hay uno abierto regresa ese)
 //          409 con el estado como código: LOCKED_LESSONS, REINFORCEMENT...
 // GET    /quizzes/attempts/:id                                   → ExamAttempt   409 FINISHED
@@ -1005,6 +1008,7 @@ export type ResultQuestion = {
   prompt: string;
   topic: string | null;
   correct: boolean;
+  /** Si son varias respuestas, una por renglón. Igual en `expected`. */
   given: string;
   /** Solo con FULL. */
   expected: string | null;
@@ -1072,12 +1076,14 @@ export type SurveySummary = {
 // 9. Armar cursos
 // ===========================================================================
 // GET    /admin/courses ?search&status&kind&teacherId&page   [personal] → Page<CourseAdminRow>
+//          status=RETURNED: los borradores que regresaron de revisión con comentarios
 // GET    /admin/courses/options ?search&published=1&give=1   [personal] → CourseOption[]
 //          give=1: los que le puede asignar a alguien. A los suyos les suma todo lo publicado si tiene servicios a su cargo.
 // POST   /admin/courses      CourseCreateInput  [COURSES_CREATE]   → 201 CourseEditor
 // GET    /admin/courses/:id                     [personal]         → CourseEditor
 // PUT    /admin/courses/:id  CourseInput        [personal]         → CourseEditor
 // POST   /admin/courses/:id/cover multipart file  [personal] → CourseEditor
+// DELETE /admin/courses/:id/cover  [personal] → CourseEditor
 // POST   /admin/courses/:id/publish {seenAt?}   [COURSES_PUBLISH]  → CourseEditor (con sus exámenes)   409 INCOMPLETE (fields: lo que falta), CHANGED (lo cambiaron después de `seenAt`, el updatedAt que se leyó)
 // POST   /admin/courses/:id/request-review {note?}  [personal] → CourseEditor
 // POST   /admin/courses/:id/return {note}       [COURSES_PUBLISH]  → CourseEditor (regresa a borrador con comentario)
@@ -1118,6 +1124,7 @@ export type SurveySummary = {
 // PUT    /assets/uploads/:id?offset=N  application/octet-stream  [COURSES_CREATE] → {received}   409 OFFSET (pedir received y seguir)
 // POST   /assets/uploads/:id/finish {courseId?, lessonId?}  [COURSES_CREATE] → 201 UploadedFile
 // DELETE /assets/uploads/:id  [COURSES_CREATE] → Ok
+// PUT    /assets/:id {title}  [COURSES_CREATE] → UploadedFile
 // DELETE /assets/:id  [COURSES_CREATE] → Ok   409 IN_USE
 // GET    /assets/:id/file ?e&s&d=1  público si es imagen de curso, con firma lo demás. Acepta Range.
 

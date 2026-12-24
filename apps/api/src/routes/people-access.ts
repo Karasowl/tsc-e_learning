@@ -12,10 +12,9 @@ import { passwordChange, temporaryPassword } from "../lib/credentials.js";
 import { dayField } from "../lib/day-input.js";
 import { badRequest, conflict, forbidden, idParams, notFound, parse } from "../lib/http.js";
 import { transaction } from "../lib/notify.js";
-import { ROLE_LABEL, changeableRoles, manageablePerson, roleSchema, visiblePerson } from "../lib/people.js";
+import { changeableRoles, manageablePerson, roleSchema, rolesText, visiblePerson } from "../lib/people.js";
 import { replaceImage } from "../lib/person-images.js";
 import { personScope } from "../lib/scope.js";
-import { listText } from "../lib/text.js";
 import { endOfLocalDay } from "../lib/time.js";
 import { removeUnusedAssets, withUpload } from "../lib/uploads.js";
 import { externalCertificate, externalCertificateSelect } from "../lib/views.js";
@@ -70,13 +69,12 @@ export async function registerPeopleAccessRoutes(server: FastifyInstance) {
     }
     const { roles } = parse(z.object({ roles: z.array(roleSchema).min(1).max(4) }), request.body);
     const { added, removed, needsLink } = await setRoles(person.id, roles, { auth, now: new Date() });
-    const names = (list: typeof roles) => listText(list.map((role) => ROLE_LABEL[role]));
-    const before = `Antes era ${names(person.roles)}.`;
+    const before = `Antes tenía ${rolesText(person.roles)}.`;
     if (added.length > 0) {
-      await log(request, auth, "USER_ROLE_GRANTED", person.id, `Nombró a ${person.displayName} ${names(added)}. ${before}`);
+      await log(request, auth, "USER_ROLE_GRANTED", person.id, `Le dio a ${person.displayName} ${rolesText(added)}. ${before}`);
     }
     if (removed.length > 0) {
-      await log(request, auth, "USER_ROLE_REVOKED", person.id, `Le quitó a ${person.displayName} el rol de ${names(removed)}. ${before}`);
+      await log(request, auth, "USER_ROLE_REVOKED", person.id, `Le quitó a ${person.displayName} ${rolesText(removed)}. ${before}`);
     }
     return { ok: true, needsLink };
   });

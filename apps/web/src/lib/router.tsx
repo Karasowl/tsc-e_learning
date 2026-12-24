@@ -306,7 +306,12 @@ export function useQuery<T extends Record<string, string>>(
   const base = useRef(defaults).current;
   const values = useMemo(() => {
     const params = new URLSearchParams(search);
-    return Object.fromEntries(Object.entries(base).map(([key, value]) => [key, params.get(key) ?? value])) as T;
+    const read = (key: string) => {
+      const value = params.get(key);
+      // Una página que no es un número no lleva a ninguna parte.
+      return key === "page" && value !== null && !/^[1-9]\d{0,5}$/.test(value) ? null : value;
+    };
+    return Object.fromEntries(Object.entries(base).map(([key, value]) => [key, read(key) ?? value])) as T;
   }, [base, search]);
   const change = useCallback(
     (patch: Partial<T>, options: { push?: boolean } = {}) => {

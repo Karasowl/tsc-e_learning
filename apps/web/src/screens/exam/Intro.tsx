@@ -7,6 +7,7 @@
 import type { ExamIntro } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { useParams, useTitle } from "@/lib/router";
+import { usePreview } from "../learn/progress";
 import { Ready } from "./IntroReady";
 import { Closed, Resume } from "./IntroStates";
 import { useOpenSheet } from "./useOpenSheet";
@@ -14,7 +15,7 @@ import { Waiting } from "./Waiting";
 
 export default function Intro() {
   const { quizId } = useParams<"quizId">();
-  const intro = useApi<ExamIntro>(`/quizzes/${quizId}/intro`);
+  const intro = useApi<ExamIntro>(`/quizzes/${quizId}/intro`, usePreview() ? { preview: 1 } : undefined);
   const { sheet, attempt, fresh } = useOpenSheet(quizId, intro);
   useTitle(intro.data ? `Examen de ${intro.data.course.title}` : null);
 

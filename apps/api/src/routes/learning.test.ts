@@ -288,6 +288,15 @@ if (app) {
     assert.equal((await detail(laura, course.id)).preview, false);
     assert.equal((await app.as(laura).get(`/lessons/${second}`)).status, 409);
     assert.equal((await complete(laura, first)).body.xpDelta, 10);
+
+    // Si pide la vista previa, no sale su avance. A quien solo lo lleva no le cambia nada.
+    const seen = (await app.as(laura).get(`/courses/${course.id}?preview=1`)).body;
+    assert.deepEqual([seen.preview, seen.lessonsDone, seen.modules[0].lessons.map((lesson: { locked: boolean }) => lesson.locked)], [true, 0, [false, false]]);
+    assert.deepEqual([(await app.as(laura).get(`/lessons/${first}?preview=1`)).body].map((lesson) => [lesson.preview, lesson.done]), [[true, false]]);
+    const rita = await app.user();
+    await app.enroll(rita.id, course.id);
+    assert.equal((await app.as(rita).get(`/courses/${course.id}?preview=1`)).body.preview, false);
+    assert.equal((await app.as(rita).get(`/lessons/${second}?preview=1`)).status, 409);
   });
 
   test("el inicio pone primero lo que corre prisa y dice quién lo va a reforzar", async () => {

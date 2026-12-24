@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { upload } from "@/lib/api";
+import { api, upload } from "@/lib/api";
 import type { CourseEditor } from "@/lib/contract";
 import { useAction } from "@/lib/data";
 import { Card, ImageField, Problem, Section, Stack, toast } from "@/ui";
@@ -24,6 +24,13 @@ export function CourseCoverField({ editing: { course, path, show } }: { editing:
       }
     }
   );
+  const remove = useAction(() => api.delete<CourseEditor>(`${path}/cover`), {
+    inline: true,
+    onDone: (next) => {
+      show(next);
+      toast.ok("Portada quitada");
+    }
+  });
   return (
     <Section id={PART.cover} title="Portada" lead="La foto que sale en la lista de cursos. Se ve mejor acostada y sin letras.">
       <Card>
@@ -35,11 +42,13 @@ export function CourseCoverField({ editing: { course, path, show } }: { editing:
               pickLabel="Subir portada"
               changeLabel="Cambiar portada"
               busy={save.busy}
+              disabled={remove.busy}
               progress={progress}
               onPick={(file) => void save.run(file)}
+              onRemove={() => void remove.run()}
             />
           </div>
-          <Problem of={save.problem} />
+          <Problem of={save.problem ?? remove.problem} />
         </Stack>
       </Card>
     </Section>

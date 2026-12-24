@@ -13,6 +13,7 @@ import { useParams, useTitle } from "@/lib/router";
 import { can, useMe } from "@/lib/session";
 import { homeOf } from "@/routes";
 import { BackLink, Button, Callout, Page, Split, Stack } from "@/ui";
+import { asPreview } from "../learn/progress";
 import { Panel } from "./Panel";
 import { Answers, Lessons, lessonsFor, type Shown, Topics } from "./ResultDetails";
 import { NextStep } from "./ResultNext";
@@ -125,7 +126,7 @@ function Theirs({ result }: { result: ExamResult }) {
       <BackLink href={preview ? `/gestion/examenes/${quizId}` : (file ?? "/gestion")} label="Regresar" />
       <Stack gap={8}>
         {preview ? (
-          <Callout title="Vista previa" action={<Button href={`/examen/${quizId}`}>Probar otra vez</Button>}>
+          <Callout title="Vista previa" action={<Button href={asPreview(`/examen/${quizId}`, true)}>Probar otra vez</Button>}>
             Este intento no cuenta ni deja constancia.
           </Callout>
         ) : null}

@@ -9,6 +9,7 @@ import { useOnline } from "@/lib/connection";
 import type { CourseCard, CourseDetail, ExamCard, LessonItem } from "@/lib/contract";
 import { peek, useApi, warm, type Loadable } from "@/lib/data";
 import { usePendingLessons } from "@/lib/outbox";
+import { useQuery } from "@/lib/router";
 
 /** Lo tiene acreditado hoy, aunque ya lo pueda renovar. */
 export const isDone = ({ status }: CourseCard) => status === "COMPLETED";
@@ -24,7 +25,16 @@ export const isAfterAnother = ({ next, locked }: CourseCard) => next.kind === "C
 
 export const lessonsOf = (course: CourseDetail): LessonItem[] => course.modules.flatMap((module) => module.lessons);
 
-export const lessonPath = (courseId: string, lessonId: string) => `/cursos/${courseId}/clase/${lessonId}`;
+/**
+ * Con esta marca en la dirección, quien arma el curso lo ve como lo recibe su gente y sin su propio
+ * avance, aunque también lo lleve. Los enlaces de una vista previa siempre la llevan.
+ */
+export const PREVIEW = "?previa=1";
+export const usePreview = () => useQuery({ previa: "" })[0].previa === "1";
+export const asPreview = (href: string, preview: boolean | undefined) => (preview ? `${href}${PREVIEW}` : href);
+
+export const coursePath = (id: string, preview?: boolean) => asPreview(`/cursos/${id}`, preview);
+export const lessonPath = (courseId: string, lessonId: string, preview?: boolean) => asPreview(`/cursos/${courseId}/clase/${lessonId}`, preview);
 
 /** En pausa, sin publicar o a la espera de otro curso: nada se abre hasta que eso cambie. */
 export const isStopped = ({ next }: CourseDetail) => next.kind === "PAUSED" || next.kind === "CLOSED";
@@ -120,7 +130,7 @@ export function lessonSteps(course: CourseDetail): Array<{ id: string; title: st
       const state = lesson.done ? "done" : lesson.locked ? "closed" : lesson === now ? "now" : "open";
       // Si lo que está detenido es el curso, el motivo ya va arriba, una sola vez.
       const reason = state === "closed" && !isStopped(course) ? `Se abre al terminar la clase ${number - 1}` : null;
-      return { ...lesson, number, state, reason, href: lesson.locked ? null : lessonPath(course.id, lesson.id) };
+      return { ...lesson, number, state, reason, href: lesson.locked ? null : lessonPath(course.id, lesson.id, course.preview) };
     })
   }));
 }
@@ -136,18 +146,20 @@ export function afterLesson(course: CourseDetail, lessonId: string): { href: str
   const missing = course.preview || isStopped(course) ? undefined : lessons.find((lesson) => !lesson.done);
   const next = following && !following.locked ? following : missing;
   if (next) {
-    return { href: lessonPath(course.id, next.id), label: "Siguiente" };
+    return { href: lessonPath(course.id, next.id, course.preview), label: "Siguiente" };
   }
   const exam = readyExam(course);
-  return exam ? { href: `/examen/${exam.id}`, label: "Ir al examen" } : { href: `/cursos/${course.id}`, label: "Regresar al curso" };
+  return exam
+    ? { href: asPreview(`/examen/${exam.id}`, course.preview), label: "Ir al examen" }
+    : { href: coursePath(course.id, course.preview), label: "Regresar al curso" };
 }
 
 /**
  * La ficha del curso. De paso deja en el teléfono las clases que faltan, por si se va la señal.
  * `reading` es la que ya se está abriendo.
  */
-export function useCourse(id: string, reading?: string): Loadable<CourseDetail> {
-  const course = useApi<CourseDetail>(`/courses/${id}`);
+export function useCourse(id: string, { reading, preview }: { reading?: string; preview?: boolean } = {}): Loadable<CourseDetail> {
+  const course = useApi<CourseDetail>(`/courses/${id}`, preview ? { preview: 1 } : undefined);
   const finished = useFinished();
   const data = useMemo(() => course.data && withDone(course.data, finished), [course.data, finished]);
 
