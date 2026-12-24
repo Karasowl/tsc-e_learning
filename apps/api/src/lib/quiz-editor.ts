@@ -83,27 +83,36 @@ function questionEditor(question: QuestionData): QuestionEditor {
 }
 
 export async function quizEditor(auth: AuthContext, quizId: string): Promise<QuizEditor> {
-  const quiz = await getPrisma().quiz.findUnique({
-    where: { id: quizId },
-    select: {
-      id: true,
-      courseId: true,
-      title: true,
-      instructions: true,
-      status: true,
-      timeLimitSec: true,
-      passingScorePercent: true,
-      maxAttempts: true,
-      lockOnFail: true,
-      questionsOrder: true,
-      questionsPerAttempt: true,
-      feedbackMode: true,
-      hideTimeDisplay: true,
-      course: { select: { title: true, teacherId: true, status: true } },
-      questions: { where: { archivedAt: null }, orderBy: { position: "asc" }, select: questionSelect },
-      _count: { select: { attempts: { where: { preview: false, status: { not: "VOIDED" } } } } }
-    }
-  });
+  const prisma = getPrisma();
+  const [quiz, siblings] = await Promise.all([
+    prisma.quiz.findUnique({
+      where: { id: quizId },
+      select: {
+        id: true,
+        courseId: true,
+        title: true,
+        instructions: true,
+        status: true,
+        timeLimitSec: true,
+        passingScorePercent: true,
+        maxAttempts: true,
+        lockOnFail: true,
+        questionsOrder: true,
+        questionsPerAttempt: true,
+        feedbackMode: true,
+        hideTimeDisplay: true,
+        course: { select: { title: true, teacherId: true, status: true } },
+        questions: { where: { archivedAt: null }, orderBy: { position: "asc" }, select: questionSelect },
+        _count: { select: { attempts: { where: { preview: false, status: { not: "VOIDED" } } } } }
+      }
+    }),
+    // Un tema escrito igual en los exámenes del curso junta sus resultados.
+    prisma.question.findMany({
+      where: { archivedAt: null, topic: { not: null }, quiz: { status: { not: "ARCHIVED" }, course: { quizzes: { some: { id: quizId } } } } },
+      distinct: ["topic"],
+      select: { topic: true }
+    })
+  ]);
   if (!quiz || !canSeeCourseResults(auth, quiz.course)) {
     throw notFound("No encontramos ese examen.");
   }
@@ -124,7 +133,7 @@ export async function quizEditor(auth: AuthContext, quizId: string): Promise<Qui
     feedback: feedbackOf(quiz.feedbackMode),
     hideTimer: quiz.hideTimeDisplay,
     questions: quiz.questions.map(questionEditor),
-    topics: topicsIn(quiz.questions),
+    topics: topicsIn([...quiz.questions, ...siblings]),
     attempts: quiz._count.attempts,
     canEdit: canEditCourse(auth, quiz.course)
   };

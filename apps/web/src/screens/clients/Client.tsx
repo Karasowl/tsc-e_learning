@@ -6,7 +6,6 @@ import { api } from "@/lib/api";
 import type { ClientDetail, Ok } from "@/lib/contract";
 import { refresh, useAction, useApi } from "@/lib/data";
 import { dateBrief, listText, percentText, plural } from "@/lib/format";
-import { useMedia } from "@/lib/hooks";
 import { navigate, useParams, useTitle } from "@/lib/router";
 import { can, useMe } from "@/lib/session";
 import { ServiceItem } from "@/parts/rows";
@@ -33,7 +32,7 @@ import {
 } from "@/ui";
 import { ClientForm } from "./ClientForm";
 import styles from "./clients.module.css";
-import { ContactButtons, ReportItem } from "./pieces";
+import { ContactButtons, ReportItem, useBeside } from "./pieces";
 import { ServiceForm } from "./ServiceForm";
 import { phoneLinks, worstFirst } from "./words";
 
@@ -57,7 +56,7 @@ function ClientView({ client, onSaved }: { client: ClientDetail; onSaved: (clien
   const me = useMe();
   const manage = can(me, "CLIENTS_MANAGE");
   const prepares = can(me, "CLIENT_REPORTS");
-  const beside = useMedia("(min-width: 1024px)");
+  const beside = useBeside();
   const [open, setOpen] = useState<"data" | "service" | null>(null);
   const actions = useClientActions(client);
 
@@ -230,7 +229,7 @@ function ClientView({ client, onSaved }: { client: ClientDetail; onSaved: (clien
   );
 }
 
-/** Con espacio, el contacto va a un lado. En el teléfono ya salió arriba. */
+/** Con espacio, el contacto va a un lado. Si no, ya salió arriba. */
 const Beside = ({ on, side, children }: { on: boolean; side: ReactNode; children: ReactNode }) =>
   on ? (
     <Split side={side} sticky>
@@ -275,10 +274,8 @@ function useClientActions({ id, name, serviceList }: ClientDetail) {
   const activate = useAction(() => api.put<Ok>(`/clients/${id}/status`, { status: "ACTIVE" }), { ok: `${name} está activo otra vez`, onDone: done });
   const remove = useAction(() => api.delete<Ok>(`/clients/${id}`), {
     ok: `Se eliminó a ${name}`,
-    onDone: () => {
-      done();
-      void navigate("/gestion/clientes", { replace: true });
-    }
+    // Primero se sale: si no, esta pantalla volvería a pedir algo que ya no existe.
+    onDone: () => void navigate("/gestion/clientes", { replace: true }).then(done)
   });
   const active = serviceList.filter((service) => service.status === "ACTIVE");
   return {

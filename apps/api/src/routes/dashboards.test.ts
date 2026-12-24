@@ -205,6 +205,8 @@ if (app) {
     );
     const results = after.courses.find((row) => row.course.id === rounds.id)!;
     assert.deepEqual([results.compliance.percent, results.averageScore, results.failed], [50, 100, 1]);
+    // Va primero por sus reprobados, aunque otros cursos tengan peor cumplimiento.
+    assert.equal(after.courses[0], results);
     assert.deepEqual([after.usage.attemptsWeek, after.usage.certificatesMonth], [2, before.usage.certificatesMonth + 2]);
 
     // Una persona cuenta una vez, haga lo que haga: hace 10 días entró y hace 2 tomó una clase.
@@ -215,6 +217,10 @@ if (app) {
     await prisma.lessonProgress.create({ data: { userId: carla.id, lessonId: lesson!, lastSeenAt: at(-2) } });
     const studied = (await board<SuperadminDashboard>(root, "superadmin")).usage;
     assert.deepEqual([studied.activeWeek, studied.activeMonth], [entered.activeWeek + 1, entered.activeMonth]);
+    // Sin cuenta activa ya no cuenta: se dice "13 de 31 cuentas activas" y no pueden salir más que las que hay.
+    await prisma.user.update({ where: { id: carla.id }, data: { status: "DISABLED" } });
+    const left = (await board<SuperadminDashboard>(root, "superadmin")).usage;
+    assert.deepEqual([left.activeWeek, left.activeMonth], [entered.activeWeek, entered.activeMonth - 1]);
   });
 
   test("los meses se cortan a la medianoche de México, con los que están en cero", async () => {

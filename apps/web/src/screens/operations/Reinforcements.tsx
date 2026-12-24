@@ -83,7 +83,7 @@ export default function Reinforcements() {
         >
           <Stack gap={5}>
             <Filters
-              search={{ value: search, onChange: (next) => setQuery({ search: next }), label: "Buscar colaborador", placeholder: roomy ? "Nombre o número de empleado" : "Buscar" }}
+              search={{ value: search, onChange: (next) => setQuery({ search: next }), label: "Buscar colaborador", placeholder: roomy ? "Nombre o número" : "Buscar" }}
               active={active}
               onClear={() => setQuery({ courseId: "", serviceId: "" })}
             >

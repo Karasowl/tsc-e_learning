@@ -115,6 +115,10 @@ if (app) {
     assert.equal(finished.body.mimeType, "video/mp4");
     assert.equal(finished.body.sizeBytes, bytes.byteLength);
     assert.equal(await staging(), 0);
+    // La respuesta se pudo perder en el camino: pedirlo otra vez regresa el mismo, y solo a quien lo subió.
+    const again = await app.as(teacher).post(`/assets/uploads/${id}/finish`, { courseId: course.id });
+    assert.deepEqual([again.status, again.body.id], [201, finished.body.id]);
+    assert.equal((await app.as(other).post(`/assets/uploads/${id}/finish`, {})).status, 404);
 
     const slice = await app.server.inject({ method: "GET", url: finished.body.url, headers: { range: "bytes=4-11" } });
     assert.equal(slice.statusCode, 206);

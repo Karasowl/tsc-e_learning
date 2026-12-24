@@ -26,7 +26,8 @@ const FILL: Record<FillTone, string> = {
   mute: "var(--mute)"
 };
 const fill = (tone: FillTone) => ({ "--fill": FILL[tone] }) as CSSProperties;
-const LIGHT_FILL: Record<TrafficLight, FillTone> = { GREEN: "ok", YELLOW: "warn", RED: "bad", NONE: "mute" };
+/** El color de cada luz del semáforo en un medidor. */
+export const LIGHT_FILL: Record<TrafficLight, FillTone> = { GREEN: "ok", YELLOW: "warn", RED: "bad", NONE: "mute" };
 const clamp = (value: number) => Math.min(100, Math.max(0, value));
 
 // ---------------------------------------------------------------------------
@@ -358,7 +359,7 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
       ]}
       table={{
         head: ["Mes", "Acreditaciones", "Reprobados", "Personas"],
-        rows: months.map((month) => [monthName(month.month, true), month.accredited, month.failed, month.people])
+        rows: months.map((month) => [monthName(month.month, true), ...[month.accredited, month.failed, month.people].map(numberText)])
       }}
     >
       <div ref={element} className={styles.plot} style={{ height: HEIGHT }} onPointerLeave={() => setActive(null)}>
@@ -400,7 +401,7 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
                 height={plotHeight + PAD.bottom}
                 role="img"
                 tabIndex={0}
-                aria-label={`${monthName(month.month, true)}: ${month.accredited} acreditaciones, ${month.failed} exámenes reprobados`}
+                aria-label={`${monthName(month.month, true)}: ${numberText(month.accredited)} acreditaciones, ${numberText(month.failed)} exámenes reprobados`}
                 onPointerEnter={() => setActive(index)}
                 onFocus={() => setActive(index)}
                 onBlur={() => setActive(null)}
@@ -413,14 +414,14 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
             <strong>{monthName(current.month, true)}</strong>
             <div style={fill("blue")}>
               <i className={styles.key} />
-              Acreditaciones <b>{current.accredited}</b>
+              Acreditaciones <b>{numberText(current.accredited)}</b>
             </div>
             <div style={fill("coral")}>
               <i className={styles.key} />
-              Reprobados <b>{current.failed}</b>
+              Reprobados <b>{numberText(current.failed)}</b>
             </div>
             <div>
-              Personas <b>{current.people}</b>
+              Personas <b>{numberText(current.people)}</b>
             </div>
           </Tip>
         ) : null}

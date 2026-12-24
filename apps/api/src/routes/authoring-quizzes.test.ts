@@ -263,6 +263,44 @@ if (app) {
     assert.deepEqual(refused(await api.post(`/admin/quizzes/${quiz.id}/bulk`, { text: many, dryRun: false })), [409, "TOO_MANY"]);
   });
 
+  test("a un borrador entra también lo que falta corregir, en su lugar, y a uno publicado no", async () => {
+    const course = await app.course({ ...draft, teacherId: teacher.id });
+    const text = "1. ¿Qué es 10-4?\na) Enterado *\nb) Apoyo\n\n2. ¿Quién firma?\na) Ana\nb) Beto\n\n3. El radio se presta. R: Falso";
+    const paste = async (quizId: string): Promise<BulkQuestions> =>
+      (await api.post(`/admin/quizzes/${quizId}/bulk`, { text, dryRun: false, unfinished: true })).body;
+
+    const { id } = await app.quiz(course.id, { questions: 0, status: "DRAFT" });
+    const { added, quiz } = await paste(id);
+    assert.deepEqual([added, prompts(quiz!)], [3, ["¿Qué es 10-4?", "¿Quién firma?", "El radio se presta."]]);
+    assert.deepEqual(quiz!.questions.map((question) => question.problem), [null, "Marca cuál es la respuesta correcta.", null]);
+    assert.equal((await paste(id)).added, 0);
+
+    const published = await app.quiz(course.id, { questions: 1 });
+    assert.deepEqual(prompts((await paste(published.id)).quiz!), ["Pregunta 1", "¿Qué es 10-4?", "El radio se presta."]);
+  });
+
+  test("los temas que se sugieren son los de todos los exámenes del curso, sin los archivados", async () => {
+    const course = await app.course({ ...draft, teacherId: teacher.id });
+    const quiz = await app.quiz(course.id, { questions: 1, topics: ["Radio"] });
+    await app.quiz(course.id, { questions: 3, topics: ["radio", "Bitácora", "Accesos"], status: "DRAFT" });
+    await app.quiz(course.id, { questions: 1, topics: ["Armas"], status: "ARCHIVED" });
+    const elsewhere = await app.course({ ...draft, teacherId: teacher.id });
+    await app.quiz(elsewhere.id, { questions: 1, topics: ["Trato"] });
+    assert.deepEqual((await editor(quiz.id)).topics, ["Accesos", "Bitácora", "Radio"]);
+  });
+
+  test("al probar el examen salen siempre los últimos cambios", async () => {
+    const course = await app.course({ ...draft, teacherId: teacher.id });
+    const quiz = await app.quiz(course.id, { questions: 1, status: "DRAFT" });
+    const probe = async (): Promise<ExamAttempt> => (await api.post("/quizzes/attempts", { quizId: quiz.id, preview: true })).body;
+    const first = await probe();
+    assert.equal((await probe()).id, first.id, "sin cambios sigue donde iba");
+    await change({ id: quiz.questionIds[0]! }, { prompt: "¿Quién autoriza?" });
+    const second = await probe();
+    assert.notEqual(second.id, first.id);
+    assert.deepEqual([second.preview, second.questions.map((question) => question.prompt)], [true, ["¿Quién autoriza?"]]);
+  });
+
   test("quitar o cambiar una pregunta no toca a quien ya la contestó ni a quien la tiene enfrente", async () => {
     const course = await app.course({ lessons: 1, teacherId: teacher.id });
     const quiz = await app.quiz(course.id, { questions: 3 });

@@ -3,13 +3,15 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { JobProfile, Ok, ProfileReadiness } from "../contract.js";
+import type { AssignReach, JobProfile, Ok, ProfileReadiness } from "../contract.js";
+import { countReceivers } from "../lib/assign-courses.js";
 import { logAdminAction } from "../lib/audit.js";
 import { authorize, authorizeStaff } from "../lib/auth.js";
 import { syncInBatches, takeTurn } from "../lib/batches.js";
 import { changed, changesText } from "../lib/changes.js";
+import { activeCollaborators } from "../lib/collaborators.js";
 import { duplicate } from "../lib/fields.js";
-import { badRequest, conflict, idParams, notFound, optionalText, parse } from "../lib/http.js";
+import { badRequest, conflict, idList, idParams, notFound, optionalText, parse } from "../lib/http.js";
 import { transaction, type Db } from "../lib/notify.js";
 import { profileReadiness } from "../lib/profile-readiness.js";
 import { normalizeText } from "../lib/search.js";
@@ -34,6 +36,7 @@ const profileInput = z.object({
     .transform((ids) => [...new Set(ids)])
 });
 type ProfileInput = z.output<typeof profileInput>;
+const reachQuery = z.object({ courseIds: idList(100) });
 
 const profileSelect = {
   id: true,
@@ -234,5 +237,18 @@ export async function registerJobProfileRoutes(server: FastifyInstance) {
     // Un curso sin publicar todavía no lo puede tomar nadie.
     const courses = profile.courses.map(({ course }) => course).filter((course) => course.status === "PUBLISHED");
     return profileReadiness(auth, { id, level: profile.level, courses }, new Date());
+  });
+
+  /** Lo que hay que saber antes de pedirle un curso más a un puesto. */
+  server.get("/job-profiles/:id/reach", async (request): Promise<AssignReach> => {
+    await authorize(request, "CLIENTS_MANAGE");
+    const { id } = parse(idParams, request.params);
+    const { courseIds } = parse(reachQuery, request.query);
+    const [people, courses] = await Promise.all([
+      getPrisma().user.findMany({ where: { jobProfileId: id, ...activeCollaborators }, select: { id: true } }),
+      getPrisma().course.findMany({ where: { id: { in: courseIds }, status: "PUBLISHED" }, select: { id: true } })
+    ]);
+    const ids = (items: Array<{ id: string }>) => items.map((item) => item.id);
+    return { people: people.length, receive: await countReceivers(ids(people), ids(courses), new Date()) };
   });
 }

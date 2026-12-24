@@ -276,7 +276,9 @@
     flex: 1 1 280px;
     max-width: 420px;
   }
-  .toggle {
+  /* Sin buscador, el renglón se queda vacío y empujaría los filtros. */
+  .toggle,
+  .alone {
     display: none;
   }
   .inline {

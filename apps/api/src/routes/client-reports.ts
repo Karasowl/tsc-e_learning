@@ -23,7 +23,7 @@ import { transaction } from "../lib/notify.js";
 import { clientReportRow, clientReportSelect } from "../lib/rows.js";
 import { serviceScope } from "../lib/scope.js";
 import { listText, whatsappUrl } from "../lib/text.js";
-import { formatLongDate } from "../lib/time.js";
+import { formatLongDate, localDayKey } from "../lib/time.js";
 import { iso } from "../lib/views.js";
 
 const id = z.string().max(60);
@@ -119,6 +119,20 @@ const describe = (data: ClientReportData) =>
 const log = (request: FastifyRequest, auth: AuthContext, action: AuditActionName, reportId: string, summary: string) =>
   logAdminAction({ actorId: auth.userId, action, summary, targetType: "CLIENT_REPORT", targetId: reportId, logger: request.log });
 
+/** Qué día se mandó. Si no se dice, hoy. Nunca antes de que el reporte existiera. */
+function sentMoment(day: Date | undefined, createdAt: Date, now: Date): Date {
+  if (!day || localDayKey(day) === localDayKey(now)) {
+    return now;
+  }
+  if (day > now) {
+    throw badRequest("Ese día todavía no llega.", { on: "Elige hoy o un día anterior." });
+  }
+  if (localDayKey(day) < localDayKey(createdAt)) {
+    throw badRequest("Ese día el reporte todavía no existía.", { on: `Se hizo el ${formatLongDate(createdAt)}. Elige ese día o uno posterior.` });
+  }
+  return day < createdAt ? createdAt : day;
+}
+
 /** Dos toques al botón, o un reintento sin señal, en este tiempo son la misma petición. */
 const REPEAT_MS = 2 * 60_000;
 
@@ -202,24 +216,34 @@ export async function registerClientReportRoutes(server: FastifyInstance) {
   server.put("/client-reports/:id/sent", async (request): Promise<ClientReportDetail> => {
     const auth = await authorize(request, "CLIENT_REPORTS");
     const params = parse(idParams, request.params);
-    const { via } = parse(z.object({ via: z.string().trim().min(1).max(60) }), request.body);
+    const { via, on } = parse(z.object({ via: z.string().trim().min(1).max(60), on: fromDay.optional() }), request.body);
     const { row, data } = await findReport(auth, params.id);
-    const now = new Date();
+    const sentAt = sentMoment(on, row.createdAt, new Date());
+    // La fecha es la de la primera vez. Repetirlo solo corrige por dónde fue, o el día si se dice otro.
+    const moved = on !== undefined && row.sentAt !== null && localDayKey(sentAt) !== localDayKey(row.sentAt);
     const folios = (data.people ?? []).flatMap((person) => person.certificates.map((item) => item.folio));
     const { first, corrected } = await transaction(async (tx) => {
-      // La fecha es la de la primera vez. Repetirlo solo sirve para corregir por dónde fue.
-      const marked = await tx.clientReport.updateMany({ where: { id: row.id, sentAt: null }, data: { sentAt: now, sentVia: via } });
-      const fixed = await tx.clientReport.updateMany({ where: { id: row.id, sentVia: { not: via } }, data: { sentVia: via } });
-      if (marked.count > 0 && folios.length > 0) {
-        await tx.certificate.updateMany({ where: { folio: { in: folios }, clientSharedAt: null }, data: { clientSharedAt: now } });
+      const marked = await tx.clientReport.updateMany({ where: { id: row.id, sentAt: null }, data: { sentAt, sentVia: via } });
+      const fixed = await tx.clientReport.updateMany({
+        where: { id: row.id, OR: [{ sentVia: { not: via } }, ...(moved ? [{ sentAt: row.sentAt }] : [])] },
+        data: { sentVia: via, ...(moved ? { sentAt } : {}) }
+      });
+      if (folios.length > 0 && (marked.count > 0 || (moved && fixed.count > 0))) {
+        // Las que se compartieron con este reporte. Las que ya se habían compartido antes conservan su fecha.
+        await tx.certificate.updateMany({
+          where: { folio: { in: folios }, clientSharedAt: marked.count > 0 ? null : row.sentAt },
+          data: { clientSharedAt: sentAt }
+        });
       }
       return { first: marked.count > 0, corrected: fixed.count > 0 };
     });
     if (first) {
-      await log(request, auth, "CLIENT_REPORT_SENT", row.id, `Marcó como enviado por ${via} el reporte ${describe(data)}.`);
+      const summary = `Marcó como enviado por ${via} el ${formatLongDate(sentAt)} el reporte ${describe(data)}.`;
+      await log(request, auth, "CLIENT_REPORT_SENT", row.id, summary);
     } else if (corrected) {
-      const change = `antes ${row.sentVia ?? "sin anotar"}, ahora ${via}`;
-      await log(request, auth, "CLIENT_REPORT_SENT", row.id, `Corrigió por dónde se envió el reporte ${describe(data)}: ${change}.`);
+      const how = (by: string | null, date: Date | null) => `${by ?? "sin anotar"}${date && moved ? ` el ${formatLongDate(date)}` : ""}`;
+      const change = `antes ${how(row.sentVia, row.sentAt)}, ahora ${how(via, sentAt)}`;
+      await log(request, auth, "CLIENT_REPORT_SENT", row.id, `Corrigió cómo se envió el reporte ${describe(data)}: ${change}.`);
     }
     return toDetail(await findReport(auth, row.id));
   });

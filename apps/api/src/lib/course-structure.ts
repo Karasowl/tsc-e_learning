@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { LessonKind, Prisma } from "@prisma/client";
 import type { AuthContext } from "./auth.js";
-import { lessonContentSelect, lessonKind, secondsOf, type OpenedCourse } from "./course-editor.js";
+import { lessonContentSelect, lessonKind, secondsOf, textMark, type OpenedCourse } from "./course-editor.js";
 import { badRequest, conflict, notFound } from "./http.js";
 import type { Db } from "./notify.js";
 import { LAST_PLACE, numberLessons, sameItems, setOrder } from "./positions.js";
@@ -91,6 +91,7 @@ export type LessonChanges = {
   videoUrl?: string | null;
   videoAssetId?: string | null;
   minutes?: number | null;
+  textMark?: string;
 };
 
 /** La sección que pidieron o, si no dijeron, la última. */
@@ -201,9 +202,13 @@ export async function changeLesson(
   input: { courseId: string; lessonId: string; changes: LessonChanges }
 ): Promise<string | null> {
   const { courseId, lessonId, changes } = input;
-  const before = await tx.lesson.findUnique({ where: { id: lessonId }, select: { moduleId: true, videoAssetId: true } });
+  const before = await tx.lesson.findUnique({ where: { id: lessonId }, select: { moduleId: true, videoAssetId: true, body: true } });
   if (!before) {
     throw notFound("Esa clase ya no existe.");
+  }
+  // Abierta en dos ventanas, la segunda borraría lo que se escribió en la primera.
+  if (changes.body !== undefined && changes.textMark && changes.textMark !== textMark(before.body) && cleanHtml(changes.body) !== before.body) {
+    throw conflict("El texto de esta clase cambió en otra ventana. Escoge con cuál te quedas.", "OUTDATED");
   }
   const moduleId = changes.moduleId && (await sectionFor(tx, courseId, changes.moduleId));
   const after = await tx.lesson.update({

@@ -2,21 +2,28 @@
 import { getPrisma } from "@tsc-capacita/db";
 import type { PersonRef, ReinforcementDetail, ReinforcementRow } from "../contract.js";
 import { reviewAttempt } from "./attempt-review.js";
+import type { AuthContext } from "./auth.js";
 import { LESSON_ORDER } from "./course-lessons.js";
 import { webUrl } from "./email.js";
 import { staffToNotify, type Db } from "./notify.js";
 import type { ReinforcementMethod } from "./reinforcement.js";
+import { canSeeCourseResults } from "./scope.js";
 import { matchesSearch } from "./search.js";
 import { listText, sentence, whatsappUrl } from "./text.js";
 import { formatDateTime } from "./time.js";
-import { attemptRow, attemptSelect, iso, personRef, personSelect, reinforcementRows, reinforcementSelect } from "./views.js";
+import { attemptRow, attemptSelect, courseSelect, iso, personRef, personSelect, reinforcementRows, reinforcementSelect } from "./views.js";
 
 /** Quien llama ya comprobó que le toca verlo. */
-export async function reinforcementDetail(id: string, now: Date): Promise<ReinforcementDetail> {
+export async function reinforcementDetail(auth: AuthContext, id: string, now: Date): Promise<ReinforcementDetail> {
   const prisma = getPrisma();
-  const item = await prisma.reinforcement.findUniqueOrThrow({ where: { id }, select: reinforcementSelect });
+  const item = await prisma.reinforcement.findUniqueOrThrow({
+    where: { id },
+    select: { ...reinforcementSelect, course: { select: { ...courseSelect, teacherId: true } } }
+  });
   const { userId, quizId, attemptId } = item;
   const courseId = item.course.id;
+  // Aquí salen las respuestas correctas, y quien reprobó va a presentar ese mismo examen.
+  const hideAnswers = userId === auth.userId && !canSeeCourseResults(auth, item.course);
   const [rows, history, previous, review, lessons, assignees] = await Promise.all([
     reinforcementRows([item], now),
     prisma.quizAttempt.findMany({
@@ -31,7 +38,7 @@ export async function reinforcementDetail(id: string, now: Date): Promise<Reinfo
       take: 50,
       select: { id: true, createdAt: true, resolvedAt: true, method: true, notes: true, resolvedBy: { select: { displayName: true } } }
     }),
-    attemptId ? reviewAttempt(attemptId) : [],
+    attemptId && !hideAnswers ? reviewAttempt(attemptId) : [],
     prisma.lesson.findMany({
       where: { courseId },
       orderBy: LESSON_ORDER,

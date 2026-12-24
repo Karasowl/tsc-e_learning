@@ -66,6 +66,12 @@ if (app) {
     };
     assert.deepEqual([await active(guard.id), await active(placed.id)], [["Base", "Del sitio"], ["Del sitio"]]);
 
+    // Antes de guardar se sabe a cuántos les llega: Rosa ya tiene Base, y la suspendida no cuenta.
+    const reach = async (...ids: string[]) => (await app.as(admin).get(`/job-profiles/${profile.id}/reach?courseIds=${ids.join(",")}`)).body;
+    assert.deepEqual(await reach(base.id), { people: 1, receive: 0 });
+    assert.deepEqual(await reach(base.id, extra.id), { people: 1, receive: 1 });
+    assert.equal((await app.as(await app.user({ roles: ["TEACHER"] })).get(`/job-profiles/${profile.id}/reach`)).status, 403);
+
     const input = { name: "Rondinero nocturno", level: 5, courseIds: [extra.id, base.id] };
     const saved = await app.as(admin).put(`/job-profiles/${profile.id}`, input);
     assert.deepEqual([saved.status, saved.body.courses.map((item: { title: string }) => item.title)], [200, ["Extra", "Base"]]);
@@ -100,7 +106,8 @@ if (app) {
       return user;
     };
     await add("Ana Lista", lower.id, [[one.id, 80], [two.id, 80]]);
-    await add("Bruno Medio", lower.id, [[one.id, 85]]);
+    const middle = await add("Bruno Medio", lower.id, [[one.id, 85]]);
+    await app.enroll(middle.id, two.id);
     const best = await add("Carla Medio", target.id, [[one.id, 95]]);
     await add("Dora Nada", lower.id, []);
     await add("Elsa Lejana", far.id, [[one.id, 100], [two.id, 100]]);
@@ -115,7 +122,9 @@ if (app) {
       ["Bruno Medio", 1, 2, 85],
       ["Dora Nada", 0, 2, null]
     ]);
-    assert.deepEqual([rows[1]!.currentProfile, rows[1]!.serviceName, rows[1]!.missing.map((course) => course.title)], ["Escalón alto", "Caseta Sur", ["Dos"]]);
+    assert.deepEqual([rows[1]!.currentProfile, rows[1]!.serviceName], ["Escalón alto", "Caseta Sur"]);
+    const missing = (row: ProfileReadiness) => row.missing.map((course) => [course.title, course.assigned]);
+    assert.deepEqual(rows.slice(1, 3).map(missing), [[["Dos", false]], [["Dos", true]]]);
     assert.deepEqual((await people(teacher)).map((row) => row.name), ["Carla Medio"]);
 
     // Al primer nivel se llega sin tener puesto.

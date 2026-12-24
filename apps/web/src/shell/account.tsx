@@ -5,6 +5,7 @@ import type { Me } from "@/lib/contract";
 import { plural } from "@/lib/format";
 import { pendingLessons } from "@/lib/outbox";
 import { disablePush } from "@/lib/push";
+import { pendingMarkCount } from "@/lib/roll-call";
 import { closeSession, isStaff } from "@/lib/session";
 import { setLook, useLook } from "@/lib/theme";
 import { confirmAction } from "@/ui/dialog";
@@ -13,15 +14,20 @@ import { Avatar, PersonLine } from "@/ui/person";
 import { ROLE_LABEL } from "@/ui/pill";
 import styles from "./shell.module.css";
 
+/** "2 clases terminadas y 3 asistencias". Vacío si todo llegó. */
+export const unsent = (lessons: number, marks: number) =>
+  [lessons > 0 ? plural(lessons, "clase terminada", "clases terminadas") : "", marks > 0 ? plural(marks, "asistencia", "asistencias") : ""]
+    .filter(Boolean)
+    .join(" y ");
+
 /** Pregunta y sale. La raíz de la app lo lleva a la entrada. */
 export async function logOut() {
-  const waiting = pendingLessons().length;
+  const waiting = unsent(pendingLessons().length, pendingMarkCount());
   const sure = await confirmAction({
     title: "¿Salir de tu cuenta?",
-    body:
-      waiting > 0
-        ? `${plural(waiting, "clase que terminaste", "clases que terminaste")} sin señal todavía no se ha guardado. Se manda cuando vuelvas a entrar en este teléfono.`
-        : "Para volver a entrar vas a necesitar tu contraseña.",
+    body: waiting
+      ? `Falta mandar lo que hiciste sin señal: ${waiting}. Se manda cuando vuelvas a entrar en este teléfono.`
+      : "Para volver a entrar vas a necesitar tu contraseña.",
     confirm: "Salir"
   });
   if (!sure) {

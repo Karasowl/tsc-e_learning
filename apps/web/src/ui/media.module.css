@@ -53,6 +53,10 @@
   border-bottom: 1.5px solid #c3c9cd;
   pointer-events: none;
 }
+.tooSmall {
+  color: var(--bad-text);
+  font-weight: 500;
+}
 .padHint {
   position: absolute;
   inset: auto 0 16px;

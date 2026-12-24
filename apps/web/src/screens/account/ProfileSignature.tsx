@@ -27,7 +27,7 @@ export function ProfileSignature() {
     }
   };
   return (
-    <Section title="Tu firma" icon={Signature} lead="Sale en las constancias de los cursos que impartes y de la capacitación en sitio que das.">
+    <Section title="Tu firma" icon={Signature} lead="Sale en las constancias de los cursos y la capacitación que das.">
       <Card>
         <div className={styles.signature}>
           {url ? <img src={url} alt="Tu firma guardada" /> : <p>Todavía no la tienes. Mientras tanto, las constancias salen para firmarse a mano.</p>}

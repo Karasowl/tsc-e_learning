@@ -137,6 +137,8 @@ a.stat {
 /* Gráficas ----------------------------------------------------------------- */
 .card {
   display: grid;
+  /* Junto a otra más alta, lo que sobra queda abajo y no entre sus partes. */
+  align-content: start;
   gap: var(--s-3);
   min-width: 0;
   padding: var(--s-5);

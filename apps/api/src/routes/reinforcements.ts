@@ -101,7 +101,7 @@ export async function registerReinforcementRoutes(server: FastifyInstance) {
     const auth = await authorize(request, "TRAINING_RELEASE");
     const params = parse(idParams, request.params);
     await findCase(auth, params.id);
-    return reinforcementDetail(params.id, new Date());
+    return reinforcementDetail(auth, params.id, new Date());
   });
 
   server.put("/reinforcements/:id", async (request): Promise<ReinforcementDetail> => {
@@ -122,7 +122,7 @@ export async function registerReinforcementRoutes(server: FastifyInstance) {
         logger: request.log
       });
     }
-    return reinforcementDetail(params.id, now);
+    return reinforcementDetail(auth, params.id, now);
   });
 
   server.post("/reinforcements/:id/release", async (request): Promise<ReinforcementDetail> => {
@@ -157,7 +157,7 @@ export async function registerReinforcementRoutes(server: FastifyInstance) {
         throw resolvedError(current);
       }
     }
-    return reinforcementDetail(params.id, now);
+    return reinforcementDetail(auth, params.id, now);
   });
 
   server.post("/quizzes/:quizId/release", async (request): Promise<Ok> => {

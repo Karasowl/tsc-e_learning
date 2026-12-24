@@ -22,13 +22,14 @@ import {
   type LucideIcon
 } from "lucide-react";
 import type { ActivityItem, AttemptRow, CertificateCard, ReinforcementRow, ServiceRow, SessionRow, TaskItem } from "@/lib/contract";
-import { agoText, dateShort, dayKey, listText, percentText, plural, scoreText, timeText } from "@/lib/format";
+import { agoText, dateShort, dayKey, listText, numberText, percentText, plural, scoreText, timeText } from "@/lib/format";
 import {
   AttemptPill,
   Avatar,
   CertificatePill,
   cx,
   IconTile,
+  LIGHT_FILL,
   LightPill,
   List,
   ListItem,
@@ -37,7 +38,6 @@ import {
   ReinforcementPill,
   SessionPill,
   SiteOrdersPill,
-  type FillTone,
   type TileTone
 } from "@/ui";
 import styles from "./rows.module.css";
@@ -62,15 +62,15 @@ const TASK_ICON: Array<[RegExp, LucideIcon]> = [
 ];
 
 /** Lo que espera a que alguien haga algo, con cuántos son y a dónde ir. */
-export const TaskList = ({ tasks }: { tasks: TaskItem[] }) => (
-  <List label="Qué atender">
+export const TaskList = ({ tasks, label = "Qué atender" }: { tasks: TaskItem[]; label?: string }) => (
+  <List label={label}>
     {tasks.map((task) => (
       <ListItem
         key={task.key}
         start={<IconTile icon={TASK_ICON.find(([pattern]) => pattern.test(task.key))?.[1] ?? TriangleAlert} tone={TASK_TONE[task.tone]} />}
         title={task.label}
         detail={task.detail}
-        end={<span className={styles.count}>{task.count}</span>}
+        end={<span className={styles.count}>{numberText(task.count)}</span>}
         href={task.href}
       />
     ))}
@@ -171,8 +171,6 @@ export function ReinforcementItem({ row, hidePerson }: { row: ReinforcementRow; 
 // ---------------------------------------------------------------------------
 // Servicios
 // ---------------------------------------------------------------------------
-
-const LIGHT_FILL: Record<ServiceRow["compliance"]["light"], FillTone> = { GREEN: "ok", YELLOW: "warn", RED: "bad", NONE: "mute" };
 
 /** Un servicio con su semáforo y cuánta de su gente está lista. */
 export function ServiceItem({ service, hideClient }: { service: ServiceRow; hideClient?: boolean }) {

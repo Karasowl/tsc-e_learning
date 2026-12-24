@@ -157,6 +157,7 @@ export type MeInput = {
 // GET    /people  ?search&role&status&serviceId&clientId&jobProfileId&training=OVERDUE|REINFORCEMENT|READY|NONE&page
 //                                             [PEOPLE_VIEW]      → Page<PersonRow>
 // GET    /people/options ?search&serviceId&courseId&exclude=enrolled&role&limit   [personal] → PersonOption[]
+//        (role: de costumbre colaboradores. ANY busca entre todas las cuentas)
 // POST   /people             PersonInput      [PEOPLE_MANAGE]    → 201 PersonCreated   409 DUPLICATE (fields)
 // GET    /people/:id                          [PEOPLE_VIEW]      → PersonFile
 // PUT    /people/:id         PersonInput      [PEOPLE_MANAGE]    → PersonFile
@@ -278,14 +279,18 @@ export type ImportInput = {
 export type ImportResult = {
   created: number;
   updated: number;
+  /** Ya estaban igual: no hay nada que cambiarles. */
+  same: number;
   failed: number;
   rows: Array<{
     row: number;
     name: string;
-    result: "CREATED" | "UPDATED" | "FAILED";
+    result: "CREATED" | "UPDATED" | "SAME" | "FAILED";
     /** Qué se hizo o qué hay que corregir. */
     message: string;
-    /** Ya hay una cuenta con ese nombre. No impide guardar, pero hay que verlo antes. */
+    /** Qué corregir en cada dato del renglón, si se sabe cuál es. */
+    fields: Record<string, string>;
+    /** Ese nombre ya tiene cuenta o viene dos veces. No impide guardar, pero hay que verlo antes. */
     warning: string | null;
     personId: string | null;
     access: AccessLink | null;
@@ -308,6 +313,7 @@ export type ImportResult = {
 // PUT    /job-profiles/:id   JobProfileInput  [CLIENTS_MANAGE]   → JobProfile (reasigna cursos a su gente)
 // DELETE /job-profiles/:id                    [CLIENTS_MANAGE]   → Ok   409 si hay gente en ese puesto
 // GET    /job-profiles/:id/people             [PEOPLE_VIEW]      → ProfileReadiness[] (quién está listo para ese puesto)
+// GET    /job-profiles/:id/reach ?courseIds   [CLIENTS_MANAGE]   → AssignReach (a cuánta de su gente le llegarían esos cursos)
 
 export type PermissionInfo = {
   key: Permission;
@@ -383,7 +389,8 @@ export type ProfileReadiness = PersonRef & {
   serviceName: string | null;
   done: number;
   total: number;
-  missing: CourseRef[];
+  /** assigned: ya lo tiene en su lista, aunque todavía no lo acredita. */
+  missing: Array<CourseRef & { assigned: boolean }>;
   averageScore: number | null;
 };
 
@@ -1071,7 +1078,7 @@ export type SurveySummary = {
 // DELETE /admin/modules/:id  [personal] → CourseEditor (sus clases pasan a la sección anterior; sin otra, 409)
 // POST   /admin/courses/:id/lessons LessonInput  [personal] → 201 LessonEditor
 // GET    /admin/lessons/:id  [personal] → LessonEditor
-// PUT    /admin/lessons/:id  LessonInput  [personal] → LessonEditor
+// PUT    /admin/lessons/:id  LessonInput  [personal] → LessonEditor   409 OUTDATED (su texto cambió en otra ventana)
 // DELETE /admin/lessons/:id  [personal] → CourseEditor
 // POST   /admin/lessons/:id/duplicate  [personal] → 201 CourseEditor
 // POST   /admin/courses/:id/quizzes QuizInput  [personal] → 201 QuizEditor
@@ -1083,7 +1090,8 @@ export type SurveySummary = {
 // DELETE /admin/questions/:id  [personal] → QuizEditor
 // POST   /admin/questions/:id/duplicate  [personal] → 201 QuizEditor
 // PUT    /admin/quizzes/:id/order {questionIds}  [personal] → QuizEditor   409 OUTDATED (cambió mientras se ordenaba)
-// POST   /admin/quizzes/:id/bulk {text, dryRun}  [personal] → BulkQuestions (pegar preguntas desde un documento)
+// POST   /admin/quizzes/:id/bulk {text, dryRun, unfinished?}  [personal] → BulkQuestions (pegar preguntas desde un documento)
+//          Entran las completas. Con unfinished, en un borrador entran también las que falta corregir.
 // GET    /admin/quizzes/:id/stats  [personal] → QuizStats
 // GET    /admin/attempts/:id                    [personal]         → AttemptReview   409 IN_PROGRESS (no lo ha entregado)
 // POST   /assets  multipart purpose, courseId?, file               [COURSES_CREATE] → 201 UploadedFile   413 · 415
@@ -1203,6 +1211,8 @@ export type LessonInput = {
   /** Video subido, ya cargado con POST /assets. Manda sobre videoUrl. */
   videoAssetId?: string | null;
   minutes?: number | null;
+  /** El que tenía el texto al empezar a escribir. Sin mandarlo, lo nuevo se encima sin preguntar. */
+  textMark?: string;
 };
 export type LessonEditor = {
   id: string;
@@ -1210,6 +1220,8 @@ export type LessonEditor = {
   moduleId: string | null;
   title: string;
   body: string | null;
+  /** Cambia cada vez que cambia el texto. */
+  textMark: string;
   videoUrl: string | null;
   videoFile: FileLink | null;
   video: VideoSource | null;
@@ -1288,6 +1300,7 @@ export type QuizEditor = {
   feedback: FeedbackMode;
   hideTimer: boolean;
   questions: QuestionEditor[];
+  /** Los que ya se usan en los exámenes del curso, para escribirlos igual. */
   topics: string[];
   attempts: number;
   canEdit: boolean;
@@ -1430,7 +1443,7 @@ export type TemplateInput = TemplateBody & { name: string };
 // POST   /client-reports     ClientReportInput      [CLIENT_REPORTS] → 201 ClientReportDetail (congela los números)
 // GET    /client-reports ?clientId&serviceId&page   [CLIENT_REPORTS] → Page<ClientReportRow>
 // GET    /client-reports/:id                        [CLIENT_REPORTS] → ClientReportDetail
-// PUT    /client-reports/:id/sent {via}             [CLIENT_REPORTS] → ClientReportDetail
+// PUT    /client-reports/:id/sent {via, on?}        [CLIENT_REPORTS] → ClientReportDetail (on: qué día, de costumbre hoy)
 // DELETE /client-reports/:id                        [CLIENT_REPORTS] → Ok
 // GET    /client-reports/:id/file.pdf               [CLIENT_REPORTS] → PDF
 // GET    /client-reports/:id/file.xlsx              [CLIENT_REPORTS] → Excel
@@ -1438,6 +1451,7 @@ export type TemplateInput = TemplateBody & { name: string };
 // GET    /dashboard/admin                           administración   → AdminDashboard
 // GET    /dashboard/superadmin                      superadministrador → SuperadminDashboard
 // GET    /audit ?search&actorId&action&targetId&from&to&page  [AUDIT_VIEW] → Page<AuditRow>
+// GET    /audit/options                             [AUDIT_VIEW]     → AuditOptions
 
 export type TrainingReport = Page<AssignmentRow> & {
   summary: Compliance & { people: number; overdue: number; reinforcement: number; averageScore: number | null };
@@ -1568,6 +1582,7 @@ export type AdminDashboard = {
   months: MonthPoint[];
   /** Del que está peor al que está mejor. */
   services: ServiceRow[];
+  /** Primero los que juntan más reprobados en los últimos seis meses. */
   courses: Array<{ course: CourseRef; compliance: Compliance; averageScore: number | null; failed: number }>;
   topics: TopicScore[];
   sessions: SessionRow[];
@@ -1607,6 +1622,12 @@ export type AuditRow = {
   targetType: AuditTarget | null;
   targetId: string | null;
 };
+/** Lo que sí hay en la bitácora, para escoger en sus filtros. */
+export type AuditOptions = {
+  actions: Array<{ action: string; label: string }>;
+  /** Quienes han hecho algo, también si ya no trabajan aquí. */
+  actors: PersonRef[];
+};
 
 // ===========================================================================
 // 12. Avisos
@@ -1619,7 +1640,7 @@ export type AuditRow = {
 // POST   /push/subscriptions {endpoint, keys: {p256dh, auth}}    → Ok
 // DELETE /push/subscriptions {endpoint}                          → Ok
 // POST   /push/test                                              → {sent}
-// GET    /announcements ?page                 [ANNOUNCEMENTS_PUBLISH] → Page<AnnouncementRow>
+// GET    /announcements ?courseId&page        [ANNOUNCEMENTS_PUBLISH] → Page<AnnouncementRow>
 // POST   /announcements      AnnouncementInput [ANNOUNCEMENTS_PUBLISH] → 201 AnnouncementRow
 // PUT    /announcements/:id  AnnouncementInput [ANNOUNCEMENTS_PUBLISH] → AnnouncementRow
 // DELETE /announcements/:id                   [ANNOUNCEMENTS_PUBLISH] → Ok (se borra de las bandejas)

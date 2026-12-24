@@ -1,0 +1,168 @@
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+}
+@media (min-width: 640px) {
+  .head {
+    align-items: end;
+  }
+}
+
+.silent {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--text-soft);
+}
+.silent svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.silent p {
+  flex: 1;
+  min-width: 0;
+}
+
+.days {
+  display: grid;
+  gap: var(--s-5);
+}
+.day {
+  display: grid;
+  gap: var(--s-2);
+}
+.day > h2 {
+  font-size: var(--size-lg);
+  line-height: 1.3;
+}
+.day > h2::first-letter {
+  text-transform: uppercase;
+}
+/* En pantallas anchas el día queda a un lado y no se pierde de vista al bajar. */
+@media (min-width: 1024px) {
+  .days {
+    gap: var(--s-3);
+  }
+  .day {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: start;
+  }
+  .day > h2 {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+    padding-top: var(--s-4);
+  }
+}
+
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+.row {
+  display: grid;
+  grid-template-areas: "icon text go" "icon when go";
+  grid-template-columns: auto minmax(0, 1fr) 20px;
+  gap: 6px var(--s-3);
+  align-items: start;
+  padding: var(--s-4) var(--s-5);
+  color: var(--text);
+}
+.row > :first-child {
+  grid-area: icon;
+}
+.text {
+  grid-area: text;
+  overflow-wrap: anywhere;
+}
+.text strong {
+  display: block;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+/* Completo se lee al abrirlo. */
+.text .excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.unread .text strong {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-3);
+  grid-area: when;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.when b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--red-text);
+  font-weight: 600;
+}
+.when b::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.row > svg {
+  grid-area: go;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  color: var(--text-faint);
+}
+@media (min-width: 640px) {
+  .row {
+    grid-template-areas: "icon text when go";
+    grid-template-columns: auto minmax(0, 1fr) auto 20px;
+  }
+  .when {
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 2px;
+  }
+}
+a.row {
+  transition: background-color var(--fast);
+}
+@media (hover: hover) {
+  a.row:hover {
+    background: var(--card-hover);
+  }
+}
+a.row:focus-visible {
+  outline-offset: -2px;
+}
+
+.full {
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.full a {
+  color: var(--red-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gone {
+  color: var(--text-soft);
+}

@@ -8,7 +8,6 @@ import type { VideoSource } from "@/lib/contract";
 import { Button, Buttons } from "./button";
 import { cx } from "./cx";
 import styles from "./media.module.css";
-import { toast } from "./toast";
 
 // ---------------------------------------------------------------------------
 // Video
@@ -216,6 +215,7 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
   const canvas = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const [empty, setEmpty] = useState(true);
+  const [tooSmall, setTooSmall] = useState(false);
 
   const draw = useCallback(() => {
     if (canvas.current) {
@@ -252,9 +252,10 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
     paint(full, strokes.current, (2.6 * SIGNATURE_WIDTH) / clientWidth);
     const trimmed = trim(full);
     if (!trimmed || trimmed.width < SIGNATURE_MIN) {
-      toast.info("Tu firma quedó muy chica. Bórrala y firma más grande.");
+      setTooSmall(true);
       return;
     }
+    setTooSmall(false);
     trimmed.toBlob((image) => image && onSave(image), "image/png");
   };
   return (
@@ -263,7 +264,7 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
         <canvas
           ref={canvas}
           role="img"
-          aria-label="Espacio para firmar con el dedo"
+          aria-label="Espacio para firmar"
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
             strokes.current.push([point(event)]);
@@ -277,8 +278,14 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
             }
           }}
         />
-        {empty ? <span className={styles.padHint}>Firma aquí con el dedo</span> : null}
+        {empty ? <span className={styles.padHint}>Firma aquí</span> : null}
       </div>
+      {/* Aquí y no flotando, que taparía el recuadro. Tampoco se quita al tocarlo: movería la firma a medio trazo. */}
+      {tooSmall ? (
+        <p className={styles.tooSmall} role="alert">
+          Tu firma quedó muy chica. Bórrala y firma más grande.
+        </p>
+      ) : null}
       <Buttons>
         <Button
           icon={Eraser}
@@ -286,6 +293,7 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
           onClick={() => {
             strokes.current = [];
             setEmpty(true);
+            setTooSmall(false);
             draw();
           }}
         >

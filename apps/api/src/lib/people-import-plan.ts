@@ -9,7 +9,7 @@ import type { ImportResult } from "../contract.js";
 import { can, isAdmin, type AuthContext } from "./auth.js";
 import { changesText } from "./changes.js";
 import { dayField } from "./day-input.js";
-import { HttpError, badRequest, errorFields, optionalText } from "./http.js";
+import { HttpError, badRequest, errorFields, optionalText, type ErrorFields } from "./http.js";
 import {
   IDENTITY_FIELDS,
   IDENTITY_LABEL,
@@ -142,13 +142,21 @@ async function readExisting(client: Db, auth: AuthContext, rows: Cells[]) {
 
 const identityKey = (field: IdentityField, value: string | null) => (value ? `${field}:${value.toLowerCase()}` : null);
 
+/** El motivo de cada dato, y todos juntos para leerlos en la lista. */
+const wrongFields = (fields: ErrorFields) => badRequest(Object.values(fields).join(" "), fields);
+
 const PARTICLES = new Set(["de", "del", "la", "las", "los", "y"]);
 const nameWords = (name: string) => normalizeText(name).split(" ").filter((word) => !PARTICLES.has(word));
 
-/** Un número mal copiado no puede renombrar a otra persona: tienen que coincidir dos palabras del nombre. */
-function soundsLike(a: string, b: string): boolean {
-  const [short, long] = [nameWords(a), nameWords(b)].sort((x, y) => x.length - y.length) as [string[], string[]];
-  return short.filter((word) => long.includes(word)).length >= Math.min(2, short.length);
+/**
+ * Un número mal copiado no puede renombrar a otra persona: tienen que coincidir dos palabras del
+ * nombre. Si no coinciden todas, una es su primer nombre, porque dos hermanos llevan los mismos apellidos.
+ */
+function soundsLike(name: string, known: string): boolean {
+  const [words, knownWords] = [nameWords(name), nameWords(known)];
+  const shared = words.filter((word) => knownWords.includes(word));
+  const shortest = Math.min(words.length, knownWords.length);
+  return shared.length >= Math.min(2, shortest) && (shared.length >= shortest || shared.includes(knownWords[0] ?? ""));
 }
 
 export async function planImport(client: Db, auth: AuthContext, input: ImportInput): Promise<Plan> {
@@ -169,25 +177,26 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
   const seen = new Map<string, number>();
 
   function serviceNamed(name: string) {
+    const wrong = (message: string) => badRequest(message, { service: message });
     const same = existing.servicesNamed(name);
     const active = same.filter((service) => service.status === "ACTIVE" && (isAdmin(auth) || service.managers.length > 0));
     if (active.length === 1) {
       return active[0]!;
     }
     if (active.length > 1) {
-      throw badRequest(`Hay varios servicios que se llaman ${name}. Escríbelo como ${listText(active.map(serviceText), 2)}.`);
+      throw wrong(`Hay varios servicios que se llaman ${name}. Escríbelo como ${listText(active.map(serviceText), 2)}.`);
     }
     if (!isAdmin(auth)) {
-      throw badRequest(`No eres responsable de un servicio que se llame ${name}.`);
+      throw wrong(`No eres responsable de un servicio que se llame ${name}.`);
     }
     if (same.length > 0) {
-      throw badRequest(`El servicio ${name} está archivado. Actívalo primero o escribe otro.`);
+      throw wrong(`El servicio ${name} está archivado. Actívalo primero o escribe otro.`);
     }
     if (!can(auth, "CLIENTS_MANAGE")) {
-      throw badRequest(`No hay un servicio que se llame ${name}. Revisa el nombre o pide que lo den de alta.`);
+      throw wrong(`No hay un servicio que se llame ${name}. Revisa el nombre o pide que lo den de alta.`);
     }
     if (!input.createServices) {
-      throw badRequest(`No hay un servicio que se llame ${name}. Revisa el nombre o escoge dar de alta los que falten.`);
+      throw wrong(`No hay un servicio que se llame ${name}. Revisa el nombre o escoge dar de alta los que falten.`);
     }
     const key = normalizeText(name);
     const service = newServices.get(key) ?? { id: randomUUID(), name, client: null };
@@ -207,11 +216,12 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
     }
     const others = found.filter(({ holder }) => holder.id !== first.holder.id || !existing.visible.has(holder.id));
     if (others.length > 0) {
-      throw badRequest(others.map(({ field, holder }) => takenMessage(field, holder, existing.visible)).join(" "));
+      throw wrongFields(Object.fromEntries(others.map(({ field, holder }) => [field, takenMessage(field, holder, existing.visible)])));
     }
     const person = existing.people.get(first.holder.id)!;
     if (!soundsLike(cells.name, person.displayName)) {
-      throw badRequest(`${takenMessage(first.field, first.holder, existing.visible)} Si es la misma persona, corrige el nombre en su expediente.`);
+      const taken = takenMessage(first.field, first.holder, existing.visible);
+      throw wrongFields({ [first.field]: `${taken} Si es la misma persona, corrige el nombre en su expediente.` });
     }
     const reason = whyNotManage(auth, { id: person.id, roles: rolesOf(person) });
     if (reason) {
@@ -223,29 +233,32 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
     return person;
   }
 
-  function assertFirstTime(row: number, keys: Array<{ key: string; what: string }>) {
-    const repeated = keys.flatMap(({ key, what }) => (seen.has(key) ? [`${what} ya viene en el renglón ${seen.get(key)!}.`] : []));
-    for (const { key } of keys) {
-      seen.set(key, seen.get(key) ?? row);
-    }
+  /** En qué renglón venía antes. La primera vez lo apunta y regresa undefined. */
+  function rowBefore(key: string, row: number): number | undefined {
+    const before = seen.get(key);
+    seen.set(key, before ?? row);
+    return before;
+  }
+
+  function assertNewIdentity(row: number, identity: Identity) {
+    const repeated = IDENTITY_FIELDS.flatMap((field) => {
+      const key = identityKey(field, identity[field]);
+      const before = key && rowBefore(key, row);
+      return before ? [[field, `Ese ${IDENTITY_LABEL[field]} ya viene en el renglón ${before}.`]] : [];
+    });
     if (repeated.length > 0) {
-      throw badRequest(repeated.join(" "));
+      throw wrongFields(Object.fromEntries(repeated));
     }
   }
 
   function planRow(row: number, cells: Cells): Omit<PlannedRow, "row" | "name"> {
     const identity = identityOf(cells);
     assertCanEnter(identity);
-    assertFirstTime(
-      row,
-      IDENTITY_FIELDS.flatMap((field) => {
-        const key = identityKey(field, identity[field]);
-        return key ? [{ key, what: `Ese ${IDENTITY_LABEL[field]}` }] : [];
-      })
-    );
+    assertNewIdentity(row, identity);
     const person = personOf(cells, identity);
-    if (person) {
-      assertFirstTime(row, [{ key: person.id, what: "Esa persona" }]);
+    const twice = person && rowBefore(person.id, row);
+    if (twice) {
+      throw badRequest(`Esa persona ya viene en el renglón ${twice}.`);
     }
 
     const open = person?.serviceAssignments ?? [];
@@ -290,11 +303,14 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
       const where = service ? ` en ${serviceText(service)}` : "";
       // Su cuenta de antes puede tener solo el correo y el archivo solo el celular.
       const namesake = existing.names.get(normalizeText(cells.name));
+      const twin = rowBefore(`nombre:${normalizeText(cells.name)}`, row);
       const warning = namesake
         ? `Ya hay una cuenta a nombre de ${namesake}. Si es la misma persona, agrega al renglón el correo, celular o número con el que está registrada.`
-        : null;
+        : twin
+          ? `Ese nombre ya viene en el renglón ${twin}. Si es la misma persona, quita uno de los dos.`
+          : null;
       const message = `Alta nueva${where}${position ? ` como ${position}` : ""}.${extra}`;
-      return { result: "CREATED", message, warning, personId: id, recipient: after };
+      return { result: "CREATED", message, fields: {}, warning, personId: id, recipient: after };
     }
     const changes = personChanges(before, after);
     if (changes.length > 0) {
@@ -304,15 +320,24 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
       plan.moved.add(id);
     }
     const message = changesText([...changes, ...move.changes]);
-    return { result: "UPDATED", message: message ? message + extra : "Ya estaba así. No cambia nada.", warning: null, personId: id, recipient: null };
+    return {
+      result: message ? "UPDATED" : "SAME",
+      message: message ? message + extra : "Ya estaba así. No cambia nada.",
+      fields: {},
+      warning: null,
+      personId: id,
+      recipient: null
+    };
   }
 
   for (const [index, cells] of read.entries()) {
     const row = index + 1;
     const name = String(input.rows[index]!.name ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-    const failed = (message: string) => plan.rows.push({ row, name, result: "FAILED", message, warning: null, personId: null, recipient: null });
+    const failed = (message: string, fields: ErrorFields = {}) =>
+      plan.rows.push({ row, name, result: "FAILED", message, fields, warning: null, personId: null, recipient: null });
     if (!cells.success) {
-      failed(Object.entries(errorFields(cells.error)).map(([field, message]) => `${COLUMN[field] ?? field}: ${message}`).join(" "));
+      const fields = errorFields(cells.error);
+      failed(Object.entries(fields).map(([field, message]) => `${COLUMN[field] ?? field}: ${message}`).join(" "), fields);
       continue;
     }
     try {
@@ -321,7 +346,7 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
       if (!(error instanceof HttpError)) {
         throw error;
       }
-      failed(error.message);
+      failed(error.message, error.fields);
     }
   }
   // Un servicio que solo venía en renglones con problemas no se da de alta.

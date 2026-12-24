@@ -14,6 +14,10 @@
   overflow: visible;
   pointer-events: none;
 }
+/* Con un botón pegado abajo (data-pinned), el aviso sale encima y no lo tapa. */
+:root:has([data-pinned]) .tray {
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 80px);
+}
 .toast {
   display: flex;
   align-items: center;

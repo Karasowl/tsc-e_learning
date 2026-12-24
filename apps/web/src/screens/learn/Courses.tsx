@@ -6,7 +6,7 @@ import type { CourseCard } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { courseDateText, CourseTile, progressText } from "@/parts/course";
 import { Bones, Card, Empty, Grid, IconTile, List, ListItem, Loaded, Page, PageHeader, Pill, Section } from "@/ui";
-import { isDone, isOff } from "./progress";
+import { isDone, isOff, useAhead } from "./progress";
 import { dots } from "./words";
 
 /** Un examen con el reloj corriendo va antes que cualquier fecha. Lo que no tiene fecha, al final. */
@@ -34,7 +34,8 @@ export default function Courses() {
   );
 }
 
-function Groups({ courses }: { courses: CourseCard[] }) {
+function Groups({ courses: known }: { courses: CourseCard[] }) {
+  const courses = useAhead(known);
   const done = courses.filter(isDone);
   const off = courses.filter(isOff);
   const pending = courses.filter((course) => !isDone(course) && !isOff(course)).sort((a, b) => dateOf(a) - dateOf(b));

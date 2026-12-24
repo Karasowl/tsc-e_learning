@@ -10,15 +10,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-/* La portada cede su lugar: el botón se tiene que ver sin deslizar, también en un teléfono chico. */
+/*
+ * La portada cede su lugar: el botón se tiene que ver sin deslizar, también en un teléfono chico o
+ * con la letra más grande. Con menos de 110 px ya no se entiende el dibujo, y entonces mide cero.
+ */
 .nextCover {
+  --room: calc(100svh - 35.75rem);
   aspect-ratio: auto;
-  height: clamp(72px, calc(100svh - 35.75rem), 200px);
-}
-@media (max-height: 610px) {
-  .nextCover {
-    display: none;
-  }
+  height: clamp(0px, calc((var(--room) - 110px) * 999), min(var(--room), 200px));
 }
 .nextText {
   display: grid;
@@ -39,7 +38,7 @@
   padding-inline: var(--s-4);
 }
 @container (min-width: 600px) {
-  .nextInside {
+  .withCover {
     grid-template-columns: minmax(0, 1fr) 38%;
   }
   .nextCover {
@@ -76,7 +75,7 @@
   display: grid;
   gap: var(--s-2);
 }
-.steps small {
+.next small {
   color: var(--text-soft);
   font-size: var(--size-sm);
 }
@@ -88,8 +87,27 @@
   gap: var(--s-6);
   min-width: 0;
 }
-.pair:empty {
+.pair:empty,
+.coming:empty {
   display: none;
+}
+/* Lo que viene. En tableta, los anuncios van de un lado y lo demás enfrente, sin dejar huecos. */
+.coming {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+@media (min-width: 768px) {
+  .coming {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .newsBlock {
+    grid-area: 1 / 2 / span 2;
+  }
+  .coming > :only-child {
+    grid-area: 1 / 1 / auto / -1;
+  }
 }
 
 .progress {

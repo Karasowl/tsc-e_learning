@@ -7,7 +7,7 @@ import type { Notice, NoticePrefs, NoticesPage, Ok } from "../contract.js";
 import { authenticate } from "../lib/auth.js";
 import { getConfig } from "../lib/config.js";
 import { pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
-import { NOTICE_KINDS, readNoticePrefs, transaction } from "../lib/notify.js";
+import { announcementHref, NOTICE_KINDS, readNoticePrefs, transaction } from "../lib/notify.js";
 import { isPushEndpoint, sendTestPush } from "../lib/push.js";
 import { iso } from "../lib/views.js";
 
@@ -34,6 +34,7 @@ const noticeSelect = {
   body: true,
   href: true,
   linkType: true,
+  linkId: true,
   readAt: true,
   createdAt: true
 } satisfies Prisma.NotificationSelect;
@@ -44,8 +45,8 @@ function noticeItem(row: Prisma.NotificationGetPayload<{ select: typeof noticeSe
     kind: NOTICE_KINDS.find((kind) => kind === row.kind) ?? "SYSTEM",
     title: row.title,
     body: row.body,
-    // Los avisos de anuncios viejos se guardaron sin pantalla que abrir.
-    href: row.href ?? (row.linkType === "announcement" ? "/avisos" : null),
+    // Los de anuncios de antes se guardaron sin la dirección del suyo.
+    href: row.linkType === "announcement" && row.linkId ? announcementHref(row.linkId) : row.href,
     read: row.readAt !== null,
     date: iso(row.createdAt)
   };

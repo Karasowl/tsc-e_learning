@@ -65,7 +65,8 @@ export function useForm<T extends object>(initial: T): Form<T> {
 export const useDirtyGuard = (dirty: boolean) => useLeaveGuard(dirty, confirmLeave);
 
 export type Autosave = {
-  state: "saved" | "waiting" | "saving" | "failed";
+  /** blocked: hay cambios que así no se pueden guardar, como un título vacío. */
+  state: "saved" | "waiting" | "saving" | "failed" | "blocked";
   problem: ApiProblem | null;
   /** Guarda ya, sin esperar. Falso si no se pudo. */
   flush: () => Promise<boolean>;
@@ -81,35 +82,39 @@ export function useAutosave<T extends object>(
   /** `ready` en falso: lo escrito todavía no se puede guardar (falta el título, por ejemplo). */
   { wait = 1200, ready = true }: { wait?: number; ready?: boolean } = {}
 ): Autosave {
-  const [state, setState] = useState<Autosave["state"]>("saved");
+  const [last, setLast] = useState<"idle" | "saving" | "failed">("idle");
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
-  const latest = useRef({ form, save, ready });
-  latest.current = { form, save, ready };
+  /** `done`: lo que se acaba de guardar y la pantalla todavía no vuelve a dibujar. */
+  const latest = useRef<{ form: Form<T>; save: typeof save; ready: boolean; done: Partial<T> }>({ form, save, ready, done: {} });
+  latest.current = { form, save, ready, done: {} };
 
   const flush = useCallback(async (): Promise<boolean> => {
-    if (running.current) {
+    while (running.current) {
       await running.current;
     }
-    const { form: current, save: send, ready: can } = latest.current;
-    const { changes } = current;
+    const { form: current, save: send, ready: can, done } = latest.current;
+    const changes = Object.fromEntries(
+      Object.entries(current.values).filter(([key, value]) => (key in done ? !same(value, done[key as keyof T]) : key in current.changes))
+    ) as Partial<T>;
     if (Object.keys(changes).length === 0) {
       return true;
     }
     if (!can) {
       return false;
     }
-    setState("saving");
+    setLast("saving");
     running.current = send(changes).then(
       () => {
         current.settle(changes);
+        latest.current.done = { ...latest.current.done, ...changes };
         setProblem(null);
-        setState("saved");
+        setLast("idle");
         return true;
       },
       (error: unknown) => {
         setProblem(asProblem(error));
-        setState("failed");
+        setLast("failed");
         return false;
       }
     );
@@ -123,15 +128,26 @@ export function useAutosave<T extends object>(
     if (!dirty) {
       return;
     }
-    setState((now) => (now === "saving" ? now : "waiting"));
+    setLast((now) => (now === "saving" ? now : "idle"));
     const timer = setTimeout(() => void flush(), wait);
     return () => clearTimeout(timer);
   }, [values, dirty, ready, wait, flush]);
 
-  useEffect(() => whenBackOnline(() => void flush()), [flush]);
+  useEffect(() => {
+    const stop = whenBackOnline(() => void flush());
+    // En el teléfono se cambia de app sin avisar, y a veces ya no se vuelve.
+    const onHide = () => document.visibilityState === "hidden" && void flush();
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [flush]);
 
   // Al salir guarda primero. Solo pregunta si de verdad no se pudo.
   useLeaveGuard(dirty, async () => (await flush()) || confirmLeave());
 
+  // Se puede volver a lo de antes sin guardar, o escribir más mientras se guarda.
+  const state = last === "saving" ? last : !dirty ? "saved" : !ready ? "blocked" : last === "failed" ? last : "waiting";
   return { state, problem, flush };
 }

@@ -42,6 +42,7 @@
 }
 .tileText {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   min-width: 0;
@@ -68,6 +69,10 @@
   gap: 6px 10px;
   color: var(--text-soft);
   font-size: var(--size-sm);
+}
+/* Con la letra más grande, un estado largo usa dos renglones: no se corta ni ensancha la pantalla. */
+.tile .tileState > * {
+  white-space: normal;
 }
 .late {
   color: var(--bad-text);

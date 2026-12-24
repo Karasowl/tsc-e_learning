@@ -1,0 +1,202 @@
+/* La lista se pasa con el pulgar derecho: los botones siempre caen en el mismo lugar. */
+.roll {
+  display: grid;
+}
+.person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+.person + .person {
+  border-top: 1px solid var(--line);
+}
+.who {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px var(--s-3) 10px var(--s-4);
+  text-align: left;
+  cursor: pointer;
+}
+.who:focus-visible {
+  outline-offset: -3px;
+}
+.who strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.who small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-3);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.who small span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.who svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.stuck {
+  color: var(--warn-text);
+}
+.noteText {
+  color: var(--text);
+  font-size: var(--size-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 68px 68px;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s-2) var(--s-3) var(--s-2) 0;
+}
+.pair button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-height: 56px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--field);
+  color: var(--text-soft);
+  font-size: var(--size-xs);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  /* Al marcar rápido, el teléfono no debe tomar dos toques como acercamiento. */
+  touch-action: manipulation;
+  user-select: none;
+}
+.pair svg {
+  width: 22px;
+  height: 22px;
+}
+.pair button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.pair button[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.yes[aria-pressed="true"] {
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.no[aria-pressed="true"] {
+  background: var(--bad-wash);
+  color: var(--bad-text);
+}
+@media (hover: hover) {
+  .pair button:hover:not(:disabled) {
+    border-color: var(--line-field);
+  }
+  .pair button[aria-pressed="true"]:hover:not(:disabled) {
+    border-color: currentColor;
+  }
+}
+
+.empty {
+  padding: var(--s-5) var(--s-4);
+  color: var(--text-soft);
+  text-align: center;
+}
+
+/* En el teléfono se marca una cosa a la vez. */
+@media (max-width: 767px) {
+  .practiceMarks,
+  .practice .attendance,
+  .practice .away {
+    display: none;
+  }
+  .practice .practiceMarks {
+    display: grid;
+  }
+  .practice .person:first-of-type,
+  .practice .away + .person {
+    border-top: 0;
+  }
+}
+@media (min-width: 768px) {
+  .parts,
+  .onlyPhone {
+    display: none;
+  }
+  .person {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .pair {
+    grid-template-columns: 76px 76px;
+  }
+  /* La práctica se califica solo a quien estuvo. */
+  .away .practiceMarks {
+    visibility: hidden;
+  }
+}
+
+/* Abajo, siempre a la vista: cuántos van, si ya está guardado y el botón para cerrar. */
+.dock {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: grid;
+  gap: var(--s-2);
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px var(--s-3);
+  padding-inline: 6px;
+}
+.progress strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.saved svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.saved.held {
+  color: var(--warn-text);
+}
+@media (min-width: 640px) {
+  .dock {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .progress {
+    display: grid;
+    justify-content: start;
+    padding-left: var(--s-3);
+  }
+}

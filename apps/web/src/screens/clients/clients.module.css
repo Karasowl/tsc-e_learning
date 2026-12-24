@@ -134,3 +134,96 @@
   color: var(--text-soft);
   font-size: var(--size-sm);
 }
+
+/* Interruptores en renglones, cada uno con su explicación. */
+.switches li + li {
+  border-top: 1px solid var(--line);
+}
+.switches li:first-child {
+  margin-top: -9px;
+}
+.switches li:last-child {
+  margin-bottom: -9px;
+}
+
+/* Reporte nuevo: a un lado lo que se escoge y al otro cómo queda. Sin espacio, abajo. */
+.compose,
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s-6);
+  min-width: 0;
+}
+.fields,
+.preview {
+  min-width: 0;
+  scroll-margin-top: calc(var(--top-bar) + var(--s-4));
+}
+/* Que la barra de guardar no tape el campo al que se llega con el teclado. */
+.fields :is(input, select, textarea, button) {
+  scroll-margin-bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 100px);
+}
+.warnings {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.bar {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: grid;
+  gap: var(--s-3);
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.bar > div:last-child {
+  display: flex;
+  gap: var(--s-2);
+}
+.bar > div:last-child > * {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+@media (min-width: 1200px) {
+  .compose {
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s-8);
+  }
+  .preview {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-5));
+  }
+  .scroller {
+    max-height: calc(100dvh - var(--top-bar) - 104px);
+    margin: 0 -12px;
+    padding: 0 12px var(--s-6);
+    overflow-y: auto;
+  }
+}
+
+/* Lo que hace falta para que el reporte llegue: archivo, mensaje y anotarlo. */
+.steps {
+  display: grid;
+  gap: var(--s-5);
+}
+.steps > * + * {
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+.message {
+  padding: 12px 14px;
+  border-left: 3px solid var(--line-field);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: 0.9375rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

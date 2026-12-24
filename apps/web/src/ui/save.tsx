@@ -53,10 +53,11 @@ export function SaveState({ of }: { of: Autosave }) {
       </span>
     );
   }
+  const [Icon, text] = of.state === "saved" ? [Check, "Guardado"] : of.state === "blocked" ? [CloudAlert, "Sin guardar"] : [CloudUpload, "Guardando…"];
   return (
     <span className={styles.state} role="status">
-      {of.state === "saved" ? <Check aria-hidden /> : <CloudUpload aria-hidden />}
-      {of.state === "saved" ? "Guardado" : "Guardando…"}
+      <Icon aria-hidden />
+      {text}
     </span>
   );
 }

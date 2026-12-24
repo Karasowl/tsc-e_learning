@@ -47,7 +47,7 @@ if (app) {
     assert.equal(new Set(pages.map((notice) => notice.id)).size, 8);
     assert.deepEqual(pages.slice(4).map((notice) => notice.title), ["Aviso 3", "Aviso 2", "Aviso 1", "Antiguo"]);
     // Los de antes no guardaban a dónde llevan, y un tipo que ya no existe no rompe la pantalla.
-    assert.equal(pages[0]!.href, "/avisos");
+    assert.equal(pages[0]!.href, "/avisos?anuncio=viejo");
     assert.deepEqual([pages[7]!.kind, pages[7]!.href, pages[7]!.read], ["SYSTEM", null, false]);
 
     const others = (await app.as(beto).get("/me/notices")).body.items[0].id;

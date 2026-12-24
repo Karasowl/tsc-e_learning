@@ -58,7 +58,7 @@ if (app) {
     assert.equal(await everything(), untouched, "revisar no guarda nada");
     const saved = await send(admin, rows);
     assert.deepEqual(said(review), said(saved));
-    assert.deepEqual([saved.created, saved.updated, saved.failed], [3, 2, 8]);
+    assert.deepEqual([saved.created, saved.updated, saved.same, saved.failed], [3, 1, 1, 8]);
     assert.deepEqual(
       saved.rows.map((row) => row.message),
       [
@@ -78,6 +78,12 @@ if (app) {
         "Alta nueva."
       ]
     );
+    // Cada falla dice también en qué dato está, para corregirla ahí. Las de la cuenta completa no.
+    assert.deepEqual(
+      review.rows.flatMap((row) => (row.result === "FAILED" ? [Object.keys(row.fields).join()] : [])),
+      ["hiredAt", "phone", "phone", "", "service", "employeeCode", "name", ""]
+    );
+    assert.equal(review.rows[3]!.fields.hiredAt, "Escribe la fecha como 31/01/2026.");
     // El nombre repetido va aparte: no impide guardar, pero se tiene que ver.
     assert.deepEqual(
       review.rows.flatMap((row) => (row.warning ? [[row.row, row.warning]] : [])),
@@ -124,9 +130,39 @@ if (app) {
     // Subir otra vez el mismo archivo no repite nada ni lo anota.
     const events = await prisma.auditEvent.count();
     const again = await send(admin, rows);
-    assert.deepEqual([again.created, again.updated, again.failed], [0, 5, 8]);
-    assert.ok(again.rows.filter((row) => row.result === "UPDATED").every((row) => row.message === "Ya estaba así. No cambia nada."));
+    assert.deepEqual([again.created, again.updated, again.same, again.failed], [0, 0, 5, 8]);
+    assert.ok(again.rows.filter((row) => row.result === "SAME").every((row) => row.message === "Ya estaba así. No cambia nada."));
     assert.equal(await prisma.auditEvent.count(), events);
+  });
+
+  test("avisa si el mismo nombre viene dos veces en el archivo, sin impedir que se guarde", async () => {
+    const rows = [
+      { name: "Gemela Del Archivo", phone: "5560000001" },
+      { name: "GEMELA DEL ARCHIVO", phone: "5560000002" }
+    ];
+    const { rows: found } = await send(admin, rows, { dryRun: true });
+    assert.deepEqual(
+      found.map((row) => [row.result, row.warning]),
+      [
+        ["CREATED", null],
+        ["CREATED", "Ese nombre ya viene en el renglón 1. Si es la misma persona, quita uno de los dos."]
+      ]
+    );
+  });
+
+  test("dos hermanos con el mismo celular no se confunden, y a quien corrige su apellido sí se le reconoce", async () => {
+    await app.user({ name: "Luis Hermano Duarte", phone: "5570000001" });
+    await app.user({ name: "Rosa Apellido Malescrito", phone: "5570000002" });
+    const { rows } = await send(
+      admin,
+      [
+        { name: "Ana Hermano Duarte", phone: "5570000001" },
+        { name: "Rosa Apellido Bienescrito", phone: "5570000002" }
+      ],
+      { dryRun: true }
+    );
+    assert.deepEqual(rows.map((row) => row.result), ["FAILED", "UPDATED"]);
+    assert.match(rows[0]!.fields.phone!, /ya es de Luis Hermano Duarte/);
   });
 
   test("los servicios que faltan se dan de alta una vez, y solo si se pide y se puede", async () => {

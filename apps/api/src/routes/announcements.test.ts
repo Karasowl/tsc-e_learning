@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AnnouncementRow } from "../contract.js";
+import type { AnnouncementItem, AnnouncementRow } from "../contract.js";
 import { startApp, type TestUser } from "../test/harness.js";
 
 const app = await startApp();
@@ -9,7 +9,7 @@ if (app) {
   const admin = await app.user({ name: "Administración", roles: ["ADMIN"] });
   const teacher = await app.user({ name: "Instructora", roles: ["TEACHER"] });
   const inbox = async (user: TestUser) => (await app.as(user).get("/me/notices")).body;
-  const read = async (user: TestUser) => (await app.as(user).get("/me/announcements")).body;
+  const read = async (user: TestUser): Promise<AnnouncementItem[]> => (await app.as(user).get("/me/announcements")).body;
   const row = async (user: TestUser, id: string): Promise<AnnouncementRow | undefined> =>
     (await app.as(user).get("/announcements?pageSize=100")).body.items.find((item: AnnouncementRow) => item.id === id);
   const history = async (id: string) =>
@@ -54,9 +54,9 @@ if (app) {
 
     const { items, unread } = await inbox(ana);
     assert.equal(unread, 1);
-    assert.deepEqual([items[0].kind, items[0].title, items[0].href], ["ANNOUNCEMENT", "Cambio de horario", "/avisos"]);
+    assert.deepEqual([items[0].kind, items[0].title, items[0].href], ["ANNOUNCEMENT", "Cambio de horario", `/avisos?anuncio=${id}`]);
     assert.equal(items[0].body, "El turno < 8 horas empieza a las 6. Lleguen antes.");
-    assert.equal((await read(ana))[0].body, published.body);
+    assert.equal((await read(ana))[0]?.body, published.body);
     for (const person of [paused, stranger]) {
       assert.equal((await inbox(person)).total, 0);
       assert.deepEqual(await read(person), []);
@@ -67,6 +67,11 @@ if (app) {
     await app.as(ana).post("/me/notices/read", { ids: [items[0].id] });
     const seen = await row(admin, id);
     assert.deepEqual([seen?.reached, seen?.read], [3, 1]);
+    // Los de un solo curso, para enseñarlos en su editor.
+    const others = await app.course({ teacherId: teacher.id });
+    const about = async (courseId: string) => (await app.as(teacher).get(`/announcements?courseId=${courseId}`)).body;
+    assert.deepEqual([(await about(course.id)).total, (await about(course.id)).items[0].id], [1, id]);
+    assert.equal((await about(others.id)).total, 0);
 
     const copies = await prisma.notificationLog.findMany({ where: { eventType: "ANNOUNCEMENT_PUBLISHED" } });
     assert.deepEqual(copies.map((copy) => [copy.status, copy.sentTo]), [["PENDING", ["rh@pruebas.local"]]]);
@@ -101,7 +106,7 @@ if (app) {
     const fixed = await app.as(admin).put(url, { ...publish, title: "Simulacro de sismo", body: "El viernes a las 11." });
     assert.deepEqual([fixed.status, fixed.body.reached, fixed.body.title], [200, active, "Simulacro de sismo"]);
     assert.deepEqual(await stored(), { ...before, title: "Simulacro de sismo", body: "El viernes a las 11." });
-    assert.equal((await read(guard))[0].body, "El viernes a las 11.");
+    assert.equal((await read(guard))[0]?.body, "El viernes a las 11.");
 
     for (const change of [{ ...publish, scope: "SERVICE", serviceId: service.id }, { ...publish, publish: false }]) {
       const refused = await app.as(admin).put(url, change);
@@ -144,6 +149,10 @@ if (app) {
     assert.deepEqual([sent.status, sent.body.scopeLabel, sent.body.reached], [201, "Torre Sur", 2]);
     assert.equal((await inbox(here)).total, 1);
     assert.equal((await inbox(left)).total, 0);
+    // Cambia de servicio, y lo que ya le llegó lo sigue leyendo completo.
+    await prisma.serviceAssignment.updateMany({ where: { userId: here.id }, data: { endedAt: new Date() } });
+    assert.deepEqual((await read(here)).map((item) => item.body), ["Texto"]);
+    assert.deepEqual(await read(left), []);
 
     // El otro instructor ni lo ve. Del que puso la administración, el mío solo ve que existe.
     const text = { title: "Cambiado", body: "Otro", scope: "SERVICE", serviceId: guarded.id, publish: true };

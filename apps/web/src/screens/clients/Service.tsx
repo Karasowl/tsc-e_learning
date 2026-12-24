@@ -6,7 +6,6 @@ import { api } from "@/lib/api";
 import type { Ok, PersonOption, ServiceDetail } from "@/lib/contract";
 import { refresh, useAction, useApi } from "@/lib/data";
 import { plural } from "@/lib/format";
-import { useMedia } from "@/lib/hooks";
 import { Link, useParams, useQuery, useTitle } from "@/lib/router";
 import { can, useMe } from "@/lib/session";
 import { refreshAssignments } from "@/parts/assignments";
@@ -18,6 +17,7 @@ import { ManagersDialog } from "./ServiceDialogs";
 import { ServiceFacts } from "./ServiceFacts";
 import { ServiceForm } from "./ServiceForm";
 import { ServicePeople } from "./ServicePeople";
+import { useBeside } from "./pieces";
 import styles from "./clients.module.css";
 
 const BACK = { href: "/gestion/servicios", label: "Servicios" };
@@ -49,7 +49,7 @@ export default function Service() {
 function ServiceView({ service, onSaved }: { service: ServiceDetail; onSaved: (service: ServiceDetail) => void }) {
   const me = useMe();
   const manage = can(me, "CLIENTS_MANAGE");
-  const beside = useMedia("(min-width: 1024px)");
+  const beside = useBeside();
   const [query, setQuery] = useQuery({ vista: "personas" });
   const [open, setOpen] = useState<"data" | "managers" | "people" | null>(null);
   const [cover, setCover] = useState<PersonOption>();

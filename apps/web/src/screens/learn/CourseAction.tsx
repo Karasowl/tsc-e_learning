@@ -5,21 +5,31 @@ import { ArrowRight, RotateCcw } from "lucide-react";
 import type { CourseDetail } from "@/lib/contract";
 import { Button } from "@/ui";
 import { useRenew } from "./useRenew";
+import { GO_TO_PRIOR } from "./words";
+import styles from "./course.module.css";
 
-export function CourseAction({ course, save }: { course: CourseDetail; save: (course: CourseDetail) => void }) {
-  const { renew, busy } = useRenew(save);
+/** `pinned`: pegado abajo, para no tener que buscarlo en el teléfono. */
+export function CourseAction({ course, pinned }: { course: CourseDetail; pinned?: boolean }) {
+  const { renew, busy } = useRenew();
   const { kind, label, href } = course.next;
-  if (kind === "RENEW") {
-    return (
+  if (kind !== "RENEW" && href === `/cursos/${course.id}`) {
+    return null;
+  }
+  const button =
+    kind === "RENEW" ? (
       <Button variant="primary" size="lg" wide icon={RotateCcw} busy={busy} onClick={() => void renew(course)}>
         {label}
       </Button>
+    ) : (
+      <Button variant="primary" size="lg" wide iconEnd={ArrowRight} href={href}>
+        {kind === "CLOSED" ? GO_TO_PRIOR : label}
+      </Button>
     );
-  }
-  // Cuando lo que sigue es esta misma ficha, no hay a dónde ir.
-  return href === `/cursos/${course.id}` ? null : (
-    <Button variant="primary" size="lg" wide iconEnd={ArrowRight} href={href}>
-      {label}
-    </Button>
+  return pinned ? (
+    <div className={styles.bar} data-pinned>
+      {button}
+    </div>
+  ) : (
+    button
   );
 }

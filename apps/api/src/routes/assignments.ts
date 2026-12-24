@@ -14,7 +14,7 @@ import { granted } from "../lib/batches.js";
 import { activeCollaborators, findCollaborators, type Collaborator } from "../lib/collaborators.js";
 import { dayField } from "../lib/day-input.js";
 import { trainerFor } from "../lib/give-training.js";
-import { badRequest, forbidden, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { badRequest, forbidden, idList, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { assertCanGive, serviceScope } from "../lib/scope.js";
 import { listText, plural } from "../lib/text.js";
 import { endOfLocalDay, formatShortDate, startOfLocalDay } from "../lib/time.js";
@@ -51,12 +51,6 @@ const assignInput = z.object({
 });
 type AssignInput = z.output<typeof assignInput>;
 
-const idList = (max: number) =>
-  z
-    .string()
-    .default("")
-    .transform((text) => text.split(",").filter(Boolean))
-    .pipe(z.array(id).max(max));
 const reachQuery = z.object({
   courseIds: idList(20),
   userIds: idList(200),

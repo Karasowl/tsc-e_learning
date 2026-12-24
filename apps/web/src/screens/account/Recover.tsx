@@ -32,7 +32,8 @@ export default function Recover() {
     return (
       <Door>
         <DoorHead icon={MailCheck} title="Revisa tu correo" fresh>
-          Si <b className={styles.typed}>{sent}</b> tiene un correo registrado, en unos minutos te llega un enlace para elegir tu contraseña. Sirve durante una hora.
+          Si <b className={styles.typed}>{sent}</b> {sent.includes("@") ? "está registrado" : "tiene un correo registrado"}, en unos minutos te llega un
+          enlace para elegir tu contraseña. Sirve durante una hora.
         </DoorHead>
         <p className={styles.soft}>¿No lo ves? Búscalo también en correo no deseado.</p>
         <OtherWay typed={sent} />

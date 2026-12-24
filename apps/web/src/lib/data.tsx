@@ -9,8 +9,8 @@
  *   const save = useAction((input: PersonInput) => api.put(`/people/${id}`, input), { ok: "Guardado" });
  *   <Button busy={save.busy} onClick={() => save.run(input)}>Guardar</Button>
  *
- * Lo del colaborador (sus cursos, sus clases, sus constancias) queda guardado en el teléfono
- * para poder verlo sin señal.
+ * Lo del colaborador (sus cursos, sus clases, sus constancias) y las capacitaciones en sitio
+ * quedan guardados en el teléfono para poder verlos sin señal.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import useSWR, { SWRConfig, useSWRConfig, type State } from "swr";
@@ -81,6 +81,14 @@ export const refresh: Refresh = (...paths) => refreshScoped(...paths);
  */
 let warmScoped: (path: string, from: string) => Promise<void> = async () => {};
 export const warm = (path: string, from = path) => warmScoped(path, from).catch(() => {});
+
+/** Lo que el teléfono ya trae de esa dirección, sin pedirlo. Undefined si nunca se abrió. */
+let peekScoped: (path: string) => unknown = () => undefined;
+export const peek = <T,>(path: string) => peekScoped(path) as T | undefined;
+
+/** Deja puesto lo que ya regresó la API, para la pantalla que se va a abrir con eso. */
+let fillScoped: (path: string, data: unknown) => void = () => {};
+export const fill = (path: string, data: unknown) => fillScoped(path, data);
 
 // ---------------------------------------------------------------------------
 // Cambiar
@@ -156,7 +164,7 @@ export function asProblem(error: unknown): ApiProblem {
 // ---------------------------------------------------------------------------
 
 const SAVED = "tsc_datos";
-const FOR_LATER = ["/me/home", "/me/courses", "/me/growth", "/me/certificates", "/me/notices", "/me/announcements", "/me/sessions", "/courses/", "/lessons/", "/certificates/"];
+const FOR_LATER = ["/me/home", "/me/courses", "/me/growth", "/me/certificates", "/me/notices", "/me/announcements", "/me/sessions", "/courses/", "/lessons/", "/certificates/", "/sessions"];
 const SAVED_MAX = 1_500_000;
 
 type Saved = { userId: string; version: string | undefined; items: Array<[string, unknown]> };
@@ -251,6 +259,8 @@ function Bridge() {
         await mutate(path, (current: unknown) => current ?? data, { revalidate: false });
       }
     };
+    peekScoped = (path) => cache.get(path)?.data;
+    fillScoped = (path, data) => void mutate(path, data, { revalidate: false });
     return whenBackOnline(() => refreshScoped("/"));
   }, [mutate, cache]);
   return null;

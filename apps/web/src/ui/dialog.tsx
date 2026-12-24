@@ -54,10 +54,12 @@ function OpenDialog({ onClose, title, lead, size = "medium", children, footer, d
     }
     const before = document.activeElement;
     dialog.showModal();
+    ignoreSecondTap();
     // El foco va a la ventana y no al botón de cerrar, para que se lea primero el título.
     (dialog.querySelector<HTMLElement>("[data-autofocus]") ?? dialog).focus();
     return () => {
       dialog.close();
+      ignoreSecondTap();
       if (before instanceof HTMLElement && before.isConnected) {
         before.focus({ preventScroll: true });
       }
@@ -113,6 +115,23 @@ function OpenDialog({ onClose, title, lead, size = "medium", children, footer, d
       )}
     </dialog>
   );
+}
+
+/**
+ * Un doble toque abre o cierra una ventana con el primero, y el segundo caía en lo que quedó
+ * debajo del dedo: contestaba la pregunta sin leerla, o abría otra pantalla.
+ */
+function ignoreSecondTap() {
+  const stop = (event: MouseEvent) => {
+    if (event.detail > 1) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  for (const type of ["mousedown", "click"] as const) {
+    window.addEventListener(type, stop, true);
+    setTimeout(() => window.removeEventListener(type, stop, true), 600);
+  }
 }
 
 function outside(dialog: HTMLElement, { clientX, clientY }: { clientX: number; clientY: number }) {

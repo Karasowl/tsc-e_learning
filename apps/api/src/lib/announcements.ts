@@ -32,6 +32,9 @@ export function announcementItem(row: AnnouncementData): AnnouncementItem {
   };
 }
 
+/** Cuántos se pueden releer desde la app. */
+export const RECENT = 30;
+
 /**
  * Personas a las que les llega: todas las cuentas activas, las que llevan el curso (y
  * quien lo imparte) o las que trabajan hoy en el servicio (y sus responsables).
@@ -60,8 +63,8 @@ export async function announcementAudience(
   return people.map((person) => person.id);
 }
 
-/** Los anuncios que le tocan a una persona, del más nuevo al más viejo. */
-export async function announcementsFor(userId: string, take = 30): Promise<AnnouncementItem[]> {
+/** Los anuncios que le tocan hoy a una persona, y además los de `received`, del más nuevo al más viejo. */
+export async function announcementsFor(userId: string, take = RECENT, received: string[] = []): Promise<AnnouncementItem[]> {
   const rows = await getPrisma().announcement.findMany({
     where: {
       publishedAt: { not: null },
@@ -74,7 +77,8 @@ export async function announcementsFor(userId: string, take = 30): Promise<Annou
         {
           scope: "SERVICE",
           service: { OR: [{ managers: { some: { userId } } }, { assignments: { some: { userId, endedAt: null } } }] }
-        }
+        },
+        { id: { in: received } }
       ]
     },
     orderBy: [{ publishedAt: "desc" }, { id: "asc" }],

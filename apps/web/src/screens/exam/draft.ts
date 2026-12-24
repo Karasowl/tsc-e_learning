@@ -9,6 +9,7 @@
  * llegan a TSC. Lleva el nombre de su dueño, y a nadie más se le enseña.
  */
 import type { ExamAnswer, ExamAttempt } from "@/lib/contract";
+import { EXAM_KEY } from "@/lib/pending-exam";
 import { isAnswered } from "@/parts/question";
 
 /** Una respuesta, cuándo se dio y si ya llegó a TSC. */
@@ -34,7 +35,6 @@ export type Progress = {
 };
 export type Draft = { userId: string; paper: ExamAttempt; progress: Progress };
 
-const PAPER = "tsc_examen_";
 const PROGRESS = "tsc_avance_";
 const LATE = "tsc_tarde_";
 const OLD_MS = 30 * 86_400_000;
@@ -81,7 +81,7 @@ export function keepDraft(draft: Draft): Draft {
       dropDraft(other.paper.id);
     }
   }
-  write(PAPER + draft.paper.id, { userId: draft.userId, paper: draft.paper });
+  write(EXAM_KEY + draft.paper.id, { userId: draft.userId, paper: draft.paper });
   keepProgress(draft.paper.id, draft.progress);
   return draft;
 }
@@ -96,7 +96,7 @@ export function readProgress(attemptId: string): Progress | null {
 
 export function dropDraft(attemptId: string) {
   attempt(() => {
-    localStorage.removeItem(PAPER + attemptId);
+    localStorage.removeItem(EXAM_KEY + attemptId);
     localStorage.removeItem(progressKey(attemptId));
   });
 }
@@ -107,10 +107,16 @@ export const findDraft = (userId: string, quizId: string): Draft | null =>
     .filter((draft) => draft.userId === userId && draft.paper.quizId === quizId)
     .sort((a, b) => b.paper.startedAt.localeCompare(a.paper.startedAt))[0] ?? null;
 
+/** Los de esa persona con algo que todavía no llega a TSC. */
+export const unsentDrafts = (userId: string): Draft[] =>
+  allDrafts().filter(
+    (draft) => draft.userId === userId && (draft.progress.handedIn || Object.values(draft.progress.answers).some((kept) => !kept.sent))
+  );
+
 function allDrafts(): Draft[] {
   const keys = attempt(() => Object.keys(localStorage)) ?? [];
   return keys.flatMap((key) => {
-    const saved = key.startsWith(PAPER) ? (read(key) as Omit<Draft, "progress"> | null) : null;
+    const saved = key.startsWith(EXAM_KEY) ? (read(key) as Omit<Draft, "progress"> | null) : null;
     const progress = saved?.paper?.questions ? readProgress(saved.paper.id) : null;
     return saved && progress ? [{ ...saved, progress }] : [];
   });
@@ -146,7 +152,7 @@ export function mergeRemote(mine: Answers, remote: ExamAnswer[]): Answers {
     const theirs = known.get(id);
     known.delete(id);
     if (kept.sent) {
-      merged[id] = theirs ? { answer: theirs, at: kept.at + 1, sent: true } : { ...kept, sent: isBlank(kept.answer) };
+      merged[id] = { answer: theirs ?? kept.answer, at: kept.at + 1, sent: Boolean(theirs) || isBlank(kept.answer) };
     }
   }
   for (const [id, answer] of known) {

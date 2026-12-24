@@ -65,14 +65,14 @@ export async function monthPoints(now: Date): Promise<MonthPoint[]> {
   });
 }
 
-/** Personas distintas que entraron, estudiaron, presentaron un examen o cambiaron algo. */
+/** De las cuentas activas, cuántas entraron, estudiaron, presentaron un examen o cambiaron algo. */
 export async function platformUsage(now: Date): Promise<SuperadminDashboard["usage"]> {
   const prisma = getPrisma();
   const week = new Date(now.getTime() - 7 * DAY_MS);
   const month = new Date(now.getTime() - 30 * DAY_MS);
   const [[active], attemptsWeek, certificatesMonth] = await Promise.all([
     prisma.$queryRaw<Array<{ week: number; month: number }>>`
-      SELECT count(DISTINCT "userId") FILTER (WHERE at >= ${week})::int AS week, count(DISTINCT "userId")::int AS month
+      SELECT count(DISTINCT seen."userId") FILTER (WHERE seen.at >= ${week})::int AS week, count(DISTINCT seen."userId")::int AS month
       FROM (
         SELECT id AS "userId", "lastLoginAt" AS at FROM "User" WHERE "lastLoginAt" >= ${month}
         UNION ALL
@@ -81,7 +81,8 @@ export async function platformUsage(now: Date): Promise<SuperadminDashboard["usa
         SELECT "userId", "startedAt" FROM "QuizAttempt" WHERE "startedAt" >= ${month}
         UNION ALL
         SELECT "actorId", "createdAt" FROM "AuditEvent" WHERE "createdAt" >= ${month}
-      ) seen`,
+      ) seen
+      JOIN "User" person ON person.id = seen."userId" AND person.status = 'ACTIVE'`,
     prisma.quizAttempt.count({ where: { status: { in: ["PASSED", "FAILED"] }, preview: false, submittedAt: { gte: week } } }),
     prisma.certificate.count({ where: { status: "ISSUED", issuedAt: { gte: month } } })
   ]);

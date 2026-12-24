@@ -1,0 +1,117 @@
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.verdict h1 {
+  font-size: var(--size-3xl);
+}
+.verdict p {
+  color: var(--text-soft);
+}
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+.mark svg {
+  width: 32px;
+  height: 32px;
+}
+.passed {
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.short {
+  background: var(--warn-wash);
+  color: var(--warn-text);
+}
+
+/* La calificación manda en la pantalla. El mínimo va a su lado, para comparar sin buscar. */
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+}
+.score strong {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 21vw, 6rem);
+  font-weight: 700;
+  line-height: 0.95;
+}
+.score span {
+  color: var(--text-soft);
+}
+.score b {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.won {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.won > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--red-text);
+}
+.won p {
+  flex: 1;
+}
+/* El texto del botón, no su orilla, llega al borde de la tarjeta. */
+.won a {
+  margin-inline-end: calc(-1 * var(--s-4));
+}
+.won strong {
+  color: var(--text-strong);
+}
+
+.answers > * + * {
+  border-top: 1px solid var(--line);
+}
+
+.rating {
+  max-width: 300px;
+}
+.stars {
+  display: flex;
+  justify-content: space-between;
+}
+.stars label {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r);
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.stars label:has(:focus-visible) {
+  outline: 2px solid var(--red-text);
+}
+.stars svg {
+  width: 32px;
+  height: 32px;
+}
+.stars .starOn {
+  color: var(--warn-text);
+}
+.stars .starOn svg {
+  fill: currentColor;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: var(--s-2);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}

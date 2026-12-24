@@ -33,7 +33,7 @@ export function LessonBody({
         </Stack>
       ) : null}
       {documents.length > 0 ? (
-        <Section title="Documentos" level={3}>
+        <Section title="Documentos">
           <Files files={documents} tone="red" />
         </Section>
       ) : null}

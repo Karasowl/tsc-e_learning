@@ -200,7 +200,8 @@
   color: #15191c;
   text-align: left;
 }
-.sheet td:first-child {
+.sheet td:first-child,
+.sheet td.full {
   grid-column: 1 / -1;
 }
 .sheet td:not(:first-child)::before {
@@ -211,6 +212,16 @@
 }
 .sheet td.empty {
   display: none;
+}
+/* Un nombre y un solo dato caben en el mismo renglón: así una lista larga mide la mitad. */
+.sheet [data-columns="2"] tbody tr {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.sheet [data-columns="2"] td:first-child {
+  grid-column: auto;
+}
+.sheet [data-columns="2"] td:last-child {
+  text-align: right;
 }
 .sheet td:first-child {
   font-weight: 600;
@@ -232,6 +243,30 @@
 .ready {
   color: #176239;
   font-weight: 700;
+}
+
+/* Lo que falta de una lista larga. */
+.long {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.long button {
+  min-height: var(--tap);
+  padding: 0 18px;
+  border: 1px solid #a39b8a;
+  border-radius: var(--r-pill);
+  background: #ffffff;
+  color: #15191c;
+  font-weight: 600;
+}
+.long button:hover {
+  background: #f5f0e5;
+}
+.long small {
+  color: #5c666d;
+  font-size: var(--size-sm);
 }
 
 @container (min-width: 620px) {
@@ -264,6 +299,7 @@
     background: #f5f0e5;
   }
   .sheet th {
+    overflow-wrap: normal;
     padding: 10px 12px;
     background: #1b2529;
     color: #ffffff;
@@ -280,7 +316,17 @@
   .sheet td:not(:first-child)::before {
     content: none;
   }
+  .sheet [data-columns="2"] td:last-child {
+    text-align: left;
+  }
   .sheet .right {
     text-align: right;
+  }
+  .sheet .tight {
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+  .sheet .tight small {
+    white-space: normal;
   }
 }

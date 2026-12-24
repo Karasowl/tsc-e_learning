@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useOnline } from "@/lib/connection";
 import type { CourseCard, CourseDetail, ExamCard, LessonItem } from "@/lib/contract";
-import { useApi, warm, type Loadable } from "@/lib/data";
+import { peek, useApi, warm, type Loadable } from "@/lib/data";
 import { usePendingLessons } from "@/lib/outbox";
 
 /** Lo tiene acreditado hoy, aunque ya lo pueda renovar. */
@@ -16,12 +16,19 @@ export const isDone = ({ status }: CourseCard) => status === "COMPLETED";
 /** Está en pausa o TSC lo quitó por un tiempo: no lo puede tomar y nadie espera que lo haga. */
 export const isOff = ({ next, locked }: CourseCard) => next.kind === "PAUSED" || (next.kind === "CLOSED" && !locked);
 
+/** Se abre al acreditar otro curso. */
+export const isAfterAnother = ({ next, locked }: CourseCard) => next.kind === "CLOSED" && locked;
+
 export const lessonsOf = (course: CourseDetail): LessonItem[] => course.modules.flatMap((module) => module.lessons);
 
 export const lessonPath = (courseId: string, lessonId: string) => `/cursos/${courseId}/clase/${lessonId}`;
 
 /** En pausa, sin publicar o a la espera de otro curso: nada se abre hasta que eso cambie. */
 export const isStopped = ({ next }: CourseDetail) => next.kind === "PAUSED" || next.kind === "CLOSED";
+
+const UNSENT = "Falta mandar tu avance";
+/** Terminó las clases sin señal y TSC todavía no lo sabe: lo que sigue se abre cuando llegue. */
+export const isUnsent = ({ next }: CourseDetail) => next.kind === "WAIT" && next.label === UNSENT;
 
 const whatIsMissing = (count: number) => (count === 1 ? "la clase que te falta" : `las ${count} clases que te faltan`);
 
@@ -45,6 +52,7 @@ export function withDone(course: CourseDetail, ids: ReadonlySet<string>): Course
   const [first] = missing;
   return {
     ...course,
+    status: course.status === "NOT_STARTED" ? "IN_PROGRESS" : course.status,
     modules,
     lessonsDone: lessons.length - missing.length,
     next: first
@@ -53,13 +61,43 @@ export function withDone(course: CourseDetail, ids: ReadonlySet<string>): Course
           label: `Seguir en la clase ${lessons.indexOf(first) + 1} de ${lessons.length}`,
           href: lessonPath(course.id, first.id)
         }
-      : { kind: "WAIT", label: "Falta mandar tu avance", href: `/cursos/${course.id}` },
+      : { kind: "WAIT", label: UNSENT, href: `/cursos/${course.id}` },
     examList: course.examList.map((exam) =>
       exam.state === "LOCKED_LESSONS"
         ? { ...exam, stateText: first ? `Se abre al terminar ${whatIsMissing(missing.length)}.` : "Se abre en cuanto haya señal y se mande tu avance." }
         : exam
     )
   };
+}
+
+/**
+ * Las clases que se terminaron en este teléfono. Una sale de pendientes un momento antes de que lo
+ * demás llegue al día: sin esta memoria se vería otra vez sin terminar.
+ */
+function useFinished(): ReadonlySet<string> {
+  const pending = usePendingLessons();
+  const seen = useRef(new Set<string>());
+  return useMemo(() => {
+    pending.forEach((lesson) => seen.current.add(lesson));
+    return new Set(seen.current);
+  }, [pending]);
+}
+
+/**
+ * Los cursos del inicio y de la lista, que vienen de TSC, como van de verdad: con lo que se terminó
+ * sin señal. La ficha ya está en el teléfono, porque por ahí se pasa para abrir una clase.
+ */
+export function useAhead(courses: CourseCard[]): CourseCard[] {
+  const finished = useFinished();
+  return useMemo(
+    () =>
+      courses.map((course) => {
+        const sheet = finished.size > 0 ? peek<CourseDetail>(`/courses/${course.id}`) : undefined;
+        const ahead = sheet && withDone(sheet, finished);
+        return ahead && ahead.lessonsDone > course.lessonsDone ? ahead : course;
+      }),
+    [courses, finished]
+  );
 }
 
 /** now: lo que sigue. open: se puede abrir. wait: depende de alguien más. closed: todavía no. */
@@ -106,14 +144,8 @@ export function afterLesson(course: CourseDetail, lessonId: string): { href: str
  */
 export function useCourse(id: string, reading?: string): Loadable<CourseDetail> {
   const course = useApi<CourseDetail>(`/courses/${id}`);
-  const pending = usePendingLessons();
-  // Una clase sale de pendientes un momento antes de que el curso llegue al día. Sin esta memoria
-  // se vería otra vez sin terminar.
-  const finished = useRef(new Set<string>());
-  const data = useMemo(() => {
-    pending.forEach((lesson) => finished.current.add(lesson));
-    return course.data && withDone(course.data, finished.current);
-  }, [course.data, pending]);
+  const finished = useFinished();
+  const data = useMemo(() => course.data && withDone(course.data, finished), [course.data, finished]);
 
   const online = useOnline();
   const missing =

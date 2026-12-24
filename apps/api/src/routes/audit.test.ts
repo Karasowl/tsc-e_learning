@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Prisma } from "@prisma/client";
-import type { AuditRow, Page } from "../contract.js";
-import { auditAboutPerson } from "../lib/audit.js";
+import type { AuditOptions, AuditRow, Page } from "../contract.js";
+import { AUDIT_ACTIONS, auditAboutPerson } from "../lib/audit.js";
 import { startApp } from "../test/harness.js";
 
 const app = await startApp();
@@ -93,6 +93,23 @@ if (app) {
       body.items.forEach((row: AuditRow) => seen.add(row.id));
     }
     assert.equal(seen.size, 250);
+  });
+
+  test("para filtrar solo ofrece lo que sí hay, y ningún nombre se repite", async () => {
+    // Zoe entra por primera vez: todavía no ha hecho nada que se anote.
+    const viewer = await app.user({ name: "Zoe Lara", roles: ["ADMIN"] });
+    const { status, body } = await app.as(viewer).get("/audit/options");
+    assert.equal(status, 200, JSON.stringify(body));
+    const { actions, actors } = body as AuditOptions;
+    assert.deepEqual(actions, [
+      { action: "SETTINGS_CHANGED", label: "Ajustes" },
+      { action: "ENROLLMENT_GRANTED", label: "Asignación" },
+      { action: "COURSE_UPDATED", label: "Curso modificado" }
+    ]);
+    assert.deepEqual(actors.map((actor) => actor.name), ["Ángel Núñez", "Rosa Ibarra"]);
+
+    const labels = Object.values(AUDIT_ACTIONS);
+    assert.deepEqual(labels.filter((label, index) => labels.indexOf(label) !== index), []);
   });
 
   test("solo la ve quien tiene el permiso", async () => {

@@ -11,7 +11,7 @@ import { useMedia } from "@/lib/hooks";
 import { useMe } from "@/lib/session";
 import { Bones, Loaded, Page, PageHeader, Split, Stack } from "@/ui";
 import { Expiring, News, Progress, Rank, Sessions, ToDo } from "./HomeBlocks";
-import { HomeNext } from "./HomeNext";
+import { HomeNext, useHomeAhead } from "./HomeNext";
 import { UpToDate } from "./UpToDate";
 import { Welcome } from "./Welcome";
 import { dots } from "./words";
@@ -30,7 +30,8 @@ export default function Home() {
   );
 }
 
-function Blocks({ home }: { home: LearnerHome }) {
+function Blocks({ home: known }: { home: LearnerHome }) {
+  const home = useHomeAhead(known);
   const wide = useMedia("(min-width: 1024px)");
   const { next } = home;
   const first = !next ? <Welcome /> : next.kind === "DONE" ? <UpToDate next={next} /> : <HomeNext next={next} courses={home.courses} />;
@@ -69,7 +70,7 @@ function Blocks({ home }: { home: LearnerHome }) {
       {first}
       {status ? <div className={styles.pair}>{status}</div> : null}
       {courses}
-      <div className={styles.pair}>{coming}</div>
+      <div className={styles.coming}>{coming}</div>
     </Stack>
   );
 }

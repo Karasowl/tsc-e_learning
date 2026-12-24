@@ -108,7 +108,7 @@ export async function adminDashboard(auth: AuthContext, now: Date): Promise<Admi
   return { tasks, compliance, months, services, courses, topics, sessions, recent };
 }
 
-/** Cómo va cada curso publicado. Los reprobados son del mismo tiempo que enseña la gráfica por mes. */
+/** Los cursos publicados donde más se reprueba, en el mismo tiempo que enseña la gráfica por mes. */
 async function courseResults(now: Date): Promise<AdminDashboard["courses"]> {
   const prisma = getPrisma();
   const published = { course: { status: "PUBLISHED" } } satisfies Prisma.EnrollmentWhereInput;
@@ -135,7 +135,7 @@ async function courseResults(now: Date): Promise<AdminDashboard["courses"]> {
       averageScore: scores.get(course.id) ?? null,
       failed: course.quizzes.reduce((sum, quiz) => sum + (failedIn.get(quiz.id) ?? 0), 0)
     }))
-    .sort(byCompliance)
+    .sort((a, b) => b.failed - a.failed || byCompliance(a, b))
     .slice(0, SHOWN.courses);
 }
 

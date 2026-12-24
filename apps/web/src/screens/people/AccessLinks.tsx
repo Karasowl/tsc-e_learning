@@ -20,23 +20,27 @@ export type PersonLink = Pick<PersonRef, "id" | "name"> & {
   access: AccessLink;
 };
 
-export function AccessLinks({ links, onSaved }: { links: PersonLink[]; onSaved?: () => void }) {
-  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+export function AccessLinks({
+  links,
+  sent,
+  onSent,
+  onDownload
+}: {
+  links: PersonLink[];
+  /** A quiénes ya se les mandó. */
+  sent: ReadonlySet<string>;
+  onSent: (sent: ReadonlySet<string>) => void;
+  onDownload?: () => void;
+}) {
   const [show, setShow] = useState<"pending" | "all">("all");
-  const mark = (id: string) => {
-    const next = new Set(sent).add(id);
-    setSent(next);
-    if (next.size === links.length) {
-      onSaved?.();
-    }
-  };
+  const mark = (id: string) => onSent(new Set(sent).add(id));
   const download = () => {
     const rows = links.map((link) => [link.name, link.detail ?? "", link.access.url, dateTime(link.access.expiresAt), link.access.message]);
     saveFile({
       blob: toCsv([["Nombre", "Celular o número", "Enlace", "Vence", "Mensaje"], ...rows]),
       name: `accesos-${dayKey(new Date())}.csv`
     });
-    onSaved?.();
+    onDownload?.();
   };
   const shown = show === "all" ? links : links.filter((link) => !sent.has(link.id));
   return (
@@ -110,6 +114,7 @@ export function AccessLinks({ links, onSaved }: { links: PersonLink[]; onSaved?:
 /** Enlaces nuevos para varias personas que ya están dadas de alta. */
 export function useNewLinks() {
   const [links, setLinks] = useState<PersonLink[] | null>(null);
+  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const open = async (people: Array<Pick<PersonLink, "id" | "name" | "detail">>) => {
@@ -137,6 +142,7 @@ export function useNewLinks() {
       toast.error(failed.length === 1 ? failed[0]! : `No salieron ${failed.length} enlaces. ${failed[0]}`);
     }
     if (made.length > 0) {
+      setSent(new Set());
       setLinks(made);
     }
   };
@@ -145,7 +151,7 @@ export function useNewLinks() {
     progress,
     dialog: links ? (
       <Dialog open size="large" title="Enlaces de acceso" onClose={() => setLinks(null)} footer={<Button onClick={() => setLinks(null)}>Listo</Button>}>
-        <AccessLinks links={links} />
+        <AccessLinks links={links} sent={sent} onSent={setSent} />
       </Dialog>
     ) : null
   };

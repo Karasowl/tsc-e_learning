@@ -4,12 +4,12 @@ import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AnnouncementItem, AnnouncementRow, Ok, Page } from "../contract.js";
-import { announcementAudience, announcementItem, announcementSelect, announcementsFor, type AnnouncementData } from "../lib/announcements.js";
+import { announcementAudience, announcementItem, announcementSelect, announcementsFor, RECENT, type AnnouncementData } from "../lib/announcements.js";
 import { logAdminAction, type AuditActionName } from "../lib/audit.js";
 import { authenticate, authorize, isAdmin, type AuthContext } from "../lib/auth.js";
 import { queueStaffEmail } from "../lib/events.js";
 import { badRequest, conflict, forbidden, idParams, notFound, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
-import { notify, transaction, type Db } from "../lib/notify.js";
+import { announcementHref, notify, transaction, type Db } from "../lib/notify.js";
 import { escapeHtml, excerpt } from "../lib/rich-text.js";
 import { assertServiceInScope, courseScope, serviceScope } from "../lib/scope.js";
 import { listText, plural } from "../lib/text.js";
@@ -26,6 +26,7 @@ const announcementInput = z.object({
   serviceId: z.string().max(60).nullish(),
   publish: z.boolean()
 });
+const listQuery = pageQuery.extend({ courseId: z.string().max(60).optional() });
 type Input = z.output<typeof announcementInput>;
 type Target = Pick<AnnouncementData, "scope" | "courseId" | "serviceId">;
 
@@ -112,7 +113,7 @@ async function announce(tx: Db, row: AnnouncementData, now: Date): Promise<void>
     kind: "ANNOUNCEMENT",
     title: row.title,
     body: noticeBody(row.body),
-    href: "/avisos",
+    href: announcementHref(row.id),
     link: { type: "announcement", id: row.id },
     push: true,
     now
@@ -188,13 +189,20 @@ const note = (request: FastifyRequest, auth: AuthContext, row: AnnouncementData,
 export async function registerAnnouncementRoutes(server: FastifyInstance) {
   server.get("/me/announcements", async (request): Promise<AnnouncementItem[]> => {
     const { userId } = await authenticate(request);
-    return announcementsFor(userId);
+    // Lo que ya le llegó lo sigue leyendo completo, aunque haya cambiado de servicio.
+    const received = await getPrisma().notification.findMany({
+      where: { userId, linkType: "announcement" },
+      orderBy: { createdAt: "desc" },
+      take: RECENT,
+      select: { linkId: true }
+    });
+    return announcementsFor(userId, RECENT, received.flatMap(({ linkId }) => linkId ?? []));
   });
 
   server.get("/announcements", async (request): Promise<Page<AnnouncementRow>> => {
     const auth = await authorize(request, "ANNOUNCEMENTS_PUBLISH");
-    const query = parse(pageQuery, request.query);
-    const where = announcementScope(auth);
+    const { courseId, ...query } = parse(listQuery, request.query);
+    const where = { AND: [announcementScope(auth), courseId ? { courseId } : {}] };
     const [rows, total] = await Promise.all([
       getPrisma().announcement.findMany({
         where,

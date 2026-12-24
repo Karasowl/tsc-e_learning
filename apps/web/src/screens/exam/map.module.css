@@ -1,0 +1,79 @@
+.map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: var(--s-2);
+}
+.number {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 48px;
+  border: 1.5px solid var(--line-field);
+  border-radius: var(--r);
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.answered {
+  border-color: transparent;
+  background: var(--track);
+  color: var(--text-strong);
+}
+.number[aria-current] {
+  border-color: var(--red-text);
+  background: var(--red-wash);
+}
+@media (hover: hover) {
+  .number:hover {
+    border-color: var(--red-text);
+  }
+}
+.check,
+.flag {
+  position: absolute;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.check {
+  bottom: 3px;
+}
+.flag {
+  top: 3px;
+  color: var(--warn-text);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sample {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--line-field);
+  border-radius: 5px;
+}
+.sample.answered {
+  border-color: transparent;
+}
+.sample svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.legendFlag {
+  width: 16px;
+  height: 16px;
+  color: var(--warn-text);
+}

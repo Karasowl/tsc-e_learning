@@ -110,17 +110,31 @@ export function DownloadButton({ children, variant, size, wide, icon = DownloadI
 
 /**
  * Manda un archivo directo a WhatsApp, correo u otra app del teléfono. No sale donde el
- * navegador no sabe hacerlo: ahí va solo el de bajar. `text` acompaña al archivo.
+ * navegador no sabe hacerlo: ahí va solo el de bajar. `text` acompaña al archivo. `onDone`
+ * corre cuando de verdad se mandó, no si la persona cerró el menú.
  */
-export function ShareButton({ children = "Compartir", text, variant, size, wide, icon = Share2, disabled, ...request }: FileRequest & Partial<ButtonLook> & { text?: string }) {
+export function ShareButton({
+  children = "Compartir",
+  text,
+  variant,
+  size,
+  wide,
+  icon = Share2,
+  disabled,
+  onDone,
+  ...request
+}: FileRequest & Partial<ButtonLook> & { text?: string; onDone?: () => void }) {
   const [can] = useState(canShareFiles);
   const ready = useRef<{ key: string; file: Download } | null>(null);
   const key = JSON.stringify(request);
   const share = useAction(async () => {
     const file = ready.current?.key === key ? ready.current.file : await fetchFile(request);
     ready.current = { key, file };
-    if ((await shareFile(file, text)) === "BLOCKED") {
+    const result = await shareFile(file, text);
+    if (result === "BLOCKED") {
       toast.info("Ya está listo. Toca otra vez para mandarlo.");
+    } else if (result === "SHARED") {
+      onDone?.();
     }
   });
   return can ? (

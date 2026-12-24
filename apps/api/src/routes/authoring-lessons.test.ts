@@ -116,6 +116,15 @@ if (app) {
     assert.equal((await api.put(url, { title: "  " })).body.fields.title, "Falta este dato.");
     assert.match((await api.put(url, { body: "a".repeat(400_001) })).body.fields.body, /pesa demasiado/);
 
+    // En dos ventanas: la que se quedó atrás no encima el texto, salvo que lo pida. Repetir lo mismo no estorba.
+    const newer = await save({ body: "<p>Hola a todos</p>", textMark: saved.textMark });
+    assert.notEqual(newer.textMark, saved.textMark);
+    assert.deepEqual(refused(await api.put(url, { body: "<p>Otra cosa</p>", textMark: saved.textMark })), [409, "OUTDATED"]);
+    for (const harmless of [{ body: "<p>Hola a todos</p>", textMark: saved.textMark }, { title: "Rondín", textMark: saved.textMark }]) {
+      assert.deepEqual(await save(harmless), newer);
+    }
+    assert.deepEqual(await save({ body: saved.body }), { ...saved, title: "Rondín" });
+
     const wrong = await api.put(url, { videoUrl: "https://ejemplo.com/pagina" });
     assert.deepEqual([wrong.status, wrong.body.fields], [400, { videoUrl: VIDEO_HELP }]);
     const linked = await save({ videoUrl: "youtu.be/abcdefghijk?t=90" });

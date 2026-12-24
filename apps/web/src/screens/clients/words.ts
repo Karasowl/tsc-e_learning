@@ -45,6 +45,12 @@ export function periodText(from: IsoDate, to: IsoDate): string {
   return `del ${first} al ${dateLong(to)}`;
 }
 
+/** Lo mismo, cuando abre renglón. */
+export function periodLabel(from: IsoDate, to: IsoDate): string {
+  const text = periodText(from, to);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const TITLE_MAX = 120;
 
 /** "Capacitación de noviembre de 2026, Planta Norte" */
@@ -56,6 +62,10 @@ export function reportTitle(from: IsoDate, to: IsoDate, place: string): string {
   const title = `Capacitación ${when}${place ? `, ${place}` : ""}`;
   return title.length <= TITLE_MAX ? title : `${title.slice(0, TITLE_MAX - 1).trimEnd()}…`;
 }
+
+/** Por dónde se mandó, a media frase: "por correo", "en persona". Lo escrito a mano sale como se escribió. */
+export const viaWords = (via: string) =>
+  ({ WhatsApp: "por WhatsApp", Correo: "por correo" })[via] ?? via.charAt(0).toLowerCase() + via.slice(1);
 
 // ---------------------------------------------------------------------------
 // Contacto

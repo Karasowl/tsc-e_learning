@@ -29,7 +29,8 @@ let place: Place = NOWHERE;
 let href = "";
 let entry: Entry = {};
 let waiting = false;
-let guard: (() => Promise<boolean>) | null = null;
+/** Lo que hay que preguntar antes de salir. Puede ser más de una cosa: texto sin guardar y un video a medio subir. */
+const guards = new Set<() => Promise<boolean>>();
 let preload: (path: string) => Promise<unknown> | void = () => {};
 const listeners = new Set<() => void>();
 const scrolls = new Map<string, number>();
@@ -84,13 +85,12 @@ export function startRouter(load: typeof preload) {
   }
   sync();
   const onPop = () => {
-    if (guard && read().path !== place.path) {
+    if (guards.size > 0 && read().path !== place.path) {
       // El navegador ya cambió la dirección: se regresa a donde estaba y se pregunta.
-      const leave = guard;
       history.pushState(entry, "", href);
-      void leave().then((ok) => {
+      void mayLeave().then((ok) => {
         if (ok) {
-          guard = null;
+          guards.clear();
           history.back();
         }
       });
@@ -142,11 +142,11 @@ export async function navigate(target: string, options: NavigateOptions = {}): P
     return;
   }
   const changes = url.pathname !== location.pathname;
-  if (guard && changes) {
-    if (!(await guard())) {
+  if (changes) {
+    if (!(await mayLeave())) {
       return;
     }
-    guard = null;
+    guards.clear();
   }
   // Un instante para que llegue el código de la pantalla: casi siempre ya está.
   const loading = changes ? preload(url.pathname) : undefined;
@@ -196,16 +196,24 @@ export function useLeaveGuard(active: boolean, ask: () => Promise<boolean>) {
       return;
     }
     const mine = () => latest.current();
-    guard = mine;
+    guards.add(mine);
     const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", onUnload);
     return () => {
-      if (guard === mine) {
-        guard = null;
-      }
+      guards.delete(mine);
       window.removeEventListener("beforeunload", onUnload);
     };
   }, [active]);
+}
+
+/** Para lo que cambia sin salir de la pantalla, como una pestaña: pregunta igual que al salir. */
+export async function mayLeave(): Promise<boolean> {
+  for (const ask of [...guards]) {
+    if (!(await ask())) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Trae por adelantado lo que hace falta para abrir esa dirección. */

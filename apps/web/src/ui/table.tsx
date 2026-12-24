@@ -273,7 +273,7 @@ export function Filters({
   const [open, setOpen] = useState(false);
   return (
     <div className={styles.filters}>
-      <div className={styles.filterRow}>
+      <div className={cx(styles.filterRow, !search && styles.alone)}>
         {search ? <SearchField {...search} /> : null}
         {children ? (
           <span className={styles.toggle}>

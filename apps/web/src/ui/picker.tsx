@@ -50,6 +50,7 @@ export function SearchPicker<T extends Row>({
   placeholder = "Buscar",
   path,
   query,
+  rows,
   local,
   name,
   detail,
@@ -58,8 +59,10 @@ export function SearchPicker<T extends Row>({
   nothing = "Nada con ese nombre.",
   noun = ["escogido", "escogidos"]
 }: PickerProps<T> & {
-  path: string;
+  path?: string;
   query?: Query;
+  /** La lista completa, si la pantalla ya la tiene: no se pide nada y ahí mismo se ve a quién se escogió. */
+  rows?: readonly T[];
   /** La lista llega completa y se filtra aquí. */
   local?: boolean;
   name: (item: T) => string;
@@ -72,8 +75,10 @@ export function SearchPicker<T extends Row>({
 }) {
   const [text, setText] = useState("");
   const search = useDebounced(text.trim(), 250);
-  const found = useApi<T[]>(disabled ? null : path, { ...query, ...(local ? {} : { search }) }, { keep: true });
-  const items = local ? (found.data ?? []).filter((item) => normalize(name(item)).includes(normalize(text))) : (found.data ?? []);
+  const found = useApi<T[]>(disabled || rows ? null : (path ?? null), { ...query, ...(local ? {} : { search }) }, { keep: true });
+  const all = rows ?? found.data ?? [];
+  // Sin señal se busca entre lo que ya había llegado.
+  const items = local || rows || found.problem ? all.filter((item) => normalize(name(item)).includes(normalize(text))) : all;
   const chosen = new Set(value.map((item) => item.id));
   const open = items.filter((item) => !blocked?.(item));
   const missing = open.filter((item) => !chosen.has(item.id));
@@ -146,7 +151,7 @@ export function SearchPicker<T extends Row>({
                 </p>
               ) : null}
             </div>
-            {!single && value.length > 0 ? (
+            {!single && !rows && value.length > 0 ? (
               <div className={styles.tags}>
                 {value.slice(0, 12).map((item) => (
                   <span key={item.id} className={styles.tag}>
@@ -184,7 +189,10 @@ export function SearchPicker<T extends Row>({
 }
 
 /** Personas. `query` recorta la lista: `{ serviceId }`, `{ courseId, exclude: "enrolled" }`, `{ role: "TEACHER" }`. */
-export function PeoplePicker({ query, ...props }: PickerProps<PersonOption> & { query?: Query }) {
+export function PeoplePicker({
+  query,
+  ...props
+}: PickerProps<PersonOption> & { query?: Query; blocked?: (person: PersonOption) => string | null }) {
   return (
     <SearchPicker<PersonOption>
       placeholder="Nombre o número de empleado"

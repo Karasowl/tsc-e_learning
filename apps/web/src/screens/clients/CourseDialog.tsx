@@ -24,6 +24,16 @@ export async function changeCourses(serviceId: string, change: (courses: Service
   return api.put<CoursesSaved>(`/services/${serviceId}/courses`, { courses: change(current) });
 }
 
+/** A cuántas de las personas que trabajan ahí les toca. */
+function reach(count: number, total: number): string {
+  if (count === total) {
+    return total === 1 ? "Le toca a la única persona que trabaja aquí." : `Les toca a las ${total} personas que trabajan aquí.`;
+  }
+  return count === 0
+    ? "Hoy no le toca a nadie de los que trabajan aquí."
+    : `${count === 1 ? "Le" : "Les"} toca a ${count} de las ${total} personas que trabajan aquí.`;
+}
+
 /** Un curso que pide el servicio: cuál, a qué puestos y con cuánto plazo. Con `row`, se corrige uno que ya está. */
 export function CourseDialog({
   service,
@@ -45,7 +55,7 @@ export function CourseDialog({
   const { course, dueDays, who, positions } = form.values;
   const [checked, setChecked] = useState(false);
   const known = usePositions(service);
-  const options = useApi<CourseOption[]>("/admin/courses/options", { published: 1 });
+  const options = useApi<CourseOption[]>("/admin/courses/options", { give: 1 });
   const usual = options.data?.find((option) => option.id === course?.id)?.dueDays;
 
   const only = who === "some" ? positions : [];
@@ -104,6 +114,7 @@ export function CourseDialog({
             label="¿Qué curso?"
             hint="Solo salen los publicados."
             single
+            give
             value={course ? [course] : []}
             onChange={([next]) => form.set({ course: next ?? null })}
             exclude={service.courses.map((item) => item.course.id)}
@@ -147,9 +158,7 @@ export function CourseDialog({
         <Callout>
           {total === 0
             ? "Todavía no trabaja nadie aquí. Se le va a asignar a quien vaya entrando."
-            : `Le toca a ${now.length} de las ${total} personas que trabajan aquí. ${
-                row ? "" : "Se les asigna al guardar, y a quien vaya entrando también."
-              }`}
+            : `${reach(now.length, total)} ${row ? "" : "Se asigna al guardar, y también a quien vaya entrando."}`}
           {leaving > 0 ? ` A ${plural(leaving, "persona ya no le toca", "personas ya no les toca")}: si lo ${leaving === 1 ? "tiene" : "tienen"} pendiente, queda en pausa.` : null}
         </Callout>
         <Problem of={save.problem} />

@@ -17,7 +17,8 @@ import { LessonBody } from "@/parts/lesson";
 import { Bones, Button, Dialog, Empty, ErrorState, Problem, toast } from "@/ui";
 import { LessonHead } from "./LessonHead";
 import { LessonIndex } from "./LessonIndex";
-import { afterLesson, isStopped, lessonPath, lessonsOf, useCourse, withDone } from "./progress";
+import { afterLesson, isAfterAnother, isOff, isStopped, lessonPath, lessonsOf, useCourse, withDone } from "./progress";
+import { GO_TO_PRIOR, priorText } from "./words";
 import styles from "./lesson.module.css";
 
 export default function Lesson() {
@@ -91,7 +92,7 @@ function Reading({
       });
       const finished = course && withDone(course, new Set([lesson.id]));
       if (result === "LATER") {
-        toast.info("No hay señal. Tu clase quedó guardada en este teléfono y se manda sola.");
+        toast.info("Quedó guardada en este teléfono. Se manda sola.");
         return leave(finished ? afterLesson(finished, lesson.id).href : lesson.next ? lessonPath(courseId, lesson.next.id) : `/cursos/${courseId}`);
       }
       if (finished) {
@@ -99,6 +100,7 @@ function Reading({
       }
       const { nextLessonId, examId, xpDelta, xpTotal, ascendedTo, courseCompleted } = result;
       const to = nextLessonId ? lessonPath(courseId, nextLessonId) : examId ? `/examen/${examId}` : `/cursos/${courseId}`;
+      refresh("/me/");
       if (nextLessonId) {
         refresh("/courses/");
       } else {
@@ -110,7 +112,7 @@ function Reading({
         return;
       }
       if (xpDelta > 0) {
-        toast.ok(`${courseCompleted ? "Acreditaste el curso" : "Clase terminada"}. Ganaste ${plural(xpDelta, "punto", "puntos")}.`);
+        toast.ok(`${courseCompleted ? "Acreditaste el curso" : "Listo"}. Ganaste ${plural(xpDelta, "punto", "puntos")}.`);
       }
       await leave(to);
     },
@@ -189,26 +191,38 @@ function Ascended({ rank, points, to, onContinue }: Ascent & { onContinue: () =>
   );
 }
 
-/** Todavía no se abre: qué le falta y cómo llegar ahí. */
+/** No se abre: qué falta y, si depende de la persona, un botón que lleva justo ahí. */
 function Closed({ courseId, course, reason }: { courseId: string; course: CourseDetail | undefined; reason: string | undefined }) {
+  const sheet = `/cursos/${courseId}`;
   const lessons = course ? lessonsOf(course) : [];
-  const first = lessons.find((lesson) => !lesson.done && !lesson.locked);
-  const stopped = !course || isStopped(course) || !first;
-  const back = { href: `/cursos/${courseId}`, label: "Ir al curso" };
-  const action = stopped ? back : { href: lessonPath(courseId, first.id), label: `Ir a la clase ${lessons.indexOf(first) + 1}` };
+  const number = lessons.findIndex((lesson) => !lesson.done && !lesson.locked) + 1;
+  const first = lessons[number - 1];
+  let text = reason ?? course?.lockReason ?? "En la ficha del curso dice qué te falta.";
+  let go: { href: string; label: string } | null = null;
+  if (course && first && !isStopped(course)) {
+    text = `Primero termina la clase ${number}, "${first.title}".`;
+    go = { href: lessonPath(courseId, first.id), label: `Ir a la clase ${number}` };
+  } else if (course && isAfterAnother(course)) {
+    text = priorText(course);
+    go = course.next.href === sheet ? null : { href: course.next.href, label: GO_TO_PRIOR };
+  }
   return (
     <Empty
       icon={Lock}
-      title="Todavía no se abre"
+      title={course && isOff(course) ? "Por ahora no se abre" : "Todavía no se abre"}
       action={
-        <Button variant="primary" size="lg" iconEnd={ArrowRight} replace href={action.href}>
-          {action.label}
-        </Button>
+        go ? (
+          <Button variant="primary" size="lg" iconEnd={ArrowRight} replace href={go.href}>
+            {go.label}
+          </Button>
+        ) : (
+          <Button replace href={sheet}>
+            Regresar al curso
+          </Button>
+        )
       }
     >
-      {stopped
-        ? (reason ?? course?.lockReason ?? "En la ficha del curso dice qué te falta.")
-        : `Primero termina la clase ${lessons.indexOf(first) + 1}, "${first.title}".`}
+      {text}
     </Empty>
   );
 }

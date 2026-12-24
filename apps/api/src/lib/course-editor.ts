@@ -5,6 +5,7 @@
  * Todo cambio aparta el curso mientras se guarda (`lockCourse`). Si dos personas lo editan a
  * la vez, la segunda espera y trabaja sobre lo que dejó la primera.
  */
+import { createHash } from "node:crypto";
 import type { LessonKind, Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { CourseEditor, LessonEditor } from "../contract.js";
@@ -276,6 +277,9 @@ export async function courseEditor(auth: AuthContext, courseId: string): Promise
 // Clase
 // ---------------------------------------------------------------------------
 
+/** Cambia cada vez que cambia el texto. Con eso se sabe si alguien lo movió en otra ventana. */
+export const textMark = (body: string | null): string => createHash("sha256").update(body ?? "").digest("base64url").slice(0, 16);
+
 export async function lessonEditor(auth: AuthContext, lessonId: string): Promise<LessonEditor> {
   const lesson = await getPrisma().lesson.findUnique({
     where: { id: lessonId },
@@ -308,6 +312,7 @@ export async function lessonEditor(auth: AuthContext, lessonId: string): Promise
     moduleId: lesson.moduleId,
     title: lesson.title,
     body: renderHtml(lesson.body),
+    textMark: textMark(lesson.body),
     videoUrl: videoLink(lesson),
     videoFile: fileLinkOrNull(lesson.videoAsset),
     video: lessonVideo(lesson),

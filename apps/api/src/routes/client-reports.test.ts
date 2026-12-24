@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import ExcelJS from "exceljs";
 import type { ClientReportData, ClientReportDetail, ClientReportOptions } from "../contract.js";
+import { localDayKey } from "../lib/time.js";
 import { FULL_REPORT, reportFixtures } from "../test/client-reports.js";
 import { startApp, type ApiResponse, type TestUser } from "../test/harness.js";
 
@@ -213,6 +214,47 @@ if (app) {
     ]);
   });
 
+  test("se anota qué día se mandó, y el día se puede corregir", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const course = await app.course({ title: "Rondines", publishedAt: at(-200) });
+    const gate = await site({ name: "Acceso Dos", clientName: "Parque Inventado", courses: [course] });
+    const [paz, sol] = [await app.user({ name: "Paz Lira" }), await app.user({ name: "Sol Rey" })];
+    await Promise.all([paz, sol].map((person) => place(person, gate.id)));
+    await accredit(paz, course, { on: -20, score: 90, folio: "TSC-PAZ" });
+    await accredit(sol, course, { on: -20, score: 90, folio: "TSC-SOL" });
+    // La de Sol ya se le había compartido con otro reporte.
+    const before = at(-15);
+    await prisma.certificate.update({ where: { folio: "TSC-SOL" }, data: { clientSharedAt: before } });
+
+    const body = { serviceId: gate.id, title: "Rondines del mes", ...period, options: FULL_REPORT };
+    const { id } = (await app.as(admin).post("/client-reports", body)).body as ClientReportDetail;
+    await prisma.clientReport.update({ where: { id }, data: { createdAt: at(-5) } });
+    const mark = (via: string, on?: Date) => app.as(admin).put(`/client-reports/${id}/sent`, { via, ...(on ? { on: on.toISOString() } : {}) });
+
+    for (const wrong of [at(2), at(-9)]) {
+      const { status, body: problem } = await mark("Correo", wrong);
+      assert.equal(status, 400);
+      assert.match(problem.fields.on, /^(Elige hoy o un día anterior|Se hizo el .+ Elige ese día o uno posterior)\.$/);
+    }
+    const day = (date: Date | string | null | undefined) => (date ? localDayKey(new Date(date)) : null);
+    const shared = async () =>
+      (await prisma.certificate.findMany({ where: { folio: { in: ["TSC-PAZ", "TSC-SOL"] } }, orderBy: { folio: "asc" } })).map((paper) => day(paper.clientSharedAt));
+
+    const sent = (await mark("Correo", at(-3))).body as ClientReportDetail;
+    assert.deepEqual([day(sent.sentAt), sent.sentVia, await shared()], [day(at(-3)), "Correo", [day(at(-3)), day(before)]]);
+    // Repetirlo igual no cambia nada. Sin decir el día, se queda el que estaba.
+    assert.equal(((await mark("Correo", at(-3))).body as ClientReportDetail).sentAt, sent.sentAt);
+    assert.equal(((await mark("En persona")).body as ClientReportDetail).sentAt, sent.sentAt);
+    const moved = (await mark("En persona", at(-5))).body as ClientReportDetail;
+    assert.deepEqual([day(moved.sentAt), await shared()], [day(at(-5)), [day(at(-5)), day(before)]]);
+    // El mismo día en que se hizo nunca queda antes de la hora en que se hizo.
+    assert.ok(moved.sentAt! >= moved.createdAt);
+    const log = await prisma.auditEvent.findMany({ where: { targetId: id, action: "CLIENT_REPORT_SENT" }, orderBy: { createdAt: "asc" }, select: { summary: true } });
+    assert.equal(log.length, 3);
+    assert.match(log[1]!.summary, /antes Correo, ahora En persona\.$/);
+    assert.match(log[2]!.summary, /antes En persona el .+, ahora En persona el .+\.$/);
+  });
+
   test("con el plan escrito el reporte lo presenta, y quien va a tiempo no parece un problema", async () => {
     const admin = await app.user({ roles: ["ADMIN"] });
     const [first, second] = [await app.course({ publishedAt: at(-200) }), await app.course({ publishedAt: at(-200) })];
@@ -248,6 +290,22 @@ if (app) {
         assert.ok(read.includes(expected), `el PDF no dice ${expected}`);
       }
       assert.doesNotMatch(read, /Capacitación en sitio|Constancias emitidas|Horas de capacitación/);
+    }
+  });
+
+  test("un curso de nombre muy largo no esconde su calificación en el PDF", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const title = "Atención a emergencias médicas y primeros auxilios para el personal de vigilancia que cuida accesos ".repeat(2).slice(0, 160).trim();
+    const course = await app.course({ title, publishedAt: at(-200) });
+    const gate = await site({ name: "Caseta Poniente", courses: [course] });
+    const ana = await app.user({ name: "Ana Larga" });
+    await place(ana, gate.id);
+    await accredit(ana, course, { on: -20, score: 87.5, folio: "TSC-LARGA" });
+    const options: ClientReportOptions = { ...FULL_REPORT, people: false, certificates: false, pendingNames: false };
+    const { body } = await app.as(admin).post("/client-reports", { serviceId: gate.id, title: "Avance", ...period, options });
+    const read = pdfText(await app.as(admin).get(`/client-reports/${body.id}/file.pdf`));
+    if (read !== null) {
+      assert.match(read, /87\.5 %/);
     }
   });
 

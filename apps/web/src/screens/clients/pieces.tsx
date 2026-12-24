@@ -5,9 +5,13 @@ import type { ReactNode } from "react";
 import { FileText, Mail, MailCheck, MailWarning, MessageCircle, Phone } from "lucide-react";
 import type { ClientReportRow, SiteOrdersState } from "@/lib/contract";
 import { dateBrief, normalize } from "@/lib/format";
+import { useMedia } from "@/lib/hooks";
 import { Button, Chips, IconButton, IconTile, ListItem, Pill, Row, SITE_ORDERS, TextField } from "@/ui";
 import { periodText, phoneLinks } from "./words";
 import styles from "./clients.module.css";
+
+/** Si caben dos columnas junto al menú. Con menos ancho, la principal queda hecha una tira. */
+export const useBeside = () => useMedia("(min-width: 1200px)");
 
 /** Un nombre y su dato debajo, para la columna principal de una tabla. */
 export const Named = ({ children, detail, end }: { children: ReactNode; detail?: ReactNode; end?: ReactNode }) => (
@@ -86,10 +90,6 @@ export const SentPill = ({ of }: { of: Pick<ClientReportRow, "sentAt"> }) =>
       Sin mandar
     </Pill>
   );
-
-/** "Mandado el 3 dic por WhatsApp" */
-export const sentText = ({ sentAt, sentVia }: Pick<ClientReportRow, "sentAt" | "sentVia">) =>
-  sentAt ? `Mandado el ${dateBrief(sentAt)}${sentVia ? `, ${sentVia.toLowerCase() === "whatsapp" ? "WhatsApp" : sentVia.toLowerCase()}` : ""}` : "Sin mandar";
 
 export function ReportItem({ report }: { report: ClientReportRow }) {
   return (

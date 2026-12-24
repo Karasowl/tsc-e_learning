@@ -295,34 +295,43 @@ export async function uploadLarge(
   const base = `/assets/uploads/${session.id}`;
   let sent = 0;
   let failures = 0;
+  const going = () => {
+    if (signal?.aborted) {
+      throw cancelled();
+    }
+  };
+  /** Sin señal espera lo que haga falta, cada vez un poco más. Si no tiene remedio, lo dice. */
+  const hold = async (error: unknown) => {
+    going();
+    const problem = error instanceof ApiProblem ? error : null;
+    const misplaced = problem?.code === "OFFSET";
+    const passing = misplaced || (problem?.status ?? 0) >= 500;
+    failures += 1;
+    if (!problem?.offline && (!passing || failures > 40)) {
+      throw error;
+    }
+    if (!misplaced) {
+      onWaiting?.(true);
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * failures, 10_000)));
+    }
+    going();
+  };
   try {
     while (sent < file.size) {
-      if (signal?.aborted) {
-        throw cancelled();
-      }
+      going();
       try {
         const part = file.slice(sent, sent + session.partBytes);
-        const { received } = await json<{ received: number }>("PUT", base, part, { query: { offset: String(sent) }, timeoutMs: 120_000 });
+        const { received } = await json<{ received: number }>("PUT", base, part, {
+          query: { offset: String(sent) },
+          timeoutMs: 120_000,
+          ...(signal ? { signal } : {})
+        });
         sent = received;
         failures = 0;
         onWaiting?.(false);
         onProgress?.(Math.round((sent / file.size) * 100));
       } catch (error) {
-        const problem = error instanceof ApiProblem ? error : null;
-        if (problem?.code !== "OFFSET" && !problem?.offline && (problem?.status ?? 0) < 500) {
-          throw error;
-        }
-        failures += 1;
-        if (failures > 40) {
-          throw error;
-        }
-        if (problem?.code !== "OFFSET") {
-          onWaiting?.(true);
-          await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * failures, 10_000)));
-        }
-        if (signal?.aborted) {
-          throw cancelled();
-        }
+        await hold(error);
         // Lo que de verdad llegó: el tramo pudo guardarse aunque la respuesta se perdiera.
         sent = await api.get<{ received: number }>(base).then(
           (progress) => progress.received,
@@ -330,7 +339,14 @@ export async function uploadLarge(
         );
       }
     }
-    return await api.post<FileLink>(`${base}/finish`, { ...(courseId ? { courseId } : {}), ...(lessonId ? { lessonId } : {}) }, { timeoutMs: 90_000 });
+    // Ya llegó completo: perder la señal justo aquí no obliga a subirlo otra vez.
+    for (;;) {
+      try {
+        return await api.post<FileLink>(`${base}/finish`, { ...(courseId ? { courseId } : {}), ...(lessonId ? { lessonId } : {}) }, { timeoutMs: 90_000 });
+      } catch (error) {
+        await hold(error);
+      }
+    }
   } catch (error) {
     void api.delete(base).catch(() => {});
     throw error;

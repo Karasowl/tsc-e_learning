@@ -16,6 +16,7 @@ import { Shield } from "@/shell/brand";
 import { Door, DoorHead } from "./Door";
 import { check, LooseProblem, useCorrection } from "./forms";
 import { GoogleButton } from "./GoogleButton";
+import { useHere } from "./here";
 import { useInstallGuide } from "./InstallGuide";
 import styles from "./login.module.css";
 import { useSharedPhone } from "./SharedPhone";
@@ -27,6 +28,7 @@ export default function Login() {
   const { state: installState, start: startInstall, guide } = useInstallGuide();
   const phone = useSharedPhone();
   const withKeyboard = useMedia("(pointer: fine)");
+  const here = useHere();
   const [typed, setTyped] = useState({ identifier: "", password: "" });
 
   const login = useAction(
@@ -125,7 +127,7 @@ export default function Login() {
           <SupportButton support={info?.support} variant="quiet" message="Hola. Necesito ayuda para entrar a la plataforma de capacitación." />
           {installState === "ready" || installState === "ios" ? (
             <Button variant="quiet" icon={Download} onClick={startInstall}>
-              Instalar la app en este teléfono
+              Instalar la app en {here}
             </Button>
           ) : null}
         </div>

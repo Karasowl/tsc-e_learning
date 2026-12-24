@@ -93,6 +93,8 @@ function PhotoDialog({ me, onClose }: { me: Me; onClose: () => void }) {
   );
   const remove = useAction(() => api.delete<Me>("/me/photo"), { inline: true, ok: "Quitamos tu foto.", onDone: done });
   const busy = save.busy || remove.busy;
+  // Repetir solo sirve si no llegó. Un archivo que no es foto va a fallar igual.
+  const again = save.problem && (save.problem.offline || save.problem.status >= 500);
   const pick = ([picture]: File[]) => picture && void save.run(picture);
   return (
     <Dialog open size="small" title="Tu foto" lead="De frente, con buena luz y sin lentes oscuros. Sale junto a tu nombre." onClose={onClose}>
@@ -102,7 +104,7 @@ function PhotoDialog({ me, onClose }: { me: Me; onClose: () => void }) {
         <Problem
           of={save.problem ?? remove.problem}
           action={
-            save.problem ? (
+            again ? (
               <Button size="sm" icon={RotateCw} onClick={() => picked.current && void save.run(picked.current)}>
                 Reintentar
               </Button>

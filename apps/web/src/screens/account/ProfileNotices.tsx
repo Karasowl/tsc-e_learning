@@ -9,11 +9,12 @@ import { useAction, useApi } from "@/lib/data";
 import { useAutosave, useForm } from "@/lib/form";
 import { listText } from "@/lib/format";
 import { useInstall } from "@/lib/install";
-import { checkPush, disablePush, enablePush, usePush, type PushState } from "@/lib/push";
+import { checkPush, disablePush, usePush, type PushState } from "@/lib/push";
 import { isStaff, useMe } from "@/lib/session";
 import { Bones, Button, Buttons, Card, cx, IconTile, Loaded, SaveState, Section, Switch, toast, type TileTone } from "@/ui";
 import { useHere } from "./here";
 import { useInstallGuide } from "./InstallGuide";
+import { useEnablePush } from "./useEnablePush";
 import styles from "./profile.module.css";
 
 export function ProfileNotices() {
@@ -41,20 +42,20 @@ function PushStatus({ state }: { state: PushState }) {
   const here = useHere();
   const inApp = useInstall().state === "installed";
   const guide = useInstallGuide();
-  const enable = useAction(enablePush, {
-    ok: (next) => (next === "on" ? "Avisos encendidos." : null),
-    onDone: (next) => {
-      if (next === "off") {
-        toast.info("Para encenderlos, elige Permitir cuando te lo pregunten.");
-      }
-    }
-  });
+  const enable = useEnablePush();
   const disable = useAction(disablePush, { ok: `Avisos apagados en ${here}.` });
   const test = useAction(() => api.post<{ sent: number }>("/push/test"), {
     ok: ({ sent }) => (sent > 0 ? "Te mandamos uno de prueba. Debe sonar en unos segundos." : null),
     onDone: ({ sent }) => {
       if (sent === 0) {
         toast.info("No salió ninguno. Apaga los avisos y enciéndelos otra vez.");
+      }
+    }
+  });
+  const recheck = useAction(checkPush, {
+    onDone: () => {
+      if (Notification.permission === "denied") {
+        toast.info("Todavía están bloqueados. Sigue el paso y vuelve a tocar el botón.");
       }
     }
   });
@@ -94,7 +95,11 @@ function PushStatus({ state }: { state: PushState }) {
       text: inApp
         ? "Abre los ajustes de tu teléfono, busca la app Capacita y permite sus notificaciones."
         : "Toca el icono que está a la izquierda de la dirección, busca Notificaciones y permítelas.",
-      action: <Button onClick={() => void checkPush()}>Ya los permití</Button>
+      action: (
+        <Button busy={recheck.busy} onClick={() => void recheck.run()}>
+          Ya los permití
+        </Button>
+      )
     },
     install: {
       icon: Smartphone,
@@ -106,8 +111,8 @@ function PushStatus({ state }: { state: PushState }) {
     shared: {
       icon: Smartphone,
       tone: "neutral",
-      title: "En un teléfono compartido no suenan",
-      text: "Le llegarían a otra persona. Los tuyos siempre están en Avisos."
+      title: `En ${here} no suenan`,
+      text: "Aquí entran varias personas y le llegarían a alguien más. Los tuyos siempre están en Avisos."
     },
     unavailable: {
       icon: BellOff,

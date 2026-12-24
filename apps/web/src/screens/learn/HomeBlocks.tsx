@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CalendarClock, CalendarX, CircleCheck, Flame, MapPin, Megaphone, RotateCcw, TriangleAlert, Video } from "lucide-react";
 import type { AnnouncementItem, CourseCard, LearnerHome, TrafficLight } from "@/lib/contract";
 import { agoText, daysUntil, dueText, numberText, plural } from "@/lib/format";
-import { Link, navigate } from "@/lib/router";
+import { Link } from "@/lib/router";
 import { CourseTile } from "@/parts/course";
 import { SessionItem } from "@/parts/rows";
 import { Button, Card, cx, Grid, IconTile, List, ListItem, Meter, Pill, Section, StepsMeter, type FillTone, type Tone } from "@/ui";
@@ -140,15 +140,17 @@ export function Sessions({ sessions, courses }: Pick<LearnerHome, "sessions" | "
 
 export function News({ items }: { items: AnnouncementItem[] }) {
   return items.length > 0 ? (
-    <Section title="Anuncios de TSC" icon={Megaphone}>
-      <Card flush>
-        <ul className={styles.news}>
-          {items.map((item) => (
-            <Announcement key={item.id} item={item} />
-          ))}
-        </ul>
-      </Card>
-    </Section>
+    <div className={styles.newsBlock}>
+      <Section title="Anuncios de TSC" icon={Megaphone}>
+        <Card flush>
+          <ul className={styles.news}>
+            {items.map((item) => (
+              <Announcement key={item.id} item={item} />
+            ))}
+          </ul>
+        </Card>
+      </Section>
+    </div>
   ) : null;
 }
 
@@ -173,7 +175,7 @@ function Announcement({ item: { title, body, date, authorName } }: { item: Annou
 }
 
 export function Expiring({ items, next, courses }: { items: LearnerHome["expiring"]; next: LearnerHome["next"]; courses: CourseCard[] }) {
-  const { renew, busy } = useRenew(({ id }) => void navigate(`/cursos/${id}`));
+  const { renew, busy } = useRenew();
   const first = next && courseOf(next, courses);
   const others = items.filter((item) => item.courseId !== first?.id);
   return others.length > 0 ? (

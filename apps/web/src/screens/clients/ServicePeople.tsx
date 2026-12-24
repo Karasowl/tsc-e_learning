@@ -19,6 +19,9 @@ const MISSING_SHOWN = 6;
 /** Con poca gente, buscar y filtrar estorba más de lo que ayuda. */
 const MANY = 8;
 
+/** Su puesto en este lugar. Si no tiene uno, el que dice su expediente. */
+const jobOf = (person: ServicePerson) => person.position ?? person.jobTitle ?? "";
+
 type Props = {
   service: ServiceDetail;
   editable: boolean;
@@ -54,7 +57,7 @@ export function ServicePeople({ service, editable, onAdd, onSaved }: Props) {
   const waiting = service.peopleList.filter((person) => !person.ready).length;
   const people = service.peopleList
     .filter((person) => (query.ver === "falta" ? !person.ready : query.ver === "listos" ? person.ready : true))
-    .filter((person) => normalize(`${person.name} ${person.employeeCode ?? ""} ${person.position ?? ""}`).includes(normalize(query.persona)))
+    .filter((person) => normalize(`${person.name} ${person.employeeCode ?? ""} ${jobOf(person)}`).includes(normalize(query.persona)))
     .sort((a, b) => Number(a.ready) - Number(b.ready) || a.name.localeCompare(b.name, "es"));
 
   const leave = async (person: ServicePerson) => {
@@ -101,7 +104,7 @@ export function ServicePeople({ service, editable, onAdd, onSaved }: Props) {
               key: "person",
               title: "Persona",
               main: true,
-              cell: (person) => <PersonLine person={person} detail={[person.position, person.employeeCode].filter(Boolean).join(" · ")} />
+              cell: (person) => <PersonLine person={person} detail={[jobOf(person), person.employeeCode].filter(Boolean).join(" · ")} />
             },
             {
               key: "missing",

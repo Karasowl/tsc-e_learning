@@ -39,6 +39,9 @@ export function readNoticePrefs(value: unknown): NoticePrefs {
   };
 }
 
+/** El aviso trae solo el principio. Ahí se lee completo. */
+export const announcementHref = (id: string) => `/avisos?anuncio=${encodeURIComponent(id)}`;
+
 export type NoticeInput = {
   userIds: string[];
   kind: NoticeKind;

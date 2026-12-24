@@ -36,6 +36,7 @@ function toResult(rows: PlannedRow[], links = new Map<string, NewLink>()): Impor
   return {
     created: count("CREATED"),
     updated: count("UPDATED"),
+    same: count("SAME"),
     failed: count("FAILED"),
     rows: rows.map(({ recipient, ...row }) => {
       const link = row.personId ? links.get(row.personId) : undefined;

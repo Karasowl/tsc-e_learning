@@ -4,9 +4,10 @@
  */
 import { getPrisma } from "@tsc-capacita/db";
 import type { Prisma } from "@prisma/client";
-import type { AuditRow, AuditTarget } from "../contract.js";
+import type { AuditOptions, AuditRow, AuditTarget } from "../contract.js";
+import { personRef, personSelect } from "./views.js";
 
-/** Cada acción y cómo se lee en la bitácora. */
+/** Cada acción y cómo se lee en la bitácora. No se repiten nombres: con ellos se filtra. */
 export const AUDIT_ACTIONS = {
   USER_CREATED: "Alta de persona",
   USER_INVITED: "Invitación",
@@ -47,16 +48,17 @@ export const AUDIT_ACTIONS = {
   CLIENT_REPORT_CREATED: "Reporte para cliente",
   CLIENT_REPORT_SENT: "Reporte enviado al cliente",
   CLIENT_REPORT_DELETED: "Reporte eliminado",
-  CLIENT_REPORT_DOWNLOADED: "Reporte descargado",
-  REPORT_EXPORTED: "Reporte descargado",
+  CLIENT_REPORT_DOWNLOADED: "Reporte a cliente descargado",
+  REPORT_EXPORTED: "Reporte de capacitación descargado",
   ANNOUNCEMENT_PUBLISHED: "Anuncio publicado",
   ANNOUNCEMENT_CHANGED: "Anuncio",
-  NOTIFICATION_RULE_CREATED: "Regla de correo",
-  NOTIFICATION_RULE_UPDATED: "Regla de correo",
+  NOTIFICATION_RULE_CREATED: "Regla de correo nueva",
+  NOTIFICATION_RULE_UPDATED: "Regla de correo modificada",
   NOTIFICATION_RULE_DELETED: "Regla de correo eliminada",
   SETTINGS_CHANGED: "Ajustes"
 } as const;
 export type AuditActionName = keyof typeof AUDIT_ACTIONS;
+const actionLabel = (action: string) => (AUDIT_ACTIONS as Record<string, string | undefined>)[action];
 
 const AUDIT_TARGETS: Record<AuditTarget, true> = {
   USER: true,
@@ -96,10 +98,28 @@ export function auditRow(row: Prisma.AuditEventGetPayload<{ select: typeof audit
     date: row.createdAt.toISOString(),
     actorName: row.actor?.displayName ?? null,
     action: row.action,
-    actionLabel: (AUDIT_ACTIONS as Record<string, string>)[row.action] ?? "Otro cambio",
+    actionLabel: actionLabel(row.action) ?? "Otro cambio",
     summary: row.summary,
     targetType: readTarget(row.targetType),
     targetId: row.targetId
+  };
+}
+
+/** Las acciones y las personas que sí aparecen: un filtro no ofrece lo que no va a encontrar. */
+export async function auditOptions(): Promise<AuditOptions> {
+  const prisma = getPrisma();
+  const [actions, actors] = await Promise.all([
+    prisma.auditEvent.groupBy({ by: ["action"] }),
+    prisma.user.findMany({ where: { auditEvents: { some: {} } }, select: personSelect })
+  ]);
+  return {
+    actions: actions
+      .flatMap(({ action }) => {
+        const label = actionLabel(action);
+        return label ? [{ action, label }] : [];
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, "es")),
+    actors: actors.map(personRef).sort((a, b) => a.name.localeCompare(b.name, "es"))
   };
 }
 

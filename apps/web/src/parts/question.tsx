@@ -14,13 +14,13 @@ import { Button, cx, Dialog, IconButton, Listen, Pill, SelectField, TextField } 
 import styles from "./question.module.css";
 
 export const QUESTION_LABEL: Record<QuestionType, string> = {
-  SINGLE_CHOICE: "Opción múltiple",
+  SINGLE_CHOICE: "Una respuesta correcta",
   MULTIPLE_CHOICE: "Varias correctas",
   TRUE_FALSE: "Verdadero o falso",
-  FILL_IN_THE_BLANK: "Completar espacios",
+  FILL_IN_THE_BLANK: "Completar la frase",
   SHORT_TEXT: "Respuesta corta",
-  MATCHING: "Relacionar parejas",
-  ORDERING: "Poner en orden"
+  MATCHING: "Relacionar",
+  ORDERING: "Ordenar pasos"
 };
 
 /** Qué hay que hacer, en una frase. */

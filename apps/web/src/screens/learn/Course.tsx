@@ -10,15 +10,15 @@ import { useApi } from "@/lib/data";
 import { dateShort, minutesText, numberText, plural } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { useParams, useTitle } from "@/lib/router";
-import { courseDateText, CourseCover, progressText, studyStatus } from "@/parts/course";
+import { courseDateText, CourseCover, studyStatus } from "@/parts/course";
 import { Files } from "@/parts/files";
 import { BackLink, Bones, Callout, Card, cx, Facts, Loaded, Page, RichText, Section, Split, Stack, StepsMeter, TrainingPill } from "@/ui";
 import { CourseAction } from "./CourseAction";
 import { CourseNotice } from "./CourseNotice";
 import { CourseReview } from "./CourseReview";
 import { CourseSteps } from "./CourseSteps";
-import { useCourse } from "./progress";
-import { dots } from "./words";
+import { isOff, useCourse } from "./progress";
+import { amountText, dots } from "./words";
 import styles from "./course.module.css";
 
 export default function Course() {
@@ -64,17 +64,16 @@ function Sheet({ course, save }: { course: CourseDetail; save: (course: CourseDe
       <More course={course} />
     </>
   );
-  const action = <CourseAction course={course} save={save} />;
 
   return wide ? (
     <Split
       sticky
       side={
         <Card flush>
-          <CourseCover of={course} eager />
+          {course.coverUrl ? <CourseCover of={course} eager /> : null}
           <div className={styles.side}>
             <State course={course} />
-            {action}
+            <CourseAction course={course} />
             <About course={course} />
           </div>
         </Card>
@@ -90,8 +89,8 @@ function Sheet({ course, save }: { course: CourseDetail; save: (course: CourseDe
     </Split>
   ) : (
     <Stack gap={6}>
-      <header className={styles.hero}>
-        <CourseCover of={course} eager className={styles.cover ?? ""} />
+      <header className={cx(styles.hero, course.coverUrl && styles.withCover)}>
+        {course.coverUrl ? <CourseCover of={course} eager className={styles.cover ?? ""} /> : null}
         <div className={styles.head}>
           {title}
           <State course={course} />
@@ -104,7 +103,7 @@ function Sheet({ course, save }: { course: CourseDetail; save: (course: CourseDe
           <About course={course} />
         </Card>
       </Section>
-      <div className={styles.bar}>{action}</div>
+      <CourseAction course={course} pinned />
     </Stack>
   );
 }
@@ -114,15 +113,19 @@ function State({ course }: { course: CourseDetail }) {
   if (course.preview) {
     return null;
   }
-  const date = courseDateText(course);
+  // Si no lo puede tomar, una fecha encima solo preocupa.
+  const date = isOff(course) ? null : courseDateText(course);
+  const expired = course.status === "EXPIRED";
   return (
     <div className={styles.state}>
       <p>
         <TrainingPill of={studyStatus(course)} />
-        {date ? <span className={cx((course.overdue || course.status === "EXPIRED") && styles.late)}>{date}</span> : null}
+        {date ? <span className={cx((course.overdue || expired) && styles.late)}>{date}</span> : null}
       </p>
-      <StepsMeter done={course.lessonsDone} total={course.lessonsTotal} tone={course.status === "COMPLETED" ? "ok" : "red"} label="Clases terminadas" />
-      <small>{progressText(course)}</small>
+      {expired ? null : (
+        <StepsMeter done={course.lessonsDone} total={course.lessonsTotal} tone={course.status === "COMPLETED" ? "ok" : "red"} label="Clases terminadas" />
+      )}
+      <small>{amountText(course)}</small>
     </div>
   );
 }
@@ -133,9 +136,9 @@ const About = ({ course }: { course: CourseDetail }) => (
       ["Duración", course.minutes ? minutesText(course.minutes) : null],
       ["Vigencia", course.validityMonths ? plural(course.validityMonths, "mes", "meses") : "No caduca"],
       ["Instructor", course.instructorName],
-      ["Versión", course.version],
+      // La versión y las opiniones solo le sirven a quien arma el curso.
+      course.preview ? ["Versión", course.version] : null,
       course.approvedAt ? ["Aprobado", dots(course.approvedByName, dateShort(course.approvedAt))] : null,
-      // Solo le sirve a quien administra el curso.
       course.preview && course.review.average !== null
         ? ["Opiniones", `${numberText(course.review.average)} de 5 (${numberText(course.review.count)})`]
         : null

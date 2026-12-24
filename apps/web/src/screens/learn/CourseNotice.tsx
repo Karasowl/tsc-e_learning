@@ -4,17 +4,14 @@
 import type { ReactNode } from "react";
 import { Ban, CalendarClock, CalendarX, CirclePause, Clock, CloudOff, Hammer, Lock, MapPin, RotateCcw, Video } from "lucide-react";
 import type { CourseDetail, SessionRow } from "@/lib/contract";
-import { dateLong, daysUntil, listText, minutesText, percentText } from "@/lib/format";
-import { usePendingLessons } from "@/lib/outbox";
-import { placeText } from "@/parts/rows";
+import { dateLong, daysUntil, minutesText, percentText } from "@/lib/format";
 import { Button, Buttons, Callout, Section, TopicBars } from "@/ui";
-import { lessonPath, lessonsOf } from "./progress";
-import { sentence, whenText } from "./words";
+import { isAfterAnother, isUnsent, lessonPath, lessonsOf } from "./progress";
+import { priorText, sentence, whenText, whereText } from "./words";
 
 const ASK = "Lo que llevas hecho no se pierde. Pregúntale a tu supervisor";
 
 export function CourseNotice({ course, session }: { course: CourseDetail; session: SessionRow | undefined }) {
-  const unsent = usePendingLessons().some((id) => lessonsOf(course).some((lesson) => lesson.id === id));
   const until = course.accreditedUntil;
   switch (course.next.kind) {
     case "PAUSED":
@@ -24,13 +21,17 @@ export function CourseNotice({ course, session }: { course: CourseDetail; sessio
         </Callout>
       );
     case "CLOSED":
-      return course.locked ? <ComesAfter course={course} /> : (
+      return isAfterAnother(course) ? (
+        <Callout icon={Lock} title="Este curso se abre después de otro">
+          {priorText(course)}
+        </Callout>
+      ) : (
         <Callout icon={Clock} title="Este curso no está disponible por ahora">
           {ASK}.
         </Callout>
       );
     case "WAIT":
-      return unsent ? (
+      return isUnsent(course) ? (
         <Callout icon={CloudOff} title="Falta mandar tu avance">
           Terminaste las clases sin señal. En cuanto vuelva se manda solo y se abre lo que sigue.
         </Callout>
@@ -73,18 +74,6 @@ export function CourseNotice({ course, session }: { course: CourseDetail; sessio
   ) : null;
 }
 
-/** Pide otro curso antes. El botón rojo lleva a ese curso, si lo tiene en su lista. */
-function ComesAfter({ course }: { course: CourseDetail }) {
-  const missing = course.prerequisites.filter((item) => !item.done).map((item) => `"${item.title}"`);
-  const mine = course.next.href !== `/cursos/${course.id}`;
-  return (
-    <Callout icon={Lock} title="Este curso se abre después de otro">
-      Primero acredita {listText(missing, missing.length)}.
-      {mine ? null : ` Pídele a tu supervisor que te ${missing.length > 1 ? "los" : "lo"} asigne.`}
-    </Callout>
-  );
-}
-
 /** Ya hizo su parte y depende de alguien más: qué va a pasar, cuándo y con quién. */
 function Waiting({ course, session }: { course: CourseDetail; session: SessionRow | undefined }) {
   const { reinforcement } = course;
@@ -109,10 +98,11 @@ function Waiting({ course, session }: { course: CourseDetail; session: SessionRo
   }
   if (course.requiresSession && !course.trainedAt) {
     const after = course.examList.length > 0 ? "Después se abre tu examen." : "Con eso acreditas el curso.";
+    const online = Boolean(session?.meetingUrl && !session.place);
     return session ? (
       <Callout
-        icon={MapPin}
-        title={`Tu capacitación en sitio es ${whenText(session.startsAt)}`}
+        icon={online ? Video : MapPin}
+        title={`${online ? "Tu capacitación" : "Tu capacitación en sitio"} es ${whenText(session.startsAt)}`}
         action={
           session.meetingUrl ? (
             <Buttons>
@@ -127,7 +117,7 @@ function Waiting({ course, session }: { course: CourseDetail; session: SessionRo
         }
       >
         {[
-          placeText(session) ? `Lugar: ${sentence(placeText(session)!)}` : null,
+          whereText(session),
           session.instructor ? sentence(`La da ${session.instructor.name}`) : null,
           session.durationMin ? sentence(`Dura ${minutesText(session.durationMin)}`) : null,
           after

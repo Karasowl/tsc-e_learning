@@ -22,9 +22,13 @@ export function percentText(value: number): string {
 
 /**
  * Celular en solo dígitos: 10 si es de México, con lada de país si es de otro lado.
- * Null si no parece un teléfono.
+ * Null si no parece un teléfono, o si trae extensión: con todos sus dígitos juntos sería el
+ * número de alguien más.
  */
 export function normalizePhone(value: string | null | undefined): string | null {
+  if (/\d\s*(?:extensi[oó]n|ext|x)[\s.:]*\d/i.test(value ?? "")) {
+    return null;
+  }
   const digits = (value ?? "").replace(/\D/g, "").replace(/^00/, "");
   if (digits.length === 12 && digits.startsWith("52")) {
     return digits.slice(2);

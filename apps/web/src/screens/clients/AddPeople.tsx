@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import type { JobProfile, PersonOption, ServiceDetail } from "@/lib/contract";
 import { useAction, useApi } from "@/lib/data";
 import { useForm } from "@/lib/form";
-import { listText, normalize, plural } from "@/lib/format";
+import { listText, plural } from "@/lib/format";
 import { Avatar, Button, Callout, Choice, Dialog, Problem, SearchPicker, Stack } from "@/ui";
 import { SuggestField, unique } from "./pieces";
 import { appliesTo } from "./words";

@@ -101,7 +101,7 @@ const newLesson = z.object({
   videoAssetId: id.nullable().exactOptional(),
   minutes
 });
-const lessonChanges = newLesson.extend({ title: title.exactOptional() });
+const lessonChanges = newLesson.extend({ title: title.exactOptional(), textMark: z.string().max(60).exactOptional() });
 
 const NO_MODULE = "Esa sección ya no existe.";
 const courseOfModule = (auth: AuthContext, moduleId: string) => courseOf(auth, { modules: { some: { id: moduleId } } }, NO_MODULE);

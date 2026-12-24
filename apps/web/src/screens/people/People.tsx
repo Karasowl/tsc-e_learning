@@ -101,7 +101,7 @@ export default function People() {
           onChange={(status) => setQuery({ status })}
           options={[
             { value: "ACTIVE", label: "Cuenta activa" },
-            { value: "INVITED", label: "Falta que la activen" },
+            { value: "INVITED", label: "Falta que active" },
             { value: "DISABLED", label: "Suspendida" }
           ]}
         />
@@ -268,13 +268,14 @@ function Workplace({ of: person }: { of: PersonRow }): ReactNode {
   );
 }
 
-function Progress({ of: { roles, training } }: { of: PersonRow }) {
+function Progress({ of: { roles, status, training } }: { of: PersonRow }) {
   if (training.assigned === 0 && !roles.includes("STUDENT")) {
     return <Soft>No lleva cursos</Soft>;
   }
   return (
     <Stack gap={2}>
-      <ComplianceMeter compact of={training} />
+      {/* A quien no ha entrado le falta activar su cuenta, no un plan. */}
+      <ComplianceMeter compact of={training} hidePill={status === "INVITED"} />
       {training.overdue + training.reinforcement > 0 ? (
         <Row gap={2}>
           {training.overdue > 0 ? <Pill tone="bad">{training.overdue} fuera de plazo</Pill> : null}

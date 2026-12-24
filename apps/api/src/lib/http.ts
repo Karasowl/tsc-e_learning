@@ -129,6 +129,14 @@ export function errorFields(error: ZodError): ErrorFields {
   return fields;
 }
 
+/** Varios identificadores en la dirección, separados por comas. */
+export const idList = (max: number) =>
+  z
+    .string()
+    .default("")
+    .transform((text) => text.split(",").filter(Boolean))
+    .pipe(z.array(z.string().max(60)).max(max));
+
 /** Valida `value` y devuelve los datos ya limpios. Si algo no cuadra, lanza un 400. */
 export function parse<T extends ZodType>(schema: T, value: unknown): z.output<T> {
   const result = schema.safeParse(value);

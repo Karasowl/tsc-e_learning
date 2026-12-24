@@ -44,7 +44,8 @@
 }
 .image img {
   width: auto;
-  max-height: 46vh;
+  /* Que debajo se asomen las respuestas. La imagen se agranda al tocarla. */
+  max-height: 34vh;
 }
 .image span {
   position: absolute;

@@ -156,6 +156,17 @@ if (app) {
       assert.equal(response.status, 404);
     }
     assert.equal((await app.as(teacher).post(`/reinforcements/${own!.id}/release`, { method: "LLAMADA" })).status, 403);
+    const wrong = async (person: TestUser, caseId: string) =>
+      ((await app.as(person).get(`/reinforcements/${caseId}`)).body as ReinforcementDetail).wrongQuestions.length;
+    assert.equal(await wrong(teacher, own!.id), 1, "el curso es suyo: ya sabe las respuestas");
+    // Un supervisor que toma el curso de alguien más no lee en su propio caso lo que le van a preguntar.
+    const supervisor = await app.user({ roles: ["TEACHER"] });
+    const post = await app.service({ managerIds: [supervisor.id] });
+    await app.prisma.serviceAssignment.create({ data: { userId: supervisor.id, serviceId: post.id } });
+    await app.enroll(supervisor.id, course.id);
+    await present(supervisor, quiz);
+    const [his] = await list(supervisor);
+    assert.deepEqual([his!.person.id, await wrong(supervisor, his!.id), await wrong(teacher, his!.id)], [supervisor.id, 0, 1]);
     const past = new Date(Date.now() - 2 * DAY);
     const invalid = [
       { assigneeId: stranger.id },

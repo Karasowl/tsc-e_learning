@@ -7,13 +7,14 @@ import type { Me } from "@/lib/contract";
 import { useOnline } from "@/lib/connection";
 import { plural } from "@/lib/format";
 import { usePendingLessons } from "@/lib/outbox";
+import { usePendingMarkCount } from "@/lib/roll-call";
 import { Link, useNavigating, usePlace } from "@/lib/router";
 import { isSharedPhone } from "@/lib/session";
 import { applyUpdate, useUpdateReady } from "@/lib/worker";
 import { IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Dialog } from "@/ui/dialog";
-import { logOut } from "./account";
+import { logOut, unsent } from "./account";
 import { activeItem, type NavGroup, type NavItem } from "./nav";
 import styles from "./shell.module.css";
 
@@ -120,7 +121,7 @@ export function BottomBar({ items, groups, extra, className }: { items: NavItem[
 export function Strips({ shared }: { shared?: boolean }) {
   const online = useOnline();
   const update = useUpdateReady();
-  const waiting = usePendingLessons().length;
+  const waiting = unsent(usePendingLessons().length, usePendingMarkCount());
   const travelling = useNavigating();
   return (
     <>
@@ -129,7 +130,7 @@ export function Strips({ shared }: { shared?: boolean }) {
         <div className={cx(styles.strip, styles.offline)} role="status">
           <CloudOff aria-hidden />
           <span>
-            Sin conexión. {waiting > 0 ? `${plural(waiting, "clase terminada", "clases terminadas")} por mandar en cuanto vuelva.` : "Puedes ver lo que ya habías abierto."}
+            Sin conexión. {waiting ? `${waiting} por mandar en cuanto vuelva.` : "Puedes ver lo que ya habías abierto."}
           </span>
         </div>
       )}

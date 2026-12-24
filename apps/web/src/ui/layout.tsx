@@ -3,6 +3,7 @@
 /** Cómo se acomodan las piezas en una pantalla. */
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import { numberText } from "@/lib/format";
 import { goBack, Link } from "@/lib/router";
 import { cx } from "./cx";
 import styles from "./layout.module.css";
@@ -117,7 +118,7 @@ export function Section({
         <Title>
           {Icon ? <Icon aria-hidden /> : null}
           <span>{title}</span>
-          {count !== undefined ? <span className={styles.count}>{count}</span> : null}
+          {count !== undefined ? <span className={styles.count}>{numberText(count)}</span> : null}
         </Title>
         {action ? <div className={styles.sectionAction}>{action}</div> : null}
       </div>

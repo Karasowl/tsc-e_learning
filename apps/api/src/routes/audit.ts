@@ -3,8 +3,8 @@ import { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { AuditRow, Page } from "../contract.js";
-import { auditRow, auditSelect } from "../lib/audit.js";
+import type { AuditOptions, AuditRow, Page } from "../contract.js";
+import { auditOptions, auditRow, auditSelect } from "../lib/audit.js";
 import { authorize } from "../lib/auth.js";
 import { assertDayOrder, fromDay, toDay } from "../lib/day-range.js";
 import { pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
@@ -73,5 +73,10 @@ export async function registerAuditRoutes(server: FastifyInstance) {
       select: auditSelect
     });
     return pageResult(rows.map(auditRow), counted[0]?.total ?? 0, query);
+  });
+
+  server.get("/audit/options", async (request): Promise<AuditOptions> => {
+    await authorize(request, "AUDIT_VIEW");
+    return auditOptions();
   });
 }

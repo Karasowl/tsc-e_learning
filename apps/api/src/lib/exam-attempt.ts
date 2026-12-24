@@ -132,7 +132,7 @@ export async function openAttempt(auth: AuthContext, input: { quizId: string; pr
   const { quizId, preview } = input;
   const quiz = await getPrisma().quiz.findUnique({
     where: { id: quizId },
-    select: { courseId: true, course: { select: { teacherId: true } } }
+    select: { courseId: true, course: { select: { teacherId: true, updatedAt: true } } }
   });
   const seesInside = quiz !== null && canSeeCourseResults(auth, quiz.course);
   if (!quiz || (preview && !seesInside)) {
@@ -154,9 +154,12 @@ export async function openAttempt(auth: AuthContext, input: { quizId: string; pr
     const open = await tx.quizAttempt.findFirst({
       where: { userId, quizId, preview, status: "IN_PROGRESS", ...(preview ? {} : { cycle }) },
       orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-      select: { id: true }
+      select: { id: true, startedAt: true }
     });
-    if (open) {
+    // Quien arma el examen lo prueba después de corregirlo: la prueba de antes ya no le sirve.
+    if (open && preview && open.startedAt < quiz.course.updatedAt) {
+      await tx.quizAttempt.delete({ where: { id: open.id } });
+    } else if (open) {
       return open.id;
     }
     const card = enrollment || seesInside ? await examCard(tx, { userId, quizId, preview }) : null;

@@ -83,7 +83,7 @@ const questionChanges = newQuestion.extend({
 });
 
 const orderInput = z.object({ questionIds: z.array(id).max(500) });
-const bulkInput = z.object({ text: z.string().trim().min(1).max(100_000), dryRun: z.boolean() });
+const bulkInput = z.object({ text: z.string().trim().min(1).max(100_000), dryRun: z.boolean(), unfinished: z.boolean().default(false) });
 
 const NO_QUIZ = "Ese examen ya no existe.";
 const NO_QUESTION = "Esa pregunta ya no está en el examen.";
@@ -206,14 +206,17 @@ export async function registerAuthoringQuizRoutes(server: FastifyInstance) {
   server.post("/admin/quizzes/:id/bulk", async (request): Promise<BulkQuestions> => {
     const auth = await authorizeStaff(request);
     const quiz = parse(idParams, request.params);
-    const { text, dryRun } = parse(bulkInput, request.body);
+    const { text, dryRun, unfinished } = parse(bulkInput, request.body);
     const questions = readQuestions(text);
     if (dryRun) {
       await courseOfQuiz(auth, quiz.id);
       return { questions, added: 0, quiz: null };
     }
-    const ready = questions.flatMap(({ problem, ...question }) => (problem === null ? question : []));
-    const { result: added } = await editQuestions(auth, quiz, NO_QUIZ, (tx) => addManyQuestions(tx, quiz.id, ready));
+    const { result: added } = await editQuestions(auth, quiz, NO_QUIZ, (tx, { status }) => {
+      // Ya publicado, una a medias le saldría a alguien en ese momento.
+      const all = unfinished && status === "DRAFT";
+      return addManyQuestions(tx, quiz.id, questions.flatMap(({ problem, ...question }) => (all || problem === null ? question : [])));
+    });
     return { questions, added, quiz: await quizEditor(auth, quiz.id) };
   });
 

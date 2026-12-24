@@ -40,7 +40,8 @@ export function Loaded<T>({
       {of.problem ? (
         <p className={styles.stale} role="status">
           <CloudOff aria-hidden />
-          {of.problem.offline ? "Sin conexión. Esto es lo último que se alcanzó a guardar." : "No se pudo actualizar. Esto es lo último que se vio."}
+          {/* Que no hay conexión ya lo dice la franja de arriba. */}
+          {of.problem.offline ? "Esto es lo último que se alcanzó a guardar." : "No se pudo actualizar. Esto es lo último que se vio."}
         </p>
       ) : null}
       {empty?.(of.data) || children(of.data)}

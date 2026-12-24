@@ -28,10 +28,14 @@ test("reconoce un celular como lo escriba cada quien", () => {
   }
   assert.equal(normalizePhone("+1 305 555 0100"), "13055550100");
   assert.equal(normalizePhone("123"), null);
+  for (const office of ["722 123 4567 ext. 104", "7221234567 Ext104", "722 123 4567 extensión 5", "722-123-4567 x 12"]) {
+    assert.equal(normalizePhone(office), null, office);
+  }
   assert.equal(normalizePhone(null), null);
 });
 
 test("el enlace de WhatsApp lleva la lada de México", () => {
   assert.equal(whatsappUrl("722 123 4567", "Hola, ¿ya?"), "https://wa.me/527221234567?text=Hola%2C%20%C2%BFya%3F");
   assert.equal(whatsappUrl("", "Hola"), null);
+  assert.equal(whatsappUrl("722 123 4567 ext. 104", "Hola"), null);
 });

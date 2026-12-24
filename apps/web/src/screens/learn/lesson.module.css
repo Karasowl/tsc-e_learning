@@ -24,7 +24,7 @@
   align-items: center;
   gap: var(--s-2);
   min-height: 60px;
-  padding-block: 6px;
+  padding-block: 10px;
 }
 .headRow > :first-child {
   margin-left: -10px;
@@ -74,7 +74,7 @@
   justify-content: center;
   gap: var(--s-10);
   width: 100%;
-  max-width: 1080px;
+  max-width: calc(1080px + 2 * var(--page-pad));
   margin-inline: auto;
   padding: var(--s-5) max(var(--page-pad), var(--safe-right)) 0 max(var(--page-pad), var(--safe-left));
 }
@@ -136,6 +136,7 @@
     grid-template-columns: 300px minmax(0, 1fr);
   }
   .article {
+    max-width: none;
     margin-inline: 0;
   }
   .index {

@@ -197,6 +197,8 @@ type PartialUpload = { id: string; ownerId: string; name: string; sizeBytes: num
 const partKey = (id: string) => `${STAGING}/${id}.part`;
 const infoKey = (id: string) => `${STAGING}/${id}.json`;
 const busy = new Set<string>();
+/** Las que ya terminaron y en qué archivo quedaron. Alcanza con las más recientes. */
+const finished = new Map<string, { ownerId: string; assetId: string }>();
 
 export async function startUpload(input: { ownerId: string; name: string; sizeBytes: number }): Promise<{ id: string; partBytes: number }> {
   const name = cleanFileName(input.name);
@@ -274,7 +276,13 @@ async function assertUploadType(info: PartialUpload): Promise<FileType> {
   return type;
 }
 
+/** Si la respuesta se perdió en el camino, volver a pedirlo regresa el mismo archivo. */
 export async function finishUpload(id: string, options: SaveOptions, client: Db = getPrisma()): Promise<Asset> {
+  const before = finished.get(id);
+  const saved = before?.ownerId === options.uploadedById && (await client.asset.findUnique({ where: { id: before.assetId } }));
+  if (saved) {
+    return saved;
+  }
   const info = await readUpload(id, options.uploadedById);
   if ((await storedSize(partKey(id))) !== info.sizeBytes) {
     throw conflict("Faltan partes del archivo. Se retoma donde se quedó.", "OFFSET");
@@ -286,6 +294,11 @@ export async function finishUpload(id: string, options: SaveOptions, client: Db 
     options
   );
   await removeFromStorage(infoKey(id));
+  finished.set(id, { ownerId: options.uploadedById, assetId: asset.id });
+  const [oldest] = finished.keys();
+  if (oldest && finished.size > 200) {
+    finished.delete(oldest);
+  }
   return asset;
 }
 

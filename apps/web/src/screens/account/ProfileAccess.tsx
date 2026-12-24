@@ -102,7 +102,7 @@ function Edit({
       lead={lead}
       dirty={dirty && !of.busy}
       onClose={onClose}
-      onSubmit={() => (dirty ? onSave() : onClose())}
+      onSubmit={onSave}
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -134,14 +134,15 @@ const useSave = (ok: string, onClose: () => void) =>
 
 function NameDialog({ me, onClose }: Editor) {
   const [name, setName] = useState(me.name);
+  const dirty = name.trim() !== me.name;
   const save = useSave("Nombre guardado.", onClose);
   return (
     <Edit
       title="Tu nombre"
       lead="Completo y como debe salir en tus constancias nuevas. Las que ya tienes no cambian."
       of={save}
-      dirty={name.trim() !== me.name}
-      onSave={() => void save.run({ name: name.trim() })}
+      dirty={dirty}
+      onSave={() => (dirty ? void save.run({ name: name.trim() }) : onClose())}
       onClose={onClose}
     >
       <TextField label="Nombre completo" autoComplete="name" autoCapitalize="words" autoFocus value={name} onChange={setName} error={save.fields.name} />
@@ -151,13 +152,14 @@ function NameDialog({ me, onClose }: Editor) {
 
 function PhoneDialog({ me, onClose }: Editor) {
   const [phone, setPhone] = useState(me.phone ?? "");
+  const dirty = phone.trim() !== (me.phone ?? "");
   const save = useSave(phone.trim() ? "Celular guardado. Ya puedes entrar con él." : "Quitamos tu celular.", onClose);
   return (
     <Edit
       title="Tu celular"
       of={save}
-      dirty={phone.trim() !== (me.phone ?? "")}
-      onSave={() => void save.run({ phone: phone.trim() || null })}
+      dirty={dirty}
+      onSave={() => (dirty ? void save.run({ phone: phone.trim() || null }) : onClose())}
       onClose={onClose}
     >
       <TextField
@@ -178,14 +180,15 @@ function PhoneDialog({ me, onClose }: Editor) {
 function EmailDialog({ me, onClose }: Editor) {
   const [email, setEmail] = useState(me.email ?? "");
   const [password, setPassword] = useState("");
+  const dirty = email.trim() !== (me.email ?? "");
   const save = useSave(email.trim() ? "Correo guardado. Ya puedes entrar con él." : "Quitamos tu correo.", onClose);
   return (
     <Edit
       title="Tu correo"
       lead="Ahí te llega el enlace si un día no puedes entrar."
       of={save}
-      dirty={email.trim() !== (me.email ?? "")}
-      onSave={() => void save.run({ email: email.trim() || null, ...(me.hasPassword ? { currentPassword: password } : {}) })}
+      dirty={dirty}
+      onSave={() => (dirty ? void save.run({ email: email.trim() || null, ...(me.hasPassword ? { currentPassword: password } : {}) }) : onClose())}
       onClose={onClose}
     >
       <TextField

@@ -46,7 +46,8 @@ export function dayKey(value: IsoDate | Date): string {
 
 function stamp(value: IsoDate | Date): string {
   const parts = Object.fromEntries(PARTS.formatToParts(new Date(value)).map((part) => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  // Al teclear un año el campo pasa por 0002 y 0020. Sin los ceros deja de ser una fecha.
+  return `${parts.year?.padStart(4, "0")}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
 /** Días de calendario que faltan. Cero es hoy, negativo ya pasó. */
@@ -159,7 +160,10 @@ export function sizeText(bytes: number | null | undefined): string {
   if (!bytes) {
     return "";
   }
-  return bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${NUMBER.format(bytes / 1_000_000)} MB`;
+  if (bytes < 1_000_000) {
+    return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  }
+  return bytes < 1_000_000_000 ? `${NUMBER.format(bytes / 1_000_000)} MB` : `${NUMBER.format(bytes / 1_000_000_000)} GB`;
 }
 
 // ---------------------------------------------------------------------------

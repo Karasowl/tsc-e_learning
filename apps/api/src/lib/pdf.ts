@@ -369,7 +369,8 @@ export class Sheet {
     const barWidth = this.width * 0.36;
     const detailX = MARGIN + labelWidth + barWidth + 12;
     for (const item of items) {
-      const lines = wrapText(regular, cleanText(regular, item.label), 9.5, labelWidth - 12, 3);
+      // Seis renglones: el nombre de curso más largo que se acepta, junto con su calificación.
+      const lines = wrapText(regular, cleanText(regular, item.label), 9.5, labelWidth - 12, 6);
       const height = Math.max(20, lines.length * 12.5 + 7);
       this.keep(height);
       lines.forEach((line, at) =>

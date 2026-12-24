@@ -101,6 +101,8 @@
   border: 1px solid var(--line-strong);
   text-align: left;
   vertical-align: top;
+  /* La tabla se recorre de lado: una columna angosta no parte las palabras. */
+  overflow-wrap: break-word;
 }
 .text th {
   background: var(--mute-wash);

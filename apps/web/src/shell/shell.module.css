@@ -74,12 +74,13 @@
 }
 .links a,
 .links button {
+  --side: 13px;
   position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   height: 60px;
-  padding: 0 13px;
+  padding: 0 var(--side);
   color: var(--text-soft);
   font-weight: 600;
   font-size: 0.9375rem;
@@ -89,10 +90,15 @@
   width: 18px;
   height: 18px;
 }
-/* En la tableta de pie caben los nombres, sin sus iconos. */
-@media (max-width: 899px) {
+/* En una tableta caben los nombres, sin sus iconos. */
+@media (max-width: 1023px) {
   .links svg {
     display: none;
+  }
+}
+@media (max-width: 899px) {
+  .links a {
+    --side: 10px;
   }
 }
 .links a:hover,
@@ -105,7 +111,7 @@
 .links a[aria-current]::after {
   content: "";
   position: absolute;
-  inset: auto 13px 0;
+  inset: auto var(--side) 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: var(--red-text);
@@ -230,6 +236,12 @@
   }
   .swap {
     display: inline-flex;
+  }
+}
+/* En la tableta de pie no caben los nombres y el cambio de lado, que también está en el menú de la cuenta. */
+@media (max-width: 899px) {
+  .links:not(.staffLinks) + .swap {
+    display: none;
   }
 }
 /* El instructor tiene más apartados: caben hasta 1024, y con el cambio de lado hasta 1280. */
@@ -475,6 +487,10 @@
 .strip svg {
   width: 18px;
   height: 18px;
+}
+/* El icono se queda al lado del texto aunque sea largo. Lo que baja de renglón es el botón. */
+.strip span {
+  max-width: calc(100% - 18px - var(--s-3));
 }
 .strip button {
   min-height: 36px;

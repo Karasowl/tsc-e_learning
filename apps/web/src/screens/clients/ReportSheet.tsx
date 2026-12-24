@@ -4,8 +4,8 @@
  * El reporte como lo va a ver el cliente. Es la misma hoja antes y después de guardarlo, con el
  * orden y las palabras del archivo que se le manda. Los avisos para quien lo prepara no van aquí.
  */
-import type { ReactNode } from "react";
-import type { ClientReportData, TopicScore, TrafficLight } from "@/lib/contract";
+import { useState, type ReactNode } from "react";
+import type { ClientReportData, IsoDate, TopicScore, TrafficLight } from "@/lib/contract";
 import { dateLong, dateShort, plural } from "@/lib/format";
 import { Shield } from "@/shell/brand";
 import { cx } from "@/ui";
@@ -14,6 +14,9 @@ import styles from "./report-sheet.module.css";
 
 /** Como en el archivo: "83 %", sin redondear hacia arriba. */
 const percent = (value: number) => `${Math.floor(value * 10 + 1e-9) / 10}\u00a0%`;
+/** Ni el signo ni el año se quedan solos en el renglón de abajo. */
+const together = (text: string) => text.replace(/(\d) %/g, "$1\u00a0%");
+const day = (iso: IsoDate) => dateShort(iso).replaceAll(" ", "\u00a0");
 const list = new Intl.ListFormat("es", { type: "conjunction" });
 /** Con el mínimo de costumbre para aprobar un examen, un tema ya se domina. */
 const MASTERED = 80;
@@ -40,25 +43,33 @@ export function ReportSheet({ data }: { data: ClientReportData }) {
         {data.intro ? <p className={styles.text}>{data.intro}</p> : null}
         {summary ? <Summary of={summary} /> : null}
         {data.plan ? (
-          <Block title="Plan de trabajo">
+          <Block part="plan" title="Plan de trabajo">
             <p className={styles.text}>{data.plan}</p>
           </Block>
         ) : null}
         {courses ? <Courses items={courses} /> : null}
         {people ? <People items={people} several={serviceNames.length > 1} /> : null}
         {papers.length > 0 ? (
-          <Block title="Constancias emitidas en el periodo" note={`Cada folio se puede comprobar en ${check}`}>
+          <Block part="certificates" title="Constancias emitidas en el periodo" note={`Cada folio se puede comprobar en ${check}`}>
             <Table
               label="Constancias emitidas en el periodo"
               rows={papers}
               columns={[
-                { title: "Colaborador", cell: (paper) => paper.name },
-                { title: "Curso", cell: (paper) => paper.courseTitle },
-                { title: "Folio", cell: (paper) => <span className={styles.folio}>{paper.folio}</span> },
-                { title: "Emitida", cell: (paper) => dateShort(paper.issuedAt) },
-                { title: "Vigente hasta", cell: (paper) => (paper.validUntil ? dateShort(paper.validUntil) : "No caduca") },
+                { title: "Colaborador y curso", cell: (paper) => <Named detail={paper.courseTitle}>{paper.name}</Named> },
+                { title: "Folio", tight: true, cell: (paper) => <span className={styles.folio}>{paper.folio}</span> },
+                {
+                  title: "Emitida",
+                  tight: true,
+                  cell: (paper) => (
+                    <>
+                      {day(paper.issuedAt)}
+                      <small>{paper.validUntil ? `Vigente hasta ${day(paper.validUntil)}` : "No caduca"}</small>
+                    </>
+                  )
+                },
                 papers.some((paper) => paper.scorePercent !== null) && {
                   title: "Calificación",
+                  tight: true,
                   right: true,
                   cell: (paper) => (paper.scorePercent === null ? null : percent(paper.scorePercent))
                 }
@@ -66,9 +77,9 @@ export function ReportSheet({ data }: { data: ClientReportData }) {
             />
           </Block>
         ) : null}
-        {topics ? <Topics items={topics} /> : null}
-        {sessions ? (
-          <Block title="Capacitación en sitio">
+        {topics?.length ? <Topics items={topics} /> : null}
+        {sessions?.length ? (
+          <Block part="sessions" title="Capacitación en sitio">
             <Table
               label="Capacitación en sitio"
               rows={sessions}
@@ -77,16 +88,16 @@ export function ReportSheet({ data }: { data: ClientReportData }) {
                   title: "Sesión y temas",
                   cell: (session) => <Named detail={session.topics.length > 0 ? list.format(session.topics) : null}>{session.title}</Named>
                 },
-                { title: "Fecha", cell: (session) => dateShort(session.startsAt) },
+                { title: "Fecha", tight: true, cell: (session) => day(session.startsAt) },
                 sessions.some((session) => session.place) && { title: "Lugar", cell: (session) => session.place },
                 sessions.some((session) => session.instructorName) && { title: "Impartió", cell: (session) => session.instructorName },
-                { title: "Asistentes", right: true, cell: (session) => session.attended }
+                { title: "Asistentes", tight: true, right: true, cell: (session) => session.attended }
               ]}
             />
           </Block>
         ) : null}
         {pending ? <Pending of={pending} /> : null}
-        <Block title="Alcance">
+        <Block part="scope" title="Alcance">
           <p className={styles.text}>{data.scopeNote}</p>
           {papers.length > 0 ? <p className={styles.text}>{`Para comprobar una constancia, escribe su folio en ${check}`}</p> : null}
         </Block>
@@ -96,9 +107,11 @@ export function ReportSheet({ data }: { data: ClientReportData }) {
   );
 }
 
-function Block({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export type SheetPart = "summary" | "plan" | "courses" | "people" | "certificates" | "topics" | "sessions" | "pending" | "scope";
+
+function Block({ part, title, note, children }: { part: SheetPart; title: string; note?: string; children: ReactNode }) {
   return (
-    <section>
+    <section data-part={part}>
       <h3>{title}</h3>
       {note ? <p className={styles.note}>{note}</p> : null}
       {children}
@@ -127,7 +140,7 @@ function Summary({ of: { compliance, people, certificates, hours, verdict } }: {
     hours > 0 ? [hours, "Horas de capacitación que respaldan esas constancias", undefined] : null
   ];
   return (
-    <Block title="Resumen">
+    <Block part="summary" title="Resumen">
       <ul className={styles.numbers}>
         {numbers.map((number) =>
           number ? (
@@ -138,7 +151,7 @@ function Summary({ of: { compliance, people, certificates, hours, verdict } }: {
           ) : null
         )}
       </ul>
-      <p className={styles.verdict}>{verdict}</p>
+      <p className={styles.verdict}>{together(verdict)}</p>
     </Block>
   );
 }
@@ -168,7 +181,7 @@ function Courses({ items }: { items: NonNullable<ClientReportData["courses"]> })
     { title: "Cursos", rows: items.filter((item) => item.kind === "COURSE") }
   ].filter((group) => group.rows.length > 0);
   return (
-    <Block title="Avance por curso" note="Colaboradores que lo tienen acreditado y vigente, de los que lo necesitan.">
+    <Block part="courses" title="Avance por curso" note="Colaboradores que lo tienen acreditado y vigente, de los que lo necesitan.">
       {groups.length === 0 ? <p className={styles.note}>No hubo cursos que medir en este periodo.</p> : null}
       {groups.map(({ title, rows }) => (
         <div key={title} className={styles.group}>
@@ -194,7 +207,7 @@ function Topics({ items }: { items: TopicScore[] }) {
     { title: "Los vamos a reforzar", light: "YELLOW", rows: items.filter((item) => item.percent < MASTERED) }
   ];
   return (
-    <Block title="Temas" note="Respuestas correctas en los exámenes del periodo, por tema.">
+    <Block part="topics" title="Temas" note="Respuestas correctas en los exámenes del periodo, por tema.">
       {groups.map(({ title, light, rows }) =>
         rows.length > 0 ? (
           <div key={title} className={styles.group}>
@@ -210,13 +223,13 @@ function Topics({ items }: { items: TopicScore[] }) {
 function People({ items, several }: { items: NonNullable<ClientReportData["people"]>; several: boolean }) {
   if (items.length === 0) {
     return (
-      <Block title="Colaboradores">
+      <Block part="people" title="Colaboradores">
         <p className={styles.note}>Nadie trabajó en el servicio durante este periodo.</p>
       </Block>
     );
   }
   return (
-    <Block title="Colaboradores">
+    <Block part="people" title="Colaboradores">
       <Table
         label="Colaboradores"
         rows={items}
@@ -225,11 +238,13 @@ function People({ items, several }: { items: NonNullable<ClientReportData["peopl
           several && { title: "Servicio", cell: (person) => person.serviceName },
           {
             title: "Cursos al día",
+            tight: true,
             cell: (person) =>
               person.required === 0 ? "Sin cursos que medir" : <span className={cx(person.ready && styles.ready)}>{`${person.accredited} de ${person.required}`}</span>
           },
           items.some((person) => person.averageScore !== null) && {
             title: "Calificación",
+            tight: true,
             right: true,
             cell: (person) => (person.averageScore === null ? null : percent(person.averageScore))
           }
@@ -245,22 +260,22 @@ function Pending({ of: { count, items, onTime } }: { of: NonNullable<ClientRepor
     : null;
   if (count === 0) {
     return (
-      <Block title="Seguimiento">
+      <Block part="pending" title="Seguimiento">
         <p className={styles.text}>{["No hay casos por reforzar ni fuera de plazo.", inTime].filter(Boolean).join(" ")}</p>
       </Block>
     );
   }
   const named = items.some((item) => item.name !== null);
   return (
-    <Block title="Seguimiento" note={`${plural(count, "colaborador", "colaboradores")}, cada caso con lo que sigue.`}>
+    <Block part="pending" title="Seguimiento" note={`${plural(count, "colaborador", "colaboradores")}, cada caso con lo que sigue.`}>
       <Table
         label="Seguimiento"
         rows={items}
         columns={[
           { title: named ? "Colaborador" : "Casos", cell: (item) => (item.name === null ? <Named detail={null}>{item.situation}</Named> : <Named detail={item.situation}>{item.name}</Named>) },
-          { title: "Curso", cell: (item) => item.courseTitle },
-          { title: "Lo que sigue", cell: (item) => item.plan },
-          { title: "Fecha", cell: (item) => (item.date ? dateShort(item.date) : "Por definir") }
+          { title: "Curso", full: true, cell: (item) => item.courseTitle },
+          { title: "Lo que sigue", full: true, cell: (item) => item.plan },
+          { title: "Fecha", tight: true, cell: (item) => (item.date ? day(item.date) : "Por definir") }
         ]}
       />
       {inTime ? <p className={styles.text}>{`Además, ${inTime}`}</p> : null}
@@ -268,36 +283,60 @@ function Pending({ of: { count, items, onTime } }: { of: NonNullable<ClientRepor
   );
 }
 
-type Column<Row> = { title: string; right?: boolean; cell: (row: Row) => ReactNode };
+type Column<Row> = {
+  title: string;
+  right?: boolean;
+  /** Un dato corto, que nunca se parte: folio, fecha o calificación. */
+  tight?: boolean;
+  /** Ocupa todo el ancho de la ficha, para lo que suele ser largo. */
+  full?: boolean;
+  cell: (row: Row) => ReactNode;
+};
+
+/** Con más de quince renglones, en pantalla solo salen diez: si no, nadie llega a lo que sigue. */
+const LONG = 15;
+const SHORT = 10;
 
 /** En una hoja angosta cada renglón se acomoda como ficha: por eso los papeles de la tabla van escritos. */
 function Table<Row>({ label, rows, columns }: { label: string; rows: Row[]; columns: Array<Column<Row> | false> }) {
+  const [whole, setWhole] = useState(false);
+  const long = rows.length > LONG;
   const shown = columns.filter((column) => column !== false);
   return (
-    <table role="table" aria-label={label}>
-      <thead role="rowgroup">
-        <tr role="row">
-          {shown.map((column) => (
-            <th key={column.title} role="columnheader" className={cx(column.right && styles.right)}>
-              {column.title}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {rows.map((row, index) => (
-          <tr key={index} role="row">
-            {shown.map((column) => {
-              const content = column.cell(row);
-              return (
-                <td key={column.title} role="cell" data-title={column.title} className={cx(column.right && styles.right, content === null && styles.empty)}>
-                  <span>{content}</span>
-                </td>
-              );
-            })}
+    <>
+      <table role="table" aria-label={label} data-columns={shown.length}>
+        <thead role="rowgroup">
+          <tr role="row">
+            {shown.map((column) => (
+              <th key={column.title} role="columnheader" className={cx(column.right && styles.right, column.tight && styles.tight)}>
+                {column.title}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody role="rowgroup">
+          {rows.slice(0, long && !whole ? SHORT : undefined).map((row, index) => (
+            <tr key={index} role="row">
+              {shown.map((column) => {
+                const content = column.cell(row);
+                return (
+                  <td key={column.title} role="cell" data-title={column.title} className={cx(column.right && styles.right, column.tight && styles.tight, column.full && styles.full, content === null && styles.empty)}>
+                    <span>{content}</span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {long ? (
+        <p className={styles.long}>
+          <button type="button" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+            {whole ? "Ver menos" : `Ver la lista completa (${rows.length})`}
+          </button>
+          {whole ? null : <small>En el archivo sale completa.</small>}
+        </p>
+      ) : null}
+    </>
   );
 }
