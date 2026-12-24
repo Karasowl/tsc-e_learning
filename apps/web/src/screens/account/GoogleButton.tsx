@@ -19,7 +19,8 @@ declare global {
   }
 }
 
-const CODE = "https://accounts.google.com/gsi/client";
+/** Sin el idioma aquí, el botón sale en el del teléfono. */
+const CODE = "https://accounts.google.com/gsi/client?hl=es-419";
 let coming: Promise<GoogleId> | null = null;
 
 function googleId(): Promise<GoogleId> {
@@ -50,7 +51,7 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
   const place = useRef<HTMLDivElement>(null);
   const latest = useRef(onCredential);
   latest.current = onCredential;
-  const [ready, setReady] = useState(false);
+  const [google, setGoogle] = useState<GoogleId | null>(null);
   const { theme } = useLook();
   const small = useMedia("(max-width: 389px)");
 
@@ -58,7 +59,7 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
     let current = true;
     void googleId().then(
       (id) => {
-        if (!current || !place.current) {
+        if (!current) {
           return;
         }
         id.initialize({
@@ -69,26 +70,31 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
             }
           }
         });
-        place.current.replaceChildren();
-        id.renderButton(place.current, {
-          theme: theme === "dark" ? "filled_black" : "outline",
-          size: "large",
-          text: "continue_with",
-          shape: "pill",
-          locale: "es-419",
-          width: small ? 300 : 340
-        });
-        setReady(true);
+        setGoogle(id);
       },
-      () => current && setReady(false)
+      () => {}
     );
     return () => {
       current = false;
     };
-  }, [clientId, theme, small]);
+  }, [clientId]);
+
+  useEffect(() => {
+    if (google && place.current) {
+      place.current.replaceChildren();
+      google.renderButton(place.current, {
+        theme: theme === "dark" ? "filled_black" : "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "pill",
+        locale: "es-419",
+        width: small ? 300 : 340
+      });
+    }
+  }, [google, theme, small]);
 
   return (
-    <div className={styles.google} hidden={!ready}>
+    <div className={styles.google} hidden={!google}>
       <span className={styles.or}>o</span>
       <div ref={place} />
     </div>

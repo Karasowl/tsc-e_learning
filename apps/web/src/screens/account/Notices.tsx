@@ -23,7 +23,7 @@ import { useAction, useApi } from "@/lib/data";
 import { dateLong, dateWeekday, dayKey, daysUntil, plural, timeText } from "@/lib/format";
 import { usePush } from "@/lib/push";
 import { Link, useQuery } from "@/lib/router";
-import { isStaff, keepMe, useMe } from "@/lib/session";
+import { isStaff, keepUnread, useMe } from "@/lib/session";
 import { Bones, Button, Card, cx, Empty, IconButton, IconTile, Loaded, Page, PageHeader, Pager, Refreshing } from "@/ui";
 import { Announcement } from "./Announcement";
 import { useHere } from "./here";
@@ -52,15 +52,10 @@ export default function Notices() {
   const { data: page, set } = notices;
   const openedHere = useRef(false);
 
-  const tellBell = (unread: number) => {
-    if (unread !== me.unreadNotices) {
-      keepMe({ ...me, unreadNotices: unread });
-    }
-  };
   const settled = notices.refreshing || notices.problem ? undefined : page?.unread;
   useEffect(() => {
     if (settled !== undefined) {
-      tellBell(settled);
+      keepUnread(settled);
     }
   }, [settled]);
 
@@ -70,14 +65,14 @@ export default function Notices() {
     }
     set({ ...page, unread: page.unread - 1, items: page.items.map((item) => (item.id === notice.id ? { ...item, read: true } : item)) });
     // Sin señal no se detiene a nadie: el aviso abre igual y luego vuelve a salir sin leer.
-    api.post<{ unread: number }>("/me/notices/read", { ids: [notice.id] }).then(({ unread }) => tellBell(unread), () => {});
+    api.post<{ unread: number }>("/me/notices/read", { ids: [notice.id] }).then(({ unread }) => keepUnread(unread), () => {});
   };
   const readAll = useAction(() => api.post<{ unread: number }>("/me/notices/read"), {
     onDone: ({ unread }) => {
       if (page) {
         set({ ...page, unread, items: page.items.map((item) => ({ ...item, read: true })) });
       }
-      tellBell(unread);
+      keepUnread(unread);
     }
   });
 

@@ -161,6 +161,14 @@ export function keepMe(me: Me) {
   }
 }
 
+/** Para que la campana diga lo mismo que la lista de avisos. */
+export function keepUnread(count: number) {
+  if (state.me && state.me.unreadNotices !== count) {
+    set({ ...state, me: { ...state.me, unreadNotices: count } });
+    store();
+  }
+}
+
 /** Sin señal no hay a quién preguntarle: se sigue con lo que se sabía de la persona. */
 export function trustSaved() {
   if (state.me && !state.confirmed) {

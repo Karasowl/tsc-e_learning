@@ -35,19 +35,25 @@ if (app) {
 
     // Con pocas respuestas no hay promedio, para que nadie adivine quién contestó.
     const question = await prisma.surveyQuestion.create({ data: { prompt: "¿Explica claro?", kind: "RATING" } });
-    const answer = async (value: number) => {
+    const other = await prisma.surveyQuestion.create({ data: { prompt: "¿Llegó puntual?", kind: "YES_NO" } });
+    const answer = async (value: number, { id: questionId } = question) => {
       const { id } = await app.user();
       await prisma.surveyResponse.create({
-        data: { userId: id, courseId: course.id, instructorId: teacher.id, answers: { create: { questionId: question.id, value } } }
+        data: { userId: id, courseId: course.id, instructorId: teacher.id, answers: { create: { questionId, value } } }
       });
     };
     await answer(5);
     await answer(4);
+    // Tres evaluaciones, y solo dos traen calificación.
+    await answer(1, other);
     const row = async () => (await app.as(admin).get(`/staff/${teacher.id}`)).body as StaffRow;
     assert.equal((await row()).survey, null);
     await answer(4);
     const seen = await row();
-    assert.deepEqual([seen.courses, seen.services, seen.survey, seen.customized], [1, 1, { average: 4.3, responses: 3 }, false]);
+    assert.deepEqual([seen.courses, seen.services, seen.survey, seen.customized], [1, 1, { average: 4.3, responses: 4 }, false]);
+    // Las mismas que dice su evaluación completa.
+    const [summary] = (await app.as(admin).get(`/surveys/summary?instructorId=${teacher.id}`)).body;
+    assert.deepEqual([summary.responses, summary.average], [4, 4.3]);
     assert.deepEqual(seen.roles, ["TEACHER", "STUDENT"]);
 
     const catalog = await app.as(teacher).get("/permissions");

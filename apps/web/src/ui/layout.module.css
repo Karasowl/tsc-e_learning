@@ -258,6 +258,12 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
+/* Un correo o un celular se tocan con el dedo aunque el renglón sea bajo. */
+.facts dd a {
+  display: inline-block;
+  padding-block: 11px;
+  margin-block: -11px;
+}
 
 /* Renglones dentro de una tarjeta. */
 .list {

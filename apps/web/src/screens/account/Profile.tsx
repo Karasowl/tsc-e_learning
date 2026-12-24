@@ -1,7 +1,7 @@
 "use client";
 
 /** Mi perfil, para todos: quién eres para TSC, cómo te avisamos, cómo se ve la app y cómo entras. */
-import { hasRole, useMe } from "@/lib/session";
+import { isStaff, useMe } from "@/lib/session";
 import { Page, PageHeader, Stack } from "@/ui";
 import { ProfileAccess } from "./ProfileAccess";
 import { ProfileCard } from "./ProfileCard";
@@ -23,7 +23,7 @@ export default function Profile() {
           <ProfileNotices />
           <ProfileDevice />
           <ProfileAccess />
-          {hasRole(me, "TEACHER") || me.signatureUrl ? <ProfileSignature /> : null}
+          {isStaff(me) ? <ProfileSignature /> : null}
         </Stack>
       </div>
     </Page>
