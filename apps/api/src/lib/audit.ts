@@ -4,6 +4,7 @@
  */
 import { getPrisma } from "@tsc-capacita/db";
 import type { Prisma } from "@prisma/client";
+import { z } from "zod";
 import type { AuditOptions, AuditRow, AuditTarget } from "../contract.js";
 import { personRef, personSelect } from "./views.js";
 
@@ -89,10 +90,30 @@ export const auditSelect = {
   summary: true,
   targetType: true,
   targetId: true,
+  metadata: true,
   actor: { select: { displayName: true } }
 } satisfies Prisma.AuditEventSelect;
+type AuditRecord = Prisma.AuditEventGetPayload<{ select: typeof auditSelect }>;
 
-export function auditRow(row: Prisma.AuditEventGetPayload<{ select: typeof auditSelect }>): AuditRow {
+const ids = z.array(z.string()).catch([]);
+const involved = z.object({ userIds: ids, courseIds: ids }).catch({ userIds: [], courseIds: [] });
+
+/**
+ * Qué se puede abrir. Una asignación o varias constancias juntas no tienen pantalla propia: se abre a la
+ * persona y, si fueron varias, el curso, siempre que sea uno solo.
+ */
+function targetOf({ targetType, targetId, metadata }: AuditRecord): Pick<AuditRow, "targetType" | "targetId"> {
+  if (targetId) {
+    return { targetType: readTarget(targetType), targetId };
+  }
+  const { userIds, courseIds } = involved.parse(metadata);
+  if (userIds.length === 1) {
+    return { targetType: "USER", targetId: userIds[0]! };
+  }
+  return courseIds.length === 1 ? { targetType: "COURSE", targetId: courseIds[0]! } : { targetType: readTarget(targetType), targetId: null };
+}
+
+export function auditRow(row: AuditRecord): AuditRow {
   return {
     id: row.id,
     date: row.createdAt.toISOString(),
@@ -100,18 +121,22 @@ export function auditRow(row: Prisma.AuditEventGetPayload<{ select: typeof audit
     action: row.action,
     actionLabel: actionLabel(row.action) ?? "Otro cambio",
     summary: row.summary,
-    targetType: readTarget(row.targetType),
-    targetId: row.targetId
+    ...targetOf(row)
   };
 }
 
-/** Las acciones y las personas que sí aparecen: un filtro no ofrece lo que no va a encontrar. */
+/**
+ * Las acciones y las personas que sí aparecen: un filtro no ofrece lo que no va a encontrar.
+ * Cada guardia activa su cuenta y ya: con todos ellos, encontrar a quien administra sería buscar entre cientos.
+ */
 export async function auditOptions(): Promise<AuditOptions> {
   const prisma = getPrisma();
-  const [actions, actors] = await Promise.all([
+  const [actions, busy] = await Promise.all([
     prisma.auditEvent.groupBy({ by: ["action"] }),
-    prisma.user.findMany({ where: { auditEvents: { some: {} } }, select: personSelect })
+    prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT DISTINCT "actorId" AS id FROM "AuditEvent" WHERE "actorId" IS NOT NULL AND "targetId" IS DISTINCT FROM "actorId"`
   ]);
+  const actors = await prisma.user.findMany({ where: { id: { in: busy.map((row) => row.id) } }, select: personSelect });
   return {
     actions: actions
       .flatMap(({ action }) => {

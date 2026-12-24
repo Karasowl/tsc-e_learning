@@ -64,6 +64,8 @@ if (app) {
     for (const [input, status] of rejected) {
       assert.equal((await assign(input)).status, status, JSON.stringify(input));
     }
+    const several = await app.as(await app.user({ roles: ["ADMIN"] })).post("/assignments", { courseIds: [own.id, foreign.id], userIds: [ana.id] });
+    assert.equal(several.body.message, "1 curso asignado a Ana Paz. 1 ya lo tenía.");
   });
 
   test("asignar a quien ya tomó la capacitación en sitio la deja registrada a nombre de quien imparte", async () => {
@@ -369,6 +371,37 @@ if (app) {
     const paused = await bulk(admin, "PAUSE", rows.map((row) => row.id));
     assert.deepEqual([paused.status, paused.body.updated], [200, 1000]);
     assert.equal((await bulk(admin, "PAUSE", [...rows.map((row) => row.id), "uno-de-mas"])).status, 400);
+  });
+
+  test("la lista empieza por quien necesita que se haga algo, y cada página sigue donde se quedó la anterior", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const course = await app.course({ requiresSession: true });
+    const trained = { trainedAt: daysFromNow(-5) };
+    const done = { status: "COMPLETED", progressPercent: 100 } as const;
+    const inOrder = {
+      "Lleva 20 días tarde": { ...trained, status: "EXPIRED", expiresAt: daysFromNow(-20) },
+      "Se le venció ayer": { ...trained, expiresAt: daysFromNow(-1) },
+      Reprobó: { ...trained, reinforcementPending: true, expiresAt: daysFromNow(4) },
+      "Le caducó": { ...done, completedAt: daysFromNow(-90), accreditedUntil: daysFromNow(-3) },
+      "Espera en sitio": {},
+      "Le quedan 2 días": { ...trained, expiresAt: daysFromNow(2) },
+      "Sin fecha": trained,
+      "A la mitad": { ...trained, progressPercent: 40, expiresAt: daysFromNow(1) },
+      "Acreditó ayer": { ...done, completedAt: daysFromNow(-1) },
+      "Acreditó antes": { ...done, completedAt: daysFromNow(-30) },
+      "En pausa": { status: "SUSPENDED" }
+    } as const;
+    // Se dan de alta al revés: el orden no puede salir de cuándo se asignó.
+    for (const [name, facts] of Object.entries(inOrder).reverse()) {
+      await app.enroll((await app.user({ name })).id, course.id, facts);
+    }
+    const names: string[] = [];
+    for (const page of [1, 2, 3, 4, 5]) {
+      const { items, total }: AssignmentsPage = (await app.as(admin).get(`/assignments?courseId=${course.id}&pageSize=3&page=${page}`)).body;
+      assert.equal(total, 11);
+      names.push(...items.map((row) => row.person.name));
+    }
+    assert.deepEqual(names, Object.keys(inOrder));
   });
 
   test("cada estado de la lista coincide con su contador", async () => {

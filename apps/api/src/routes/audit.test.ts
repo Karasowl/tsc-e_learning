@@ -80,6 +80,28 @@ if (app) {
     assert.equal((await app.as(admin).get("/audit?from=2026-12-04&to=2026-12-02")).status, 400);
   });
 
+  test("lo que no tiene pantalla propia abre a la persona o el curso, si es uno solo", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const [one, two] = [await app.user({ name: "Inés Robles" }), await app.user({ name: "Iván Robles" })];
+    const course = await app.course({ title: "Rondines" });
+    const targets = async (metadata: Prisma.InputJsonValue | undefined, targetType: string | null = "ENROLLMENT") => {
+      const { id } = await prisma.auditEvent.create({
+        data: { action: "ENROLLMENT_BULK_UPDATED", summary: "Robles", actorId: admin.id, targetType, ...(metadata === undefined ? {} : { metadata }) }
+      });
+      const { body } = await app.as(admin).get("/audit?search=robles&pageSize=100");
+      const row = (body as Page<AuditRow>).items.find((item) => item.id === id)!;
+      return [row.targetType, row.targetId];
+    };
+    assert.deepEqual(await targets({ userIds: [one.id], courseIds: [course.id] }), ["USER", one.id]);
+    assert.deepEqual(await targets({ userIds: [one.id, two.id], courseIds: [course.id] }), ["COURSE", course.id]);
+    assert.deepEqual(await targets({ userIds: [one.id, two.id], courseIds: [course.id, "otro"] }), ["ENROLLMENT", null]);
+    // Varias constancias de la misma persona, y lo que se anotó sin decir de quién.
+    assert.deepEqual(await targets({ userIds: [two.id], certificateIds: ["a", "b"] }, null), ["USER", two.id]);
+    assert.deepEqual(await targets({ userIds: "algo raro" }, null), [null, null]);
+    assert.deepEqual(await targets(undefined), ["ENROLLMENT", null]);
+    await prisma.auditEvent.deleteMany({ where: { summary: "Robles" } });
+  });
+
   test("con muchos registros del mismo instante, las páginas no repiten ni se saltan ninguno", async () => {
     const admin = await app.user({ roles: ["ADMIN"] });
     const createdAt = new Date("2026-10-01T18:00:00.000Z");
@@ -96,14 +118,18 @@ if (app) {
   });
 
   test("para filtrar solo ofrece lo que sí hay, y ningún nombre se repite", async () => {
-    // Zoe entra por primera vez: todavía no ha hecho nada que se anote.
+    // Zoe solo ha activado su cuenta: todavía no le cambia nada a nadie.
     const viewer = await app.user({ name: "Zoe Lara", roles: ["ADMIN"] });
+    await prisma.auditEvent.create({
+      data: { action: "USER_INVITE_ACTIVATED", summary: "Zoe Lara activó su cuenta", actorId: viewer.id, targetType: "USER", targetId: viewer.id }
+    });
     const { status, body } = await app.as(viewer).get("/audit/options");
     assert.equal(status, 200, JSON.stringify(body));
     const { actions, actors } = body as AuditOptions;
     assert.deepEqual(actions, [
       { action: "SETTINGS_CHANGED", label: "Ajustes" },
       { action: "ENROLLMENT_GRANTED", label: "Asignación" },
+      { action: "USER_INVITE_ACTIVATED", label: "Cuenta activada" },
       { action: "COURSE_UPDATED", label: "Curso modificado" }
     ]);
     assert.deepEqual(actors.map((actor) => actor.name), ["Ángel Núñez", "Rosa Ibarra"]);

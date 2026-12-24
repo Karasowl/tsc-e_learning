@@ -2,13 +2,14 @@
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { SessionDetail } from "../contract.js";
+import { dueOnceTrained } from "./assignments.js";
 import { can, isAdmin, type AuthContext } from "./auth.js";
 import { takeTurn } from "./batches.js";
 import { conflict, notFound } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { formatShortDate } from "./time.js";
 import { trainingFactsSelect, trainingStatus } from "./training-status.js";
-import { fileLinkOrNull, fileSelect, isoOrNull, personRef, personSelect, sessionRow, sessionSelect } from "./views.js";
+import { courseSelect, fileLinkOrNull, fileSelect, isoOrNull, personRef, personSelect, sessionRow, sessionSelect } from "./views.js";
 
 /** La ven quien la imparte, el responsable del servicio y quien imparte el curso. */
 export function sessionScope(auth: AuthContext): Prisma.TrainingSessionWhereInput {
@@ -26,19 +27,37 @@ export function sessionScope(auth: AuthContext): Prisma.TrainingSessionWhereInpu
 
 const NOT_FOUND = "No encontramos esa capacitación.";
 
-type Training = SessionDetail["attendances"][number]["training"];
+type Standing = Pick<SessionDetail["attendances"][number], "training" | "dueIfAttends">;
+const NO_COURSE: Standing = { training: null, dueIfAttends: null };
 
 /** Cómo va cada quien con el curso de la sesión: con eso se sabe qué va a cambiar al cerrarla. */
-async function trainingOf(courseId: string | undefined, userIds: string[]): Promise<Map<string, Training>> {
-  if (!courseId || userIds.length === 0) {
+async function standingOf(
+  course: { id: string; requiresSession: boolean; defaultDueDays: number | null } | null,
+  startsAt: Date,
+  userIds: string[]
+): Promise<Map<string, Standing>> {
+  if (!course || userIds.length === 0) {
     return new Map();
   }
   const now = new Date();
+  const trainedAt = startsAt > now ? now : startsAt;
   const rows = await getPrisma().enrollment.findMany({
-    where: { courseId, userId: { in: userIds } },
-    select: { ...trainingFactsSelect, userId: true }
+    where: { courseId: course.id, userId: { in: userIds } },
+    select: { ...trainingFactsSelect, userId: true, dueDays: true, completedAt: true }
   });
-  return new Map(rows.map((row) => [row.userId, { status: trainingStatus(row, now), dueAt: isoOrNull(row.expiresAt) }]));
+  const byUser = new Map(rows.map((row) => [row.userId, row]));
+  return new Map(
+    userIds.map((userId) => {
+      const row = byUser.get(userId);
+      return [
+        userId,
+        {
+          training: row ? { status: trainingStatus(row, now), dueAt: isoOrNull(row.expiresAt) } : null,
+          dueIfAttends: isoOrNull(dueOnceTrained(course, row, trainedAt, now))
+        }
+      ];
+    })
+  );
 }
 
 export async function sessionDetail(auth: AuthContext, id: string): Promise<SessionDetail> {
@@ -46,6 +65,7 @@ export async function sessionDetail(auth: AuthContext, id: string): Promise<Sess
     where: { AND: [{ id }, sessionScope(auth)] },
     select: {
       ...sessionSelect,
+      course: { select: { ...courseSelect, requiresSession: true, defaultDueDays: true } },
       notes: true,
       evidenceAsset: { select: fileSelect },
       attendances: {
@@ -57,7 +77,7 @@ export async function sessionDetail(auth: AuthContext, id: string): Promise<Sess
   if (!session) {
     throw notFound(NOT_FOUND);
   }
-  const training = await trainingOf(session.course?.id, session.attendances.map((item) => item.user.id));
+  const standing = await standingOf(session.course, session.startsAt, session.attendances.map((item) => item.user.id));
   return {
     ...sessionRow(session),
     notes: session.notes,
@@ -65,7 +85,7 @@ export async function sessionDetail(auth: AuthContext, id: string): Promise<Sess
     attendances: session.attendances.map(({ user, ...mark }) => ({
       person: { ...personRef(user), employeeCode: user.employeeCode },
       ...mark,
-      training: training.get(user.id) ?? null
+      ...(standing.get(user.id) ?? NO_COURSE)
     })),
     canManage: can(auth, "TRAINING_RELEASE")
   };

@@ -25,7 +25,7 @@ test("una pregunta incompleta dice qué le falta", () => {
   assert.equal(problem("FILL_IN_THE_BLANK", [option("central"), option("radio")], "Avisa a la ___ por ___"), null);
   assert.match(problem("FILL_IN_THE_BLANK", [option("central")], "Avisa a la ___ por ___")!, /2 espacios y 1 respuesta/);
   assert.match(problem("MATCHING", [option("A", false, "1"), option("B")])!, /incompleta/);
-  assert.match(problem("ORDERING", [option("Uno"), option("uno")])!, /iguales/);
+  assert.match(problem("ORDERING", [option("Uno"), option("Dos"), option("uno")])!, /iguales/);
   assert.match(questionProblem({ type: "SHORT_TEXT", prompt: "<p> </p>", points: 1, options: [option("x")] })!, /Escribe la pregunta/);
   assert.match(questionProblem({ type: "SHORT_TEXT", prompt: "Di algo", points: 0, options: [option("x")] })!, /0 puntos/);
 });
@@ -52,9 +52,13 @@ if (app) {
       list.filter((item) => item.required && !item.done).map((item) => item.target),
       [`quiz:${quiz.id}`]
     );
-    // En borrador no lo ve nadie: deja de impedir que se publique el curso.
+    // Un examen en borrador se publica junto con el curso: también tiene que estar completo.
+    const pending = async () => pendingCount((await courseChecklists([course.id])).get(course.id));
     await app.prisma.quiz.update({ where: { id: quiz.id }, data: { status: "DRAFT" } });
-    assert.equal(pendingCount((await courseChecklists([course.id])).get(course.id)), 0);
+    assert.equal(await pending(), 1);
+    // Con el curso ya publicado no lo ve nadie, y puede esperar.
+    await app.prisma.course.update({ where: { id: course.id }, data: { status: "PUBLISHED" } });
+    assert.equal(await pending(), 0);
   });
 
   test("cursos, servicios y clientes cuentan lo mismo", async () => {

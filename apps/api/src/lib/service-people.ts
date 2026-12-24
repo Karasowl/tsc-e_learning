@@ -86,8 +86,8 @@ export async function assertCanMove(auth: AuthContext, input: { serviceId: strin
   });
   if (foreign.length > 0) {
     const names = listText(foreign.map((person) => person.displayName), 3);
-    const work = foreign.length === 1 ? "trabaja" : "trabajan";
-    throw forbidden(`${names} ${work} en otro servicio que no llevas. Agrega sin mover, o pídele el cambio a la administración.`);
+    const [work, stay] = foreign.length === 1 ? ["trabaja", "trabaje"] : ["trabajan", "trabajen"];
+    throw forbidden(`${names} ${work} en otro servicio que no llevas. Deja que ${stay} en los dos, o pídele el cambio a la administración.`);
   }
 }
 

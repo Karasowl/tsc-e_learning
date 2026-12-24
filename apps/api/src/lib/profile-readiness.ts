@@ -26,8 +26,13 @@ export async function profileReadiness(
     AND: [
       { status: "ACTIVE", roles: { some: { role: "STUDENT" } } },
       personScope(auth),
-      // Al primer puesto se llega sin tener ninguno.
-      { OR: [{ jobProfileId: profile.id }, previous ? { jobProfile: { level: previous.level } } : { jobProfileId: null }] }
+      // Al primer puesto se llega sin tener ninguno. El personal de oficina tampoco tiene, y no va en esta ruta.
+      {
+        OR: [
+          { jobProfileId: profile.id },
+          previous ? { jobProfile: { level: previous.level } } : { jobProfileId: null, roles: { every: { role: "STUDENT" } } }
+        ]
+      }
     ]
   };
   const accredited = {

@@ -8,18 +8,18 @@ import { assignCourses, assignMessage, countReceivers } from "../lib/assign-cour
 import { actionMessage, actionSummary } from "../lib/assignment-action-texts.js";
 import { runAction, type ActionInput } from "../lib/assignment-actions.js";
 import { assignmentWhere } from "../lib/assignment-filters.js";
+import { assignmentsPage } from "../lib/assignment-list.js";
 import { logAdminAction } from "../lib/audit.js";
 import { authorize, authorizeStaff, isAdmin, type AuthContext } from "../lib/auth.js";
 import { granted } from "../lib/batches.js";
 import { activeCollaborators, findCollaborators, type Collaborator } from "../lib/collaborators.js";
 import { dayField } from "../lib/day-input.js";
 import { trainerFor } from "../lib/give-training.js";
-import { badRequest, forbidden, idList, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { badRequest, forbidden, idList, notFound, optionalText, pageQuery, parse } from "../lib/http.js";
 import { assertCanGive, serviceScope } from "../lib/scope.js";
 import { listText, plural } from "../lib/text.js";
 import { endOfLocalDay, formatShortDate, startOfLocalDay } from "../lib/time.js";
-import { TRAINING_STATUSES, trainingStatusWhere } from "../lib/training-status.js";
-import { assignmentRow, assignmentSelect } from "../lib/views.js";
+import { TRAINING_STATUSES } from "../lib/training-status.js";
 
 const id = z.string().min(1).max(60);
 
@@ -32,13 +32,6 @@ const listQuery = pageQuery.extend({
   status: z.enum(TRAINING_STATUSES).optional(),
   due: z.enum(["WEEK", "EXPIRING"]).optional()
 });
-
-/** Lo último que se asignó primero. Al buscar lo que se vence, lo que se vence antes. */
-const ORDER = {
-  LATEST: { enrolledAt: "desc" },
-  WEEK: { expiresAt: "asc" },
-  EXPIRING: { accreditedUntil: "asc" }
-} satisfies Record<string, Prisma.EnrollmentOrderByWithRelationInput>;
 
 const assignInput = z.object({
   courseIds: z.array(id).min(1).max(20),
@@ -138,33 +131,8 @@ export async function registerAssignmentRoutes(server: FastifyInstance) {
   server.get("/assignments", async (request): Promise<AssignmentsPage> => {
     const auth = await authorizeStaff(request);
     const query = parse(listQuery, request.query);
-    const prisma = getPrisma();
     const now = new Date();
-    const where = await assignmentWhere(auth, query, now);
-    const counts: AssignmentsPage["counts"] = {
-      NOT_STARTED: 0,
-      IN_PROGRESS: 0,
-      WAITING_SESSION: 0,
-      REINFORCEMENT: 0,
-      OVERDUE: 0,
-      COMPLETED: 0,
-      EXPIRED: 0,
-      SUSPENDED: 0
-    };
-    const [rows] = await Promise.all([
-      prisma.enrollment.findMany({
-        where: query.status ? { AND: [where, trainingStatusWhere(query.status, now)] } : where,
-        orderBy: [ORDER[query.due ?? "LATEST"], { id: "asc" }],
-        ...pageArgs(query),
-        select: assignmentSelect
-      }),
-      ...TRAINING_STATUSES.map(async (status) => {
-        counts[status] = await prisma.enrollment.count({ where: { AND: [where, trainingStatusWhere(status, now)] } });
-      })
-    ]);
-    // Los estados no se enciman y no dejan a nadie fuera: juntos son el total.
-    const total = query.status ? counts[query.status] : TRAINING_STATUSES.reduce((sum, status) => sum + counts[status], 0);
-    return { ...pageResult(rows.map((row) => assignmentRow(row, now)), total, query), counts };
+    return assignmentsPage(await assignmentWhere(auth, query, now), query, now);
   });
 
   server.get("/assignments/reach", async (request): Promise<AssignReach> => {

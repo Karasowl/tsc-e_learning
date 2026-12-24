@@ -175,7 +175,7 @@ async function ensureSuperadmin(log?: Pick<FastifyBaseLogger, "info" | "warn">):
   }
   const email = getConfig().superadminEmail;
   const person = email
-    ? await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } })
+    ? await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true, displayName: true } })
     : null;
   if (!person) {
     log?.warn("No hay superadministrador. Pon su correo en SUPERADMIN_EMAIL y vuelve a encender la API.");
@@ -186,7 +186,7 @@ async function ensureSuperadmin(log?: Pick<FastifyBaseLogger, "info" | "warn">):
     data: {
       actorId: null,
       action: "USER_ROLE_GRANTED",
-      summary: "Quedó como superadministrador al encender la plataforma",
+      summary: `Nombró superadministrador a ${person.displayName}, porque no había ninguno.`,
       targetType: "USER",
       targetId: person.id
     }

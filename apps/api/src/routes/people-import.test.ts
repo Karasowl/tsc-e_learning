@@ -72,7 +72,7 @@ if (app) {
         "La cuenta de Baja Suspendida está suspendida. Reactívala antes de cambiar sus datos.",
         "No hay un servicio que se llame Planta Nueva. Revisa el nombre o escoge dar de alta los que falten.",
         "Falta con qué entrar. Escribe el número de empleado, el celular o el correo.",
-        "Nombre: Escribe al menos 2 caracteres.",
+        "Nombre: Escribe el nombre completo.",
         "Esa persona ya viene en el renglón 2.",
         "Alta nueva como Monitorista.",
         "Alta nueva."

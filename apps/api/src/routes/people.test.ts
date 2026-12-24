@@ -89,7 +89,7 @@ if (app) {
       return body.fields;
     };
     assert.ok((await send({ name: "Sin Datos" })).employeeCode);
-    assert.equal((await send({ name: "A", phone: "5510000002" })).name, "Escribe al menos 2 caracteres.");
+    assert.equal((await send({ name: "A", phone: "5510000002" })).name, "Escribe el nombre completo.");
     assert.equal((await send({ name: "x".repeat(121), phone: "5510000002" })).name, "Escribe 120 caracteres como máximo.");
     assert.equal((await send({ name: "123", phone: "5510000002" })).name, "Escribe el nombre con letras.");
     assert.equal((await send({ name: "Ana", phone: "55" })).phone, "Escribe el celular con sus 10 dígitos.");

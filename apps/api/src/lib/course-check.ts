@@ -81,6 +81,7 @@ export function questionProblem(question: CheckedQuestion): string | null {
 const checkSelect = {
   id: true,
   kind: true,
+  status: true,
   excerpt: true,
   teacherId: true,
   durationSec: true,
@@ -171,8 +172,10 @@ export async function courseChecklists(courseIds: string[], client: Db = getPris
       for (const quiz of course.quizzes) {
         const target = `quiz:${quiz.id}`;
         const broken = quiz.questions.flatMap((question, index) => (questionProblem(question) ? [index + 1] : []));
-        // Un examen en borrador no lo ve nadie: sus faltas no impiden publicar el curso.
-        const required = quiz.status === "PUBLISHED";
+        // Al publicar el curso se publican sus exámenes: uno a medias se completa o se quita antes.
+        // Con el curso ya publicado, uno en borrador no lo ve nadie y puede esperar.
+        const waiting = quiz.status === "DRAFT" && course.status === "PUBLISHED";
+        const required = !waiting;
         if (quiz.questions.length === 0) {
           add(target, false, required, target, `El examen "${quiz.title}" no tiene preguntas`);
         } else if (broken.length > 0) {
@@ -183,7 +186,7 @@ export async function courseChecklists(courseIds: string[], client: Db = getPris
             target,
             `En el examen "${quiz.title}" ${broken.length === 1 ? "falta completar la pregunta" : "falta completar las preguntas"} ${listText(broken.map(String), 5)}`
           );
-        } else if (quiz.status === "DRAFT") {
+        } else if (waiting) {
           add(target, false, false, target, `El examen "${quiz.title}" sigue en borrador: nadie lo va a ver`);
         } else {
           add(target, true, true, target, `El examen "${quiz.title}" está listo`);

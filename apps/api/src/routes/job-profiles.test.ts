@@ -129,6 +129,7 @@ if (app) {
 
     // Al primer nivel se llega sin tener puesto.
     await app.user({ name: "Gema Sin Puesto" });
+    await app.user({ name: "Hugo Instruye", roles: ["STUDENT", "TEACHER"] });
     await prisma.jobProfile.deleteMany({ where: { users: { none: {} } } });
     await prisma.jobProfile.updateMany({ where: { id: { not: far.id } }, data: { level: 90 } });
     const first = (await app.as(admin).get(`/job-profiles/${far.id}/people`)).body as ProfileReadiness[];

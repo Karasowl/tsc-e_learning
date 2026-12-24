@@ -76,7 +76,7 @@ function certificateWarnings({ request: { from, options }, facts }: Input): stri
     return [];
   }
   if (!options.people) {
-    return ["Los folios salen junto a cada persona. Enciende la lista de personas para que aparezcan."];
+    return ["Los folios salen junto a cada persona. Enciende la lista de colaboradores para que aparezcan."];
   }
   const valid = facts.pairs.filter((pair) => pair.accredited && pair.course.givesCertificate);
   const missing = valid.filter((pair) => !pair.hasCertificate).length;
@@ -108,7 +108,7 @@ function contentWarnings({ request: { options }, data: { summary, plan, topics, 
       options.pendingNames &&
       (options.people
         ? "Quienes están en seguimiento salen con su nombre. Confirma que el cliente deba verlos."
-        : "Quienes están en seguimiento salen sin nombre, porque la lista de personas está apagada."),
+        : "Quienes están en seguimiento salen sin nombre, porque la lista de colaboradores está apagada."),
     !blocks.some(Boolean) && "Todos los apartados están apagados: el reporte saldría vacío."
   ].filter((text) => text !== false);
 }

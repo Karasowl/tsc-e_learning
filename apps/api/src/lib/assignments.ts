@@ -11,7 +11,7 @@
  * Plazo: el que se indique, si no el del servicio, si no el del curso. En los cursos
  * con capacitación en sitio empieza a correr cuando se registra que la tomó.
  */
-import type { PauseReason, Prisma } from "@prisma/client";
+import type { Enrollment, PauseReason, Prisma } from "@prisma/client";
 import { refreshProgress } from "./completion.js";
 import { courseAppliesTo } from "./compliance.js";
 import { coursesAssigned, trainingRegistered } from "./events.js";
@@ -70,6 +70,24 @@ function dueDates(
   }
   const waiting = course.requiresSession && trainedAt === null;
   return { dueDays, expiresAt: waiting ? null : deadline(trainedAt ?? now, dueDays, now) };
+}
+
+/**
+ * Fecha límite con la que quedaría alguien si se le registra la capacitación. Null: no se le mueve
+ * la que tiene, o el curso no lleva plazo. Son las mismas reglas que applyAssignments y registerTraining.
+ */
+export function dueOnceTrained(
+  course: { requiresSession: boolean; defaultDueDays: number | null },
+  current: Pick<Enrollment, "status" | "trainedAt" | "dueDays" | "completedAt" | "accreditedAt" | "accreditedUntil"> | undefined,
+  trainedAt: Date,
+  now: Date
+): Date | null {
+  if (current?.status === "ACTIVE" || current?.status === "EXPIRED") {
+    const waiting = course.requiresSession && current.trainedAt === null;
+    return waiting && current.dueDays !== null ? deadline(trainedAt, current.dueDays, now) : null;
+  }
+  const finished = current !== undefined && (current.status === "COMPLETED" || current.completedAt !== null);
+  return finished && isAccredited({ ...current, status: "COMPLETED" }, now) ? null : dueDates(course, {}, trainedAt, now).expiresAt;
 }
 
 /** Al quitar la pausa conserva su fecha límite. Si ya pasó, sus días corren desde hoy. */

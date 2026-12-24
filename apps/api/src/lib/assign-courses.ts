@@ -78,7 +78,10 @@ export function assignMessage(input: { people: string[]; published: string[]; re
     }
   } else if (published.length > 1) {
     const who = one ? people[0] : `${people.length} personas`;
-    if (given > 0) {
+    if (given > 0 && one) {
+      parts.push(`${plural(given, "curso asignado", "cursos asignados")} a ${who}.`);
+      parts.push(...(result.already > 0 ? [`${plural(result.already, "ya lo tenía", "ya los tenía")}.`] : []));
+    } else if (given > 0) {
       parts.push(`${plural(given, "asignación nueva", "asignaciones nuevas")}, de ${published.length} cursos para ${who}.`);
       parts.push(...(result.already > 0 ? [`${plural(result.already, "ya estaba hecha", "ya estaban hechas")}.`] : []));
     } else {

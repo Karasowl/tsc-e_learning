@@ -50,6 +50,8 @@ test("una tabla larga pasa de página sola", async () => {
       ])
     )
     .signatures([{ name: "Nombre de prueba", jobTitle: "Capital Humano" }]);
-  const doc = await PDFDocument.load(await sheet.save());
+  const doc = await PDFDocument.load(await sheet.save(), { updateMetadata: false });
   assert.ok(doc.getPageCount() >= 5, `salieron ${doc.getPageCount()} páginas`);
+  // Lo que se lee en las propiedades del archivo, que también le llega al cliente.
+  assert.deepEqual(new Set([doc.getAuthor(), doc.getCreator(), doc.getProducer()]), new Set(["TSC Private Security Consulting"]));
 });

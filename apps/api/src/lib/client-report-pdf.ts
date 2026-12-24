@@ -166,7 +166,7 @@ function pending(sheet: Sheet, block: NonNullable<ClientReportData["pending"]>) 
   const title = "Seguimiento";
   const onTime = onTimeText(block);
   if (count === 0) {
-    sheet.section(title).paragraph(["No hay casos por reforzar ni fuera de plazo.", onTime].filter(Boolean).join(" "));
+    sheet.section(title).paragraph(["No quedan casos de este periodo por reforzar ni fuera de plazo.", onTime].filter(Boolean).join(" "));
     return;
   }
   tableSection(sheet, {

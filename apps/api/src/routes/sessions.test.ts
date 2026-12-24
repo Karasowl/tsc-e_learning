@@ -98,33 +98,49 @@ if (app) {
     assert.deepEqual([undone.trainedAt, undone.trainedById, undone.expiresAt, undone.status], [null, null, null, "ACTIVE"]);
   });
 
-  test("la lista dice cómo va cada quien con el curso, y después de cerrarla hasta cuándo tiene", async () => {
+  test("la lista dice cómo va cada quien con el curso y con qué fecha límite queda al cerrarla", async () => {
     const teacher = await trainer("Iris Luna");
     const course = await app.course({ title: "Rondines", teacherId: teacher.id, requiresSession: true, defaultDueDays: 10 });
-    const [ana, beto, caro] = (await people(["Ana", "Beto", "Caro"])) as [TestUser, TestUser, TestUser];
-    await app.enroll(ana.id, course.id, { dueDays: 10 });
+    const all = await people(["Ana", "Beto", "Caro", "Dora", "Eva", "Fer"]);
+    const [ana, beto, , dora, eva, fer] = all as [TestUser, TestUser, TestUser, TestUser, TestUser, TestUser];
+    const own = later(24 * 15);
+    await app.enroll(ana.id, course.id, { dueDays: 20 });
     await app.enroll(beto.id, course.id, { status: "COMPLETED", completedAt: later(-100), progressPercent: 100 });
+    await app.enroll(dora.id, course.id, { status: "SUSPENDED", pauseReason: "MANUAL", dueDays: 20 });
+    await app.enroll(eva.id, course.id, { status: "COMPLETED", completedAt: later(-1000), accreditedAt: later(-1000), accreditedUntil: later(-10) });
+    await app.enroll(fer.id, course.id, { trainedAt: later(-200), expiresAt: own });
     const startsAt = later(-2);
     const as = app.as(teacher);
-    const input = { title: "Práctica", startsAt: startsAt.toISOString(), userIds: [ana.id, beto.id, caro.id] };
+    const input = { title: "Práctica", startsAt: startsAt.toISOString(), userIds: all.map((person) => person.id) };
     const session = (await as.post("/sessions", { ...input, courseId: course.id })).body as SessionDetail;
-    const trainingOf = (detail: SessionDetail) => Object.fromEntries(detail.attendances.map(({ person, training }) => [person.name, training]));
-    assert.deepEqual(trainingOf(session), {
-      Ana: { status: "WAITING_SESSION", dueAt: null },
-      Beto: { status: "COMPLETED", dueAt: null },
-      Caro: null
+    const byName = <T>(detail: SessionDetail, read: (item: SessionDetail["attendances"][number]) => T) =>
+      Object.fromEntries(detail.attendances.map((item) => [item.person.name, read(item)]));
+    assert.deepEqual(byName(session, ({ training }) => training && [training.status, training.dueAt]), {
+      Ana: ["WAITING_SESSION", null],
+      Beto: ["COMPLETED", null],
+      Caro: null,
+      Dora: ["SUSPENDED", null],
+      Eva: ["EXPIRED", null],
+      Fer: ["NOT_STARTED", own.toISOString()]
     });
+    // A quien esperaba le corren sus días. A quien empieza, retoma o renueva, los del curso.
+    const [mine, usual] = [20, 10].map((days) => endOfLocalDay(startsAt, days).toISOString());
+    const promised = byName(session, ({ dueIfAttends }) => dueIfAttends);
+    assert.deepEqual(promised, { Ana: mine, Beto: null, Caro: usual, Dora: usual, Eva: usual, Fer: null });
 
-    await as.put(`/sessions/${session.id}/attendance`, { items: [ana, beto, caro].map((person) => mark(person, true)) });
-    const dueAt = endOfLocalDay(startsAt, 10).toISOString();
-    assert.deepEqual(trainingOf((await as.post(`/sessions/${session.id}/close`)).body), {
-      Ana: { status: "NOT_STARTED", dueAt },
-      Beto: { status: "COMPLETED", dueAt: null },
-      Caro: { status: "NOT_STARTED", dueAt }
+    await as.put(`/sessions/${session.id}/attendance`, { items: all.map((person) => mark(person, true)) });
+    const closed = byName((await as.post(`/sessions/${session.id}/close`)).body, ({ training }) => training && [training.status, training.dueAt]);
+    assert.deepEqual(closed, {
+      Ana: ["NOT_STARTED", promised.Ana],
+      Beto: ["COMPLETED", null],
+      Caro: ["NOT_STARTED", promised.Caro],
+      Dora: ["NOT_STARTED", promised.Dora],
+      Eva: ["NOT_STARTED", promised.Eva],
+      Fer: ["NOT_STARTED", own.toISOString()]
     });
     // Sin curso no hay nada que contar.
-    const plain = (await as.post("/sessions", { ...input, title: "Plática" })).body as SessionDetail;
-    assert.deepEqual(trainingOf(plain), { Ana: null, Beto: null, Caro: null });
+    const plain = (await as.post("/sessions", { ...input, title: "Plática", userIds: [ana.id] })).body as SessionDetail;
+    assert.deepEqual(byName(plain, ({ training, dueIfAttends }) => [training, dueIfAttends]), { Ana: [null, null] });
   });
 
   test("cada quien ve y cambia las sesiones que le tocan", async () => {

@@ -175,6 +175,7 @@ export const toneColor = (tone: TrafficLight | undefined): RGB =>
 // ---------------------------------------------------------------------------
 // Documentos de varias páginas
 // ---------------------------------------------------------------------------
+const TSC = "TSC Private Security Consulting";
 const MARGIN = 46;
 const BOTTOM = 58;
 const LEADING = 1.35;
@@ -206,7 +207,9 @@ export class Sheet {
     const doc = await PDFDocument.create();
     const fonts = await embedFonts(doc, ["regular", "semibold", "bold", "display", "mono"]);
     doc.setTitle(input.title);
-    doc.setAuthor("TSC Private Security Consulting");
+    doc.setAuthor(TSC);
+    doc.setCreator(TSC);
+    doc.setProducer(TSC);
     doc.setLanguage("es-MX");
     const sheet = new Sheet(doc, fonts, input, input.landscape ? [792, 612] : [612, 792]);
     await sheet.cover(input);

@@ -28,7 +28,7 @@ export const rolesOf = (person: { roles: Array<{ role: Role }> }): Role[] => sor
 export const nameField = z
   .string()
   .trim()
-  .min(2)
+  .min(2, "Escribe el nombre completo.")
   .max(120)
   .regex(/\p{L}.*\p{L}/u, "Escribe el nombre con letras.")
   .transform((value) => value.replace(/\s+/g, " "));

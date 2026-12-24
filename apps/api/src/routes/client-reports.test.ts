@@ -100,7 +100,7 @@ if (app) {
     assert.deepEqual(data.summary?.compliance, { assigned: 7, accredited: 3, percent: 42, light: "RED" });
     assert.equal(data.summary?.certificates, 3);
     assert.equal(data.summary?.hours, 4.5);
-    assert.match(data.summary!.verdict, /^Requiere un plan formal de capacitación\. El 42 % .* El nivel que buscamos es 90 % o más\.$/);
+    assert.match(data.summary!.verdict, /^Requiere un plan formal de capacitación\. El 42% .* El nivel que buscamos es 90% o más\.$/);
     assert.deepEqual(data.people?.[0], {
       name: "Ana López",
       jobTitle: "Jefe de turno",
@@ -132,7 +132,7 @@ if (app) {
     assert.match(data.scopeNote, /^Este reporte abarca a 6 colaboradores de Torre Norte y 2 cursos, del .+\. Cuenta también a quien salió en ese tiempo y toma como acreditado lo que estaba vigente el .+\.$/);
     // Nadie presentó exámenes en esas fechas: el apartado se quita y se le avisa a quien lo prepara.
     assert.equal(data.topics, null);
-    for (const expected of [/en rojo, con 42 %/, /constancia está revocada/, /seguimiento sin fecha/, /Curso que llegó después/, /nadie presentó exámenes/]) {
+    for (const expected of [/en rojo, con 42%/, /constancia está revocada/, /seguimiento sin fecha/, /Curso que llegó después/, /nadie presentó exámenes/]) {
       assert.ok(data.warnings.some((text) => expected.test(text)), `falta el aviso ${String(expected)}: ${data.warnings.join(" | ")}`);
     }
 
@@ -175,7 +175,7 @@ if (app) {
     assert.deepEqual(sheets.get("Constancias")?.map((row) => row[2]), ["Folio", "TSC-ANA-1", "TSC-ANA-2", "TSC-ELSA"]);
     const read = pdfText(pdf!);
     if (read !== null) {
-      for (const expected of ["Corporativo Altavista", "Ana López", "TSC-ANA-1", "Refuerzo programado", "Por definir", "42 %", "/verificar"]) {
+      for (const expected of ["Corporativo Altavista", "Ana López", "TSC-ANA-1", "Refuerzo programado", "Por definir", "42%", "/verificar"]) {
         assert.ok(read.includes(expected), `el PDF no dice ${expected}`);
       }
     }
@@ -275,7 +275,7 @@ if (app) {
     const { data, message } = report as ClientReportDetail;
     assert.deepEqual(data.pending, { count: 0, items: [], onTime: { people: 1, courses: 2 } });
     assert.match(without.data.summary!.verdict, /^Requiere un plan formal/);
-    assert.match(data.summary!.verdict, /^Con plan de trabajo\. El 33 % /);
+    assert.match(data.summary!.verdict, /^Con plan de trabajo\. El 33% /);
     const asksForPlan = (warnings: string[]) => warnings.some((text) => /Escribe el plan de trabajo/.test(text));
     assert.deepEqual([asksForPlan(without.data.warnings), asksForPlan(data.warnings)], [true, false]);
     // Sin constancias en el periodo no se presume un cero.
@@ -286,7 +286,7 @@ if (app) {
     assert.match(JSON.stringify(sheets.get("Reporte")), /Plan de trabajo.*Fresia termina.*1 colaborador está terminando 2 cursos dentro de su plazo/);
     const read = pdfText(await app.as(admin).get(`/client-reports/${report.id}/file.pdf`));
     if (read !== null) {
-      for (const expected of ["Plan de trabajo", "La sesión en sitio es el sábado", "No hay casos por reforzar ni fuera de plazo", "está terminando 2 cursos"]) {
+      for (const expected of ["Plan de trabajo", "La sesión en sitio es el sábado", "No quedan casos de este periodo por reforzar ni fuera de plazo", "está terminando 2 cursos"]) {
         assert.ok(read.includes(expected), `el PDF no dice ${expected}`);
       }
       assert.doesNotMatch(read, /Capacitación en sitio|Constancias emitidas|Horas de capacitación/);
@@ -297,7 +297,7 @@ if (app) {
     const admin = await app.user({ roles: ["ADMIN"] });
     const title = "Atención a emergencias médicas y primeros auxilios para el personal de vigilancia que cuida accesos ".repeat(2).slice(0, 160).trim();
     const course = await app.course({ title, publishedAt: at(-200) });
-    const gate = await site({ name: "Caseta Poniente", courses: [course] });
+    const gate = await site({ name: "Caseta Poniente", clientName: "Residencial Poniente", courses: [course] });
     const ana = await app.user({ name: "Ana Larga" });
     await place(ana, gate.id);
     await accredit(ana, course, { on: -20, score: 87.5, folio: "TSC-LARGA" });
@@ -305,7 +305,7 @@ if (app) {
     const { body } = await app.as(admin).post("/client-reports", { serviceId: gate.id, title: "Avance", ...period, options });
     const read = pdfText(await app.as(admin).get(`/client-reports/${body.id}/file.pdf`));
     if (read !== null) {
-      assert.match(read, /87\.5 %/);
+      assert.match(read, /87\.5%/);
     }
   });
 
@@ -350,10 +350,10 @@ if (app) {
       return { report: report as ClientReportDetail, sheets, pdf, all: { datos: JSON.stringify(report), pdf, excel: JSON.stringify([...sheets]) } };
     };
 
-    // Qué busca cada opción. Las tres cuentan 2 de 6: 33 % en total, 66 % y 0 % por curso.
+    // Qué busca cada opción. Las tres cuentan 2 de 6: 33% en total, 66% y 0% por curso.
     const marks: Array<[Partial<ClientReportOptions>, RegExp]> = [
-      [{ summary: false }, /plan formal|"percent":33|0\.33|33 %|Cumplimiento: 2 de 6/],
-      [{ courses: false }, /"percent":66|0\.66|66 %|Consignas de la planta/],
+      [{ summary: false }, /plan formal|"percent":33|0\.33|33%|Cumplimiento: 2 de 6/],
+      [{ courses: false }, /"percent":66|0\.66|66%|Consignas de la planta/],
       [{ people: false }, /Lola|Memo|Nora|TSC-/],
       [{ scores: false }, /96\.3|0\.963|81\.5|0\.815|88\.9|0\.889/],
       [{ certificates: false }, /TSC-LOLA|TSC-NORA|\/verificar/],

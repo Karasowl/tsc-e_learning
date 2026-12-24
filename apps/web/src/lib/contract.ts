@@ -693,6 +693,8 @@ export type SessionDetail = SessionRow & {
     notes: string | null;
     /** Cómo va con el curso de la sesión. Null: no lo tiene, o la sesión no es de un curso. */
     training: { status: TrainingStatus; dueAt: IsoDate | null } | null;
+    /** Fecha límite con la que queda si asiste. Null: no se le mueve la que tiene, o el curso no lleva plazo. */
+    dueIfAttends: IsoDate | null;
   }>;
   canManage: boolean;
 };
