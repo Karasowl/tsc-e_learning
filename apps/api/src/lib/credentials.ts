@@ -9,14 +9,54 @@ import { getPrisma } from "@tsc-capacita/db";
 import { hashApplicationPassword, verifyWordPressPassword } from "@tsc-capacita/wp-compat";
 import { z } from "zod";
 import { PASSWORD_MIN } from "../contract.js";
-import { badRequest } from "./http.js";
+import { badRequest, HttpError } from "./http.js";
 import type { Account, Identity } from "./identity.js";
-import { AttemptLimiter } from "./limits.js";
+import { AttemptLimiter, networkOf } from "./limits.js";
+import { oneByOne } from "./one-by-one.js";
+import { normalizePhone } from "./text.js";
 
 const MINUTE = 60_000;
 const byAccountAndAddress = new AttemptLimiter(8, 15 * MINUTE);
 const byAccount = new AttemptLimiter(100, 60 * MINUTE);
 const byAddress = new AttemptLimiter(100, 15 * MINUTE);
+
+/** Donde ya entró bien cada cuenta. Ahí, quien gaste intentos a propósito no la deja fuera. */
+const knownPlaces = new Set<string>();
+const MAX_KNOWN = 10_000;
+
+function rememberPlace(place: string): void {
+  knownPlaces.delete(place);
+  knownPlaces.add(place);
+  if (knownPlaces.size > MAX_KNOWN) {
+    knownPlaces.delete(knownPlaces.values().next().value!);
+  }
+}
+
+/** Una sala llena de guardias entra desde una sola red. Los últimos esperan menos de lo que aguanta la app. */
+const MAX_WAITING = 40;
+const lines = new Map<string, { run: ReturnType<typeof oneByOne>; waiting: number }>();
+
+function assertRoom(network: string): void {
+  if ((lines.get(network)?.waiting ?? 0) >= MAX_WAITING) {
+    throw new HttpError(429, "Hay muchas personas entrando al mismo tiempo. Espera unos segundos y vuelve a probar.", { code: "TOO_MANY" });
+  }
+}
+
+/** Cifrar y comparar cuesta mucho: cada red hace su propia fila, y una ráfaga solo hace esperar a la suya. */
+async function inLine<T>(network: string, work: () => Promise<T>): Promise<T> {
+  assertRoom(network);
+  const line = lines.get(network) ?? { run: oneByOne(), waiting: 0 };
+  lines.set(network, line);
+  line.waiting += 1;
+  try {
+    return await line.run(work);
+  } finally {
+    line.waiting -= 1;
+    if (line.waiting === 0) {
+      lines.delete(network);
+    }
+  }
+}
 
 /** Tiene la forma y el costo de una de verdad, pero no es la de nadie. */
 const NOBODYS_PASSWORD = `$2b$12$${".".repeat(53)}`;
@@ -39,50 +79,65 @@ export async function checkPassword(input: {
   identifier: string;
   password: string;
   ip: string;
+  /** Ya tiene la sesión abierta y solo confirma que es su cuenta. */
+  signedIn?: boolean;
 }): Promise<boolean> {
-  const { account, password, ip } = input;
-  // Con la versión de sus accesos, una contraseña nueva empieza sin fallos anteriores.
-  const who = account ? `${account.id}:${account.tokenVersion}` : input.identifier.trim().toLowerCase();
-  const place = `${who}|${ip}`;
+  const { account, password } = input;
+  const network = networkOf(input.ip);
+  // Con la versión de sus accesos, una contraseña nueva empieza sin fallos anteriores. Sin cuenta, un
+  // celular cuenta igual como lo escriba, para que el tope no diga cuáles están registrados.
+  const who = account
+    ? `${account.id}:${account.tokenVersion}`
+    : (normalizePhone(input.identifier) ?? input.identifier.trim().toLowerCase());
+  const place = `${who}|${network}`;
+  const known = `${account?.id}|${network}`;
   byAccountAndAddress.assertAllowed(place);
-  byAccount.assertAllowed(who);
-  byAddress.assertAllowed(ip);
+  if (!input.signedIn && !knownPlaces.has(known)) {
+    byAccount.assertAllowed(who);
+    byAddress.assertAllowed(network);
+  }
+  assertRoom(network);
   // Se cuenta antes de comparar. Si no, muchos intentos al mismo tiempo pasarían todos.
   byAccountAndAddress.fail(place);
   byAccount.fail(who);
+  byAddress.fail(network);
 
   const stored = account?.passwordHash ?? account?.legacyPasswordHash ?? NOBODYS_PASSWORD;
-  const result = await verifyWordPressPassword(password, stored);
-  if (!result.ok) {
-    byAddress.fail(ip);
-    if (result.needsRehash || result.algorithm === "unsupported") {
+  const { ok, renewed } = await inLine(network, async () => {
+    const result = await verifyWordPressPassword(password, stored);
+    if (!result.ok && (result.needsRehash || result.algorithm === "unsupported")) {
       // Las de antes se comparan más rápido y eso delataría la cuenta.
       await verifyWordPressPassword(password, NOBODYS_PASSWORD);
     }
+    return { ok: result.ok, renewed: result.ok && result.needsRehash ? await hashApplicationPassword(password) : null };
+  });
+  if (!ok) {
     return false;
   }
   byAccountAndAddress.clear(place);
   byAccount.clear(who);
-  if (account && result.needsRehash) {
+  byAddress.forgive(network);
+  rememberPlace(known);
+  if (account && renewed) {
     // Solo si sigue siendo la misma: alguien pudo cambiarla mientras tanto.
     await getPrisma().user.updateMany({
       where: { id: account.id, passwordHash: account.passwordHash, legacyPasswordHash: account.legacyPasswordHash },
-      data: { passwordHash: await hashApplicationPassword(password), legacyPasswordHash: null, legacyPasswordAlgo: null }
+      data: { passwordHash: renewed, legacyPasswordHash: null, legacyPasswordAlgo: null }
     });
   }
   return true;
 }
 
 /** Es la misma que ya tenía. No cuenta como intento: quien pregunta ya demostró quién es. */
-export async function isCurrentPassword(account: Account, password: string): Promise<boolean> {
+export async function isCurrentPassword(account: Account, password: string, ip: string): Promise<boolean> {
   const stored = account.passwordHash ?? account.legacyPasswordHash;
-  return stored !== null && (await verifyWordPressPassword(password, stored)).ok;
+  return stored !== null && (await inLine(networkOf(ip), () => verifyWordPressPassword(password, stored))).ok;
 }
 
 /** Lo que cambia en la cuenta al ponerle otra contraseña. Cierra las sesiones abiertas. */
-export async function passwordChange(password: string) {
+export async function passwordChange(password: string, ip: string) {
   return {
-    passwordHash: await hashApplicationPassword(password),
+    passwordHash: await inLine(networkOf(ip), () => hashApplicationPassword(password)),
     legacyPasswordHash: null,
     legacyPasswordAlgo: null,
     tokenVersion: { increment: 1 }

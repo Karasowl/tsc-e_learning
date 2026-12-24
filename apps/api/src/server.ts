@@ -8,6 +8,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { sessionUserId } from "./lib/auth.js";
 import { setConfig, type AppConfig } from "./lib/config.js";
 import { registerErrorHandling } from "./lib/http.js";
+import { networkOf } from "./lib/limits.js";
 import { registerAccountRoutes } from "./routes/account.js";
 import { registerAnnouncementRoutes } from "./routes/announcements.js";
 import { registerAssetRoutes } from "./routes/assets.js";
@@ -78,12 +79,12 @@ const AREAS: Array<(server: FastifyInstance) => Promise<void>> = [
 
 /**
  * De la dirección se anota qué se pidió y no con qué datos: ahí van la llave de un enlace y el
- * nombre o el celular de quien alguien buscó.
+ * nombre o el celular de quien alguien buscó. Las llaves son lo único que trae 40 letras seguidas.
  */
 export function loggedUrl(url: string): string {
   const [address = "", query = ""] = url.split("?", 2);
   const names = [...new URLSearchParams(query).keys()].join("&");
-  return address.replace(/(\/auth\/invitation\/)[^/]+/, "$1[oculto]") + (names && `?${names}`);
+  return address.replace(/[\w-]{40,}/g, "[oculto]") + (names && `?${names}`);
 }
 
 const loggedRequest = (request: { method: string; url: string; ip: string }) => ({
@@ -168,7 +169,7 @@ export async function buildServer(
   await server.register(rateLimit, {
     max: config.rateLimitMax,
     timeWindow: "1 minute",
-    keyGenerator: (request) => sessionUserId(request) ?? request.ip,
+    keyGenerator: (request) => sessionUserId(request) ?? networkOf(request.ip),
     allowList: hasOwnPace
   });
 

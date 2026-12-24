@@ -9,7 +9,7 @@ import type { Db } from "./notify.js";
 import { assertCanGive } from "./scope.js";
 import { plural } from "./text.js";
 import { endOfLocalDay, formatLongDate, startOfLocalDay } from "./time.js";
-import { assertNotCancelled, changeSession, sessionName, type SessionChange, type SessionData } from "./training-sessions.js";
+import { assertNotCancelled, assertNotListed, changeSession, sessionName, type SessionChange, type SessionData } from "./training-sessions.js";
 
 function assertStarted(session: SessionData, now: Date): void {
   if (startOfLocalDay(session.startsAt) > now) {
@@ -54,10 +54,12 @@ async function giveTo(tx: Db, auth: AuthContext, session: SessionData, userIds: 
       "COURSE_NOT_PUBLISHED"
     );
   }
-  const active = await tx.user.findMany({ where: { id: { in: userIds }, ...activeCollaborators }, select: { id: true } });
+  const trainedById = session.instructorId ?? trainerFor(auth, course);
+  // Nadie se capacita a sí mismo: firmaría su propia constancia.
+  const active = await tx.user.findMany({ where: { id: { in: userIds, not: trainedById }, ...activeCollaborators }, select: { id: true } });
   await giveTraining(tx, {
     userIds: active.map((person) => person.id),
-    courses: [{ id: course.id, trainedById: session.instructorId ?? trainerFor(auth, course) }],
+    courses: [{ id: course.id, trainedById }],
     trainedAt: startsAt > now ? now : startsAt,
     actorId: auth.userId,
     now
@@ -106,6 +108,7 @@ export function takeAttendance(auth: AuthContext, id: string, marks: AttendanceI
     }
     const before = new Map(session.attendances.map((item) => [item.userId, item]));
     const late = await findCollaborators(marks.map((mark) => mark.userId).filter((userId) => !before.has(userId)), tx);
+    assertNotListed(session.instructorId, late);
     await assertCanJoin(tx, auth, session, late.map((person) => person.id));
 
     const news = [...new Map(marks.map((mark) => [mark.userId, mark])).values()].flatMap((mark) => {
@@ -121,11 +124,12 @@ export function takeAttendance(auth: AuthContext, id: string, marks: AttendanceI
       return null;
     }
     const userIds = news.map((item) => item.data.userId);
+    const present = news.filter((item) => item.data.attended && !item.old?.attended).map((item) => item.data.userId);
     await tx.trainingAttendance.deleteMany({ where: { sessionId: id, userId: { in: userIds } } });
     await tx.trainingAttendance.createMany({ data: news.map((item) => item.data) });
     if (closed) {
       const idsOf = (items: typeof news) => items.map((item) => item.data.userId);
-      await giveTo(tx, auth, session, idsOf(news.filter((item) => item.data.attended && !item.old?.attended)), now);
+      await giveTo(tx, auth, session, present, now);
       await takeBack(tx, session, idsOf(news.filter((item) => !item.data.attended && item.old?.attended)));
     }
 

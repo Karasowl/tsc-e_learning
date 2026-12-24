@@ -1,6 +1,7 @@
 /** Suspender, reactivar, cambiar roles y permisos o borrar una cuenta, sin dejar la plataforma sin quien la administre. */
 import type { Permission, Role } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
+import type { AccessClosed } from "../contract.js";
 import { closeAccess } from "./access-links.js";
 import { syncPeople } from "./assignments.js";
 import type { AuthContext } from "./auth.js";
@@ -26,6 +27,7 @@ async function lockedAccount(tx: Db, id: string) {
       status: true,
       passwordHash: true,
       legacyPasswordHash: true,
+      mustChangePassword: true,
       lastLoginAt: true,
       permissions: true,
       permissionsSetAt: true,
@@ -33,6 +35,27 @@ async function lockedAccount(tx: Db, id: string) {
     }
   });
   return { ...account, roles: rolesOf(account) };
+}
+
+/**
+ * Al darle más poder, lo que ya abría su cuenta deja de servir: sesiones, enlaces y contraseña
+ * temporal. Quien la dio de alta pudo quedarse con alguno y entraría como ella. Solo vale el enlace
+ * que sacó quien hace el cambio, y con la contraseña que la persona eligió vuelve a entrar. Regresa
+ * si se quedó sin con qué entrar.
+ */
+async function closeForMorePower(tx: Db, id: string, account: Awaited<ReturnType<typeof lockedAccount>>, { auth, now }: Options): Promise<boolean> {
+  const temporary = account.mustChangePassword && {
+    passwordHash: null,
+    legacyPasswordHash: null,
+    legacyPasswordAlgo: null,
+    mustChangePassword: false,
+    // Quien nunca entró vuelve a esperar su enlace.
+    ...(account.status === "ACTIVE" && !account.lastLoginAt ? { status: "INVITED" as const } : {})
+  };
+  await closeAccess(tx, id, now, auth.userId);
+  await tx.user.update({ where: { id }, data: { ...temporary, tokenVersion: { increment: 1 } } });
+  const locked = account.status === "INVITED" || (account.status === "ACTIVE" && account.mustChangePassword);
+  return locked && (await tx.invitationToken.count({ where: { userId: id, usedAt: null, expiresAt: { gt: now } } })) === 0;
 }
 
 async function assertAnotherSuperadmin(tx: Db, id: string): Promise<void> {
@@ -87,16 +110,17 @@ export function reactivate(id: string, { auth, now }: Options): Promise<boolean>
   });
 }
 
-/** Deja exactamente esos roles. Regresa cuáles se agregaron y cuáles se quitaron. */
-export function setRoles(id: string, wanted: Role[], { auth, now }: Options): Promise<{ added: Role[]; removed: Role[] }> {
+/** Deja exactamente esos roles. Regresa cuáles se agregaron, cuáles se quitaron y si necesita un enlace para entrar. */
+export function setRoles(id: string, wanted: Role[], { auth, now }: Options): Promise<{ added: Role[]; removed: Role[] } & AccessClosed> {
   return transaction(async (tx) => {
     await takeTurn(tx);
-    const { roles: current } = await lockedAccount(tx, id);
+    const account = await lockedAccount(tx, id);
+    const { roles: current } = account;
     const roles = sortRoles(wanted);
     const added = roles.filter((role) => !current.includes(role));
     const removed = current.filter((role) => !roles.includes(role));
     if (added.length === 0 && removed.length === 0) {
-      return { added, removed };
+      return { added, removed, needsLink: false };
     }
     assertRolesAllowed([...added, ...removed], changeableRoles(auth, { id, roles: current }));
     if (removed.includes("SUPERADMIN")) {
@@ -109,20 +133,21 @@ export function setRoles(id: string, wanted: Role[], { auth, now }: Options): Pr
       // Con un cargo nuevo empieza con los permisos de costumbre, no con los que le ajustaron en otro.
       await tx.user.update({ where: { id }, data: startingPermissions(auth, roles) });
     }
+    const needsLink = added.some((role) => role !== "STUDENT") && (await closeForMorePower(tx, id, account, { auth, now }));
     await syncPeople(tx, { userIds: [id], actorId: auth.userId, now });
-    return { added, removed };
+    return { added, removed, needsLink };
   });
 }
 
 /**
  * Guarda lo que puede hacer alguien del personal. Con null regresa a los permisos de costumbre
- * de su rol. Dice cuáles tenía y cuáles quedan.
+ * de su rol. Dice cuáles tenía, cuáles quedan y si necesita un enlace para entrar.
  */
 export function setPermissions(
   id: string,
   requested: Permission[] | null,
-  auth: AuthContext
-): Promise<{ before: Permission[]; after: Permission[] }> {
+  { auth, now }: Options
+): Promise<{ before: Permission[]; after: Permission[] } & AccessClosed> {
   return transaction(async (tx) => {
     const account = await lockedAccount(tx, id);
     const usual = defaultPermissions(account.roles);
@@ -136,9 +161,10 @@ export function setPermissions(
       await tx.user.update({ where: { id }, data: { permissions: [], permissionsSetAt: null, permissionsSetById: null } });
     } else if (after.join() !== before.join()) {
       // Guardar lo mismo no los vuelve ajustados a mano.
-      await tx.user.update({ where: { id }, data: { permissions: after, permissionsSetAt: new Date(), permissionsSetById: auth.userId } });
+      await tx.user.update({ where: { id }, data: { permissions: after, permissionsSetAt: now, permissionsSetById: auth.userId } });
     }
-    return { before, after };
+    const more = after.some((permission) => !before.includes(permission));
+    return { before, after, needsLink: more && (await closeForMorePower(tx, id, account, { auth, now })) };
   });
 }
 

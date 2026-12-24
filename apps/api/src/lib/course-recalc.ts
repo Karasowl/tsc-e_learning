@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Prisma } from "@prisma/client";
 import { refreshCourse } from "./completion.js";
 import { transaction, type Db } from "./notify.js";
+import { reopenReinforcements } from "./reinforcement.js";
 
 /** De esto depende quién ya terminó. El examen archivado cuenta porque se lleva sus refuerzos. */
 const needsSelect = {
@@ -64,5 +65,6 @@ async function recalculate(tx: Db, input: { courseId: string; now: Date; after?:
       data: { reinforcementPending: false }
     });
   }
+  await reopenReinforcements(tx, { courseId });
   return next;
 }

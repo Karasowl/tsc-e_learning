@@ -38,6 +38,7 @@ export async function refreshProgress(
         select: {
           title: true,
           kind: true,
+          teacherId: true,
           requiresSession: true,
           certificateEnabled: true,
           certificateValidityMonths: true,
@@ -121,7 +122,9 @@ export async function refreshProgress(
     return { progressPercent: 100, completedAt: input.now, newlyCompleted: false, certificate: null, xpDelta: 0 };
   }
 
-  const issued = enrollment.course.certificateEnabled
+  // La de quien imparte no sale sola, porque la firmaría esa misma persona: queda por emitir y la revisa alguien más.
+  const signsOwn = (enrollment.trainedById ?? enrollment.course.teacherId) === input.userId;
+  const issued = enrollment.course.certificateEnabled && !signsOwn
     ? await issueCertificate(tx, { userId: input.userId, courseId: input.courseId, issuedById: null, now: input.now })
     : null;
   const certificate = issued && issued.outcome !== "REVOKED_BEFORE" ? issued.certificate : null;

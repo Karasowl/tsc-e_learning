@@ -2,7 +2,7 @@
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { AccessLink, ExternalCertificate, Ok } from "../contract.js";
+import type { AccessClosed, AccessLink, ExternalCertificate, Ok } from "../contract.js";
 import { accessLink, closeAccess, createLinks, LINK_LIFETIME, lockPeople, trySendLink } from "../lib/access-links.js";
 import { deleteUnused, reactivate, setRoles, suspend } from "../lib/account-changes.js";
 import { assetUrl } from "../lib/asset-urls.js";
@@ -59,7 +59,7 @@ export async function registerPeopleAccessRoutes(server: FastifyInstance) {
     return { ok: true };
   });
 
-  server.put("/people/:id/roles", async (request): Promise<Ok> => {
+  server.put("/people/:id/roles", async (request): Promise<Ok & AccessClosed> => {
     const auth = await authorize(request, "INSTRUCTORS_MANAGE");
     const person = await visiblePerson(auth, parse(idParams, request.params).id);
     if (person.id === auth.userId) {
@@ -69,7 +69,7 @@ export async function registerPeopleAccessRoutes(server: FastifyInstance) {
       throw forbidden("Solo el superadministrador puede cambiar los roles de un administrador.");
     }
     const { roles } = parse(z.object({ roles: z.array(roleSchema).min(1).max(4) }), request.body);
-    const { added, removed } = await setRoles(person.id, roles, { auth, now: new Date() });
+    const { added, removed, needsLink } = await setRoles(person.id, roles, { auth, now: new Date() });
     const names = (list: typeof roles) => listText(list.map((role) => ROLE_LABEL[role]));
     const before = `Antes era ${names(person.roles)}.`;
     if (added.length > 0) {
@@ -78,7 +78,7 @@ export async function registerPeopleAccessRoutes(server: FastifyInstance) {
     if (removed.length > 0) {
       await log(request, auth, "USER_ROLE_REVOKED", person.id, `Le quitó a ${person.displayName} el rol de ${names(removed)}. ${before}`);
     }
-    return { ok: true };
+    return { ok: true, needsLink };
   });
 
   server.post("/people/:id/access-link", async (request): Promise<AccessLink> => {
@@ -109,7 +109,7 @@ export async function registerPeopleAccessRoutes(server: FastifyInstance) {
     const auth = await authorize(request, "PEOPLE_MANAGE");
     const person = await manageablePerson(auth, parse(idParams, request.params).id);
     const password = temporaryPassword();
-    const change = await passwordChange(password);
+    const change = await passwordChange(password, request.ip);
     await transaction(async (tx) => {
       const { count } = await tx.user.updateMany({
         where: { id: person.id, status: { not: "DISABLED" } },

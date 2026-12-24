@@ -16,7 +16,7 @@ type Account = { roles: Role[]; permissions: Permission[] };
 /** Un instructor no los puede tener, aunque alguien los guarde en su lista. */
 const ONLY_ADMIN: Permission[] = ["INSTRUCTORS_MANAGE", "CLIENTS_MANAGE", "CERTIFICATES_DESIGN", "AUDIT_VIEW"];
 
-/** Los permisos que nombra la ruta. "[A | B]" y "[A; ACCIÓN con B]" se abren con cualquiera de los dos. */
+/** Los permisos que nombra la ruta. "[A | B]" y "[A; ACCIÓN con B]" se abren con cualquiera. "[A + B]" pide los dos. */
 const named = (route: Route) => ALL_PERMISSIONS.filter((permission) => route.access.includes(permission));
 
 function allows(route: Route, { roles, permissions }: Account): boolean {
@@ -29,7 +29,8 @@ function allows(route: Route, { roles, permissions }: Account): boolean {
   }
   const asked = named(route);
   if (asked.length > 0) {
-    return asked.some((permission) => permissions.includes(permission) && (isAdmin || !ONLY_ADMIN.includes(permission)));
+    const has = (permission: Permission) => permissions.includes(permission) && (isAdmin || !ONLY_ADMIN.includes(permission));
+    return /[A-Z_]+ \+ [A-Z_]+/.test(route.access) ? asked.every(has) : asked.some(has);
   }
   return isAdmin || roles.includes("TEACHER") || !route.access.includes("[personal]");
 }

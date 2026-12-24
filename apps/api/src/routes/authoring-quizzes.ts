@@ -5,7 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AttemptReview, BulkQuestions, CourseEditor, QuizEditor, QuizStats } from "../contract.js";
 import { reviewAttempt } from "../lib/attempt-review.js";
-import { authorizeStaff, type AuthContext } from "../lib/auth.js";
+import { authorize, authorizeStaff, type AuthContext } from "../lib/auth.js";
 import { courseEditor, courseOf, editCourse } from "../lib/course-editor.js";
 import { logCourse } from "../lib/course-life.js";
 import { TITLE_MAX } from "../lib/course-structure.js";
@@ -230,7 +230,7 @@ export async function registerAuthoringQuizRoutes(server: FastifyInstance) {
   });
 
   server.get("/admin/attempts/:id", async (request): Promise<AttemptReview> => {
-    const auth = await authorizeStaff(request);
+    const auth = await authorize(request, "PEOPLE_VIEW", "TRAINING_RELEASE");
     const { id: attemptId, mine, status } = await findAttempt(auth, parse(idParams, request.params).id);
     const attempt = await getPrisma().quizAttempt.findUniqueOrThrow({
       where: { id: attemptId },

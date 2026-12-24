@@ -211,7 +211,7 @@ if (app) {
   });
 
   test("la lista combina filtros, cuenta por estado y encuentra por persona y por curso", async () => {
-    const [admin, teacher] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"], permissions: [] })];
+    const [admin, teacher] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"], permissions: ["PEOPLE_VIEW"] })];
     const [night, fire] = [await app.course({ title: "Turno nocturno", teacherId: teacher.id }), await app.course({ title: "Evacuación" })];
     const service = await app.service({ managerIds: [teacher.id] });
     const [inside, outside, gone] = [
@@ -307,6 +307,57 @@ if (app) {
     assert.deepEqual(await states(), ["SUSPENDED", "BORRADA", "SUSPENDED", "BORRADA", "SUSPENDED"]);
     assert.equal((await lastEvent()).action, "ENROLLMENT_REVOKED");
     assert.equal((await bulk(admin, "REMOVE", ids)).body.message, "No cambió nada. Lo que ya tiene avance o constancia se conserva.");
+  });
+
+  test("lo propio lo cambia otra persona, salvo en administración", async () => {
+    const teacher = await app.user({ roles: ["TEACHER", "STUDENT"] });
+    const boss = await app.user({ roles: ["ADMIN", "STUDENT"] });
+    const guard = await app.user({ name: "Ana Paz" });
+    const course = await app.course({ title: "Rondines", teacherId: teacher.id, requiresSession: true, defaultDueDays: 10 });
+    const [own, hers, chief] = [await app.enroll(teacher.id, course.id), await app.enroll(guard.id, course.id), await app.enroll(boss.id, course.id)];
+    const trainedAt = localDayKey(daysFromNow(-1));
+
+    const trained = await bulk(teacher, "MARK_TRAINED", [own.id, hers.id], { trainedAt });
+    assert.deepEqual([trained.body.updated, trained.body.skipped], [1, 1]);
+    assert.match(trained.body.message, /\. Lo tuyo lo cambia otra persona del equipo\.$/);
+    assert.equal((await enrollmentOf(teacher.id, course.id))?.trainedAt, null);
+    assert.notEqual((await enrollmentOf(guard.id, course.id))?.trainedAt, null);
+    for (const action of ["EXTEND", "PAUSE", "REMOVE", "RENEW"] as const) {
+      const { body } = await bulk(teacher, action, [own.id], { dueAt: localDayKey(daysFromNow(9)) });
+      assert.equal(body.message, "No cambió nada. Lo tuyo lo cambia otra persona del equipo.", action);
+    }
+    const given = await app.as(teacher).post("/assignments", { courseIds: [course.id], userIds: [teacher.id], trainedAt });
+    assert.deepEqual([given.status, given.body.error], [403, "Tu propia capacitación la registra otra persona del equipo."]);
+    assert.equal((await bulk(boss, "EXTEND", [chief.id], { dueAt: localDayKey(daysFromNow(9)) })).body.updated, 1);
+  });
+
+  test("las consignas de un servicio solo las ve y las da quien lo lleva", async () => {
+    const [keeper, other] = [await app.user({ roles: ["TEACHER"] }), await app.user({ roles: ["TEACHER"] })];
+    const orders = await app.course({ title: "Consignas de la torre", kind: "SITE_ORDERS" });
+    const common = await app.course({ title: "Radio" });
+    const tower = await app.service({ managerIds: [keeper.id], courseIds: [orders.id] });
+    const plant = await app.service({ managerIds: [other.id] });
+    const [inTower, inPlant] = [await app.user(), await app.user()];
+    await prisma.serviceAssignment.createMany({
+      data: [{ userId: inTower.id, serviceId: tower.id }, { userId: inPlant.id, serviceId: plant.id }]
+    });
+
+    const tries = async (user: TestUser, course: typeof orders, service: { id: string }, person: TestUser) => {
+      const api = app.as(user);
+      const options = (await api.get("/admin/courses/options?give=1")).body as Array<{ id: string }>;
+      const responses = [
+        await api.get(`/courses/${course.id}`),
+        await api.get(`/lessons/${course.lessonIds[0]}`),
+        await api.post("/assignments", { courseIds: [course.id], userIds: [person.id] }),
+        await api.put(`/services/${service.id}/courses`, { courses: [{ courseId: course.id }] }),
+        await api.post("/sessions", { title: course.title, courseId: course.id, startsAt: daysFromNow(1).toISOString(), userIds: [person.id] })
+      ];
+      return [options.some((item) => item.id === course.id), ...responses.map((response) => response.status)];
+    };
+    assert.deepEqual(await tries(other, orders, plant, inPlant), [false, 404, 404, 403, 400, 403]);
+    assert.equal(await enrollmentOf(inPlant.id, orders.id), null);
+    assert.deepEqual(await tries(other, common, plant, inPlant), [true, 200, 200, 200, 200, 201]);
+    assert.deepEqual(await tries(keeper, orders, tower, inTower), [true, 200, 200, 200, 200, 201]);
   });
 
   test("recordar llega una vez al día, y registrar la capacitación abre el plazo o acredita", async () => {

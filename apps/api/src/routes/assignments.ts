@@ -129,7 +129,7 @@ function deadlineText({ dueAt, dueDays }: AssignInput): string {
 
 export async function registerAssignmentRoutes(server: FastifyInstance) {
   server.get("/assignments", async (request): Promise<AssignmentsPage> => {
-    const auth = await authorizeStaff(request);
+    const auth = await authorize(request, "PEOPLE_VIEW", "ASSIGNMENTS_MANAGE", "TRAINING_RELEASE");
     const query = parse(listQuery, request.query);
     const now = new Date();
     return assignmentsPage(await assignmentWhere(auth, query, now), query, now);
@@ -155,7 +155,12 @@ export async function registerAssignmentRoutes(server: FastifyInstance) {
       await authorize(request, "TRAINING_RELEASE");
     }
     const trainedAt = input.trainedAt ? trainingMoment(input.trainedAt, now) : null;
-    const [courses, people] = [await findCourses(input.courseIds), await findPeople(auth, input)];
+    const [courses, found] = [await findCourses(input.courseIds), await findPeople(auth, input)];
+    // Quien capacita no se cuenta a sí mismo: su capacitación la registra otra persona.
+    const people = trainedAt && !isAdmin(auth) ? found.filter((person) => person.id !== auth.userId) : found;
+    if (people.length < found.length && people.length === 0) {
+      throw forbidden("Tu propia capacitación la registra otra persona del equipo.");
+    }
     await assertCanGive(getPrisma(), auth, courses, people.map((person) => person.id));
     if (people.length === 0) {
       throw badRequest("Ahí todavía no trabaja nadie. Agrega primero a su gente.", { serviceIds: "Todavía no tiene gente." });

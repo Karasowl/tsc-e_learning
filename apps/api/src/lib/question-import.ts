@@ -37,6 +37,7 @@ import {
 import { QUESTION_LIMITS } from "./question-options.js";
 import { inputProblem } from "./quiz-questions.js";
 import { normalizeText } from "./search.js";
+import { cutText } from "./text.js";
 
 type Draft = {
   number: number | null;
@@ -232,7 +233,7 @@ const isQuestion = (draft: Draft): boolean =>
 // ---------------------------------------------------------------------------
 
 const keyOf = (text: string): string => normalizeText(text).replace(/[ .;]+$/, "");
-const clip = (text: string, max: number): string => text.replace(/ +/g, " ").trim().slice(0, max);
+const clip = (text: string, max: number): string => cutText(text.replace(/ +/g, " ").trim(), max);
 
 /** Lo que rodea a la letra: "inciso b", "la a y la c". */
 const FILLER = ["la", "las", "el", "los", "es", "son", "y", "inciso", "incisos", "opcion", "opciones", "letra", "letras"];

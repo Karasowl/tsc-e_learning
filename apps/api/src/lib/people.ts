@@ -6,8 +6,15 @@ import type { PersonRow } from "../contract.js";
 import { can, isSuperAdmin, type AuthContext } from "./auth.js";
 import { countBy, countsOf, overdueWhere, toCompliance } from "./compliance.js";
 import { forbidden, notFound } from "./http.js";
-import { canManageAccount, defaultPermissions, grantablePermissions, grantableRoles } from "./permissions.js";
-import { personScope } from "./scope.js";
+import {
+  canManageAccount,
+  defaultPermissions,
+  effectivePermissions,
+  grantablePermissions,
+  grantableRoles,
+  type PermissionHolder
+} from "./permissions.js";
+import { managedPersonScope, personScope } from "./scope.js";
 import { getSettings } from "./settings.js";
 import { accreditedWhere, trainingStatusWhere } from "./training-status.js";
 import { activeServicesSelect, currentService, isoOrNull, personRef, personSelect } from "./views.js";
@@ -97,6 +104,8 @@ const targetSelect = {
   employeeCode: true,
   status: true,
   photoAssetId: true,
+  permissions: true,
+  permissionsSetAt: true,
   roles: { select: { role: true } }
 } satisfies Prisma.UserSelect;
 
@@ -114,11 +123,14 @@ const administers = (person: { roles: Role[] }) => person.roles.some((role) => r
 /** Por qué no puede cambiar esa cuenta. Null si sí puede. `own` es lo que se le dice si es la suya. */
 export function whyNotManage(
   auth: AuthContext,
-  person: { id: string; roles: Role[] },
+  person: { id: string } & PermissionHolder,
   own = "Tu propia cuenta se cambia desde tu perfil."
 ): string | null {
   if (canManageAccount(auth, person)) {
-    return null;
+    // Con su correo o una contraseña temporal se entra como esa persona.
+    return effectivePermissions(person).every((permission) => can(auth, permission))
+      ? null
+      : "Esta persona tiene permisos que tú no tienes. Su cuenta la cambia el superadministrador.";
   }
   if (person.id === auth.userId) {
     return own;
@@ -128,10 +140,17 @@ export function whyNotManage(
     : "Tu cuenta no tiene permiso para administrar instructores.";
 }
 
+export const NOT_YOURS = "Solo puedes cambiar la cuenta de quien diste de alta o trabaja nada más en tus servicios.";
+
+/** Es de su gente, además de poder verla. */
+export async function isManaged(auth: AuthContext, id: string): Promise<boolean> {
+  return (await getPrisma().user.count({ where: { AND: [{ id }, managedPersonScope(auth)] } })) > 0;
+}
+
 /** La persona, si quien pide además puede cambiar su cuenta. */
 export async function manageablePerson(auth: AuthContext, id: string, own?: string) {
   const person = await visiblePerson(auth, id);
-  const reason = whyNotManage(auth, person, own);
+  const reason = whyNotManage(auth, person, own) ?? ((await isManaged(auth, id)) ? null : NOT_YOURS);
   if (reason) {
     throw forbidden(reason);
   }

@@ -67,11 +67,16 @@ if (app) {
     assert.equal(rename.status, 403);
     assert.match(rename.body.error, /constancias/);
     // El formulario manda todo: el mismo nombre no es un cambio.
-    const saved = await me.put("/me", { name: "Carla Prueba", phone: "+52 (55) 6666-0000", bio: "  Turno de noche " });
+    const phone = "+52 (55) 6666-0000";
+    const saved = await me.put("/me", { name: "Carla Prueba", phone, bio: "  Turno de noche ", currentPassword: PASSWORD });
     assert.equal(saved.status, 200);
     assert.deepEqual([saved.body.phone, saved.body.bio], ["5566660000", "Turno de noche"]);
 
-    const taken = await me.put("/me", { phone: "55 4444 0000" });
+    // Al celular le mandan el enlace para recuperar el acceso: con el teléfono de otra persona abierto no se cambia.
+    assert.ok((await me.put("/me", { phone: "55 7777 1111" })).body.fields.currentPassword);
+    assert.equal((await me.put("/me", { phone: "55 6666 0000", bio: "Turno de día" })).status, 200, "el mismo celular no es un cambio");
+
+    const taken = await me.put("/me", { phone: "55 4444 0000", currentPassword: PASSWORD });
     assert.deepEqual([taken.status, taken.body.code], [409, "DUPLICATE"]);
     assert.doesNotMatch(JSON.stringify(taken.body), /Reservado/);
     assert.equal((await me.put("/me", { phone: "123" })).body.fields.phone, "Escribe el celular con sus 10 dígitos.");

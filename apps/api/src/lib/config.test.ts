@@ -50,6 +50,19 @@ describe("config · producción", () => {
     assert.throws(() => readConfig({ ...base }), /JWT_SECRET/);
   });
 
+  it("no sella constancias con el valor de ejemplo, y vacío es como no ponerlo", () => {
+    assert.throws(() => readConfig({ ...base, ...ready, SEAL_SECRET: "CHANGE-ME-otro-secreto-largo-de-ejemplo" }), /SEAL_SECRET/);
+    assert.equal(readConfig({ ...base, ...ready, SEAL_SECRET: "" }).sealSecret, ready.JWT_SECRET);
+  });
+
+  it("la sesión siempre vence", () => {
+    assert.equal(readConfig({ ...base, ...ready, JWT_EXPIRES_IN: "" }).jwtExpiresIn, "30d");
+    assert.equal(readConfig({ ...base, ...ready, JWT_EXPIRES_IN: "12h" }).jwtExpiresIn, "12h");
+    for (const wrong of ["0d", "30", "30 días", "-1d", "nunca"]) {
+      assert.throws(() => readConfig({ ...base, ...ready, JWT_EXPIRES_IN: wrong }), /JWT_EXPIRES_IN/, wrong);
+    }
+  });
+
   it("detrás del servidor intermedio usa la dirección real de cada persona, y nadie se inventa otra", async () => {
     const reader = async (env: NodeJS.ProcessEnv) => {
       const server = Fastify({ trustProxy: readConfig(env).trustProxy });

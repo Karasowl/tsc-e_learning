@@ -4,18 +4,28 @@ import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { OAuth2Client } from "google-auth-library";
 import { z } from "zod";
 import type { AccessLinkInfo, Ok, PublicInfo, Session } from "../contract.js";
-import { LINK_LIFETIME, createLinks, expireLinks, findLink, lockPeople, redeemLink, sendLink, unusableLink } from "../lib/access-links.js";
+import {
+  LINK_LIFETIME,
+  OWN_LINKS,
+  createLinks,
+  expireLinks,
+  findLink,
+  lockPeople,
+  redeemLink,
+  sendLink,
+  unusableLink
+} from "../lib/access-links.js";
 import { logAdminAction } from "../lib/audit.js";
 import { getConfig } from "../lib/config.js";
 import { assertGoodPassword, checkPassword, givenPassword, newPassword } from "../lib/credentials.js";
 import { emailEnabled } from "../lib/email.js";
 import { HttpError, notFound, parse } from "../lib/http.js";
 import { findAccount, mainIdentity, phoneField, type Account } from "../lib/identity.js";
-import { AttemptLimiter } from "../lib/limits.js";
+import { AttemptLimiter, networkOf } from "../lib/limits.js";
 import { openSession } from "../lib/me.js";
 import { transaction } from "../lib/notify.js";
 import { getSettings } from "../lib/settings.js";
-import { listText } from "../lib/text.js";
+import { listText, normalizePhone } from "../lib/text.js";
 
 const MINUTE = 60_000;
 const recoveries = new AttemptLimiter(3, 15 * MINUTE);
@@ -26,7 +36,7 @@ const loginInput = z.object({ identifier, password: givenPassword, shared: z.boo
 const googleInput = z.object({ credential: z.string().min(1).max(5000), shared: z.boolean().default(false) });
 const recoverInput = z.object({ identifier });
 const tokenParams = z.object({ token: z.string().min(1).max(100) });
-const activation = z.object({ password: newPassword, phone: phoneField });
+const activation = z.object({ password: newPassword, phone: phoneField, shared: z.boolean().default(false) });
 
 export async function registerAuthRoutes(server: FastifyInstance) {
   server.get("/public/info", async (): Promise<PublicInfo> => {
@@ -67,11 +77,12 @@ export async function registerAuthRoutes(server: FastifyInstance) {
 
   server.post("/auth/recover", async (request): Promise<Ok> => {
     const input = parse(recoverInput, request.body);
-    const who = `${input.identifier.toLowerCase()}|${request.ip}`;
+    const network = networkOf(request.ip);
+    const who = `${normalizePhone(input.identifier) ?? input.identifier.toLowerCase()}|${network}`;
     recoveries.assertAllowed(who);
-    recoveriesByAddress.assertAllowed(request.ip);
+    recoveriesByAddress.assertAllowed(network);
     recoveries.fail(who);
-    recoveriesByAddress.fail(request.ip);
+    recoveriesByAddress.fail(network);
     // Se contesta sin esperar: lo que tarde no puede decir si la cuenta existe.
     void sendRecovery(input.identifier, request.log).catch((error) =>
       request.log.error({ err: error }, "No se pudo mandar el enlace para recuperar el acceso")
@@ -98,7 +109,7 @@ export async function registerAuthRoutes(server: FastifyInstance) {
     let link = await findLink(token);
     if (link.state === "VALID") {
       assertGoodPassword(input.password, link.account, "password");
-      const opened = await redeemLink(link, { password: input.password, phone: input.phone ?? null });
+      const opened = await redeemLink(link, { password: input.password, phone: input.phone ?? null, ip: request.ip });
       if (opened) {
         const { id, displayName } = link.account;
         await logAdminAction({
@@ -110,14 +121,14 @@ export async function registerAuthRoutes(server: FastifyInstance) {
           targetId: id,
           logger: request.log
         });
-        return openSession(server, opened);
+        return openSession(server, opened, input);
       }
       link = await findLink(token);
     }
     // La cuenta sí se activó pero la respuesta no le llegó. Con la misma contraseña, entra.
     const { account, state } = link;
     if (state === "USED" && (await checkPassword({ account, identifier: token, password: input.password, ip: request.ip }))) {
-      return enter(server, account);
+      return enter(server, account, input);
     }
     throw unusableLink(state === "VALID" ? "USED" : state);
   });
@@ -192,6 +203,6 @@ async function sendRecovery(typed: string, log: FastifyBaseLogger): Promise<void
   } catch (error) {
     log.warn({ err: error, userId: id }, "No salió el correo para recuperar el acceso");
     // No llegó: que pueda pedir otro sin esperar.
-    await expireLinks(getPrisma(), [id], new Date());
+    await expireLinks(getPrisma(), [id], new Date(), OWN_LINKS);
   }
 }

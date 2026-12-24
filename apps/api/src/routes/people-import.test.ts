@@ -165,6 +165,22 @@ if (app) {
     assert.match(rows[0]!.fields.phone!, /ya es de Luis Hermano Duarte/);
   });
 
+  test("el número de empleado de una persona no puede ser el celular de otra, tampoco en el mismo archivo", async () => {
+    await app.user({ name: "Celia Dueña", phone: "5540000021" });
+    const saved = await send(admin, [
+      { name: "Uno Archivo", employeeCode: "5540000022" },
+      { name: "Dos Archivo", phone: "55 4000 0022" },
+      { name: "Tres Archivo", employeeCode: "5540000021" },
+      { name: "Cuatro Archivo", employeeCode: "5540000023", phone: "5540000023" }
+    ]);
+    assert.deepEqual(saved.rows.map((row) => row.message), [
+      "Alta nueva.",
+      "Ese celular ya viene en el renglón 1 con otro dato.",
+      "Ese número de empleado es el celular de Celia Dueña. Escribe otro.",
+      "Alta nueva."
+    ]);
+  });
+
   test("los servicios que faltan se dan de alta una vez, y solo si se pide y se puede", async () => {
     const rows: ImportRow[] = [
       { name: "Primera De Planta", phone: "5530000001", service: "Planta Ámbar" },

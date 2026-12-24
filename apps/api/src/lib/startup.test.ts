@@ -125,6 +125,20 @@ if (app) {
     assert.equal((await prisma.achievement.findUniqueOrThrow({ where: { slug: "racha-7" } })).title, "Siete días seguidos");
   });
 
+  test("sella lo que se importe después, y una constancia alterada no recupera su sello", async () => {
+    const [guard, course] = [await app.user({ name: "Hilda Nava" }), await app.course()];
+    const imported = await prisma.certificate.create({
+      data: { userId: guard.id, courseId: course.id, folio: "WP-1", verificationCode: "wp-1-a", pdfStorageKey: "" }
+    });
+    await prepareData();
+    const sealed = await prisma.certificate.findUniqueOrThrow({ where: { id: imported.id } });
+    assert.equal(sealed.seal, certificateSeal({ ...sealed, snapshot: readSnapshot(sealed.snapshot)! }));
+    // Borrarle lo que decía para que se vuelva a congelar con otro nombre no la hace buena.
+    await prisma.$executeRaw`UPDATE "Certificate" SET snapshot = NULL WHERE id = ${imported.id}`;
+    await prepareData();
+    assert.equal((await prisma.certificate.findUniqueOrThrow({ where: { id: imported.id } })).snapshot, null);
+  });
+
   test("las listas de nombres salen en orden alfabético en español", async () => {
     for (const name of ["Zoe Abarca", "Álvaro Ríos", "ñando Peña", "Nora Díaz", "Olga Mena", "ana Sáenz"]) {
       await app.user({ name });
@@ -151,8 +165,13 @@ if (app) {
   test("nombra a la primera persona superadministradora solo si no hay ninguna", async () => {
     const boss = await app.user({ roles: ["ADMIN"], email: "direccion@pruebas.local" });
     const other = await app.user({ roles: ["ADMIN"], email: "otra@pruebas.local" });
+    const guard = await app.user({ email: "guardia-con-ese-correo@pruebas.local" });
     const roles = async (id: string) => (await prisma.userRole.findMany({ where: { userId: id } })).map((row) => row.role).sort();
     const before = getConfig();
+    // Con administración ya nombrada, ponerle ese correo a la cuenta de un guardia no le da todo.
+    setConfig({ ...before, superadminEmail: "guardia-con-ese-correo@pruebas.local" });
+    await prepareData();
+    assert.deepEqual(await roles(guard.id), ["STUDENT"]);
     setConfig({ ...before, superadminEmail: "direccion@pruebas.local" });
     await prepareData();
     assert.deepEqual(await roles(boss.id), ["ADMIN", "SUPERADMIN"]);

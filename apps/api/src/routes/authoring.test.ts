@@ -326,7 +326,11 @@ if (app) {
     assert.deepEqual(refused(await hers.post(`${url}/return`, { note: "Otra cosa" })), [409, "NOT_IN_REVIEW"]);
 
     await mine.post(`${url}/request-review`);
-    const live = await hers.post(`${url}/publish`);
+    // Lo que se publica es lo que se leyó: si lo cambió mientras tanto, hay que volver a verlo.
+    const seenAt = (await editor(admin, course.id)).updatedAt;
+    assert.equal((await mine.put(`/admin/lessons/${course.lessonIds[0]}`, { body: "Otra cosa" })).status, 200);
+    assert.deepEqual(refused(await hers.post(`${url}/publish`, { seenAt })), [409, "CHANGED"]);
+    const live = await hers.post(`${url}/publish`, { seenAt: (await editor(admin, course.id)).updatedAt });
     assert.deepEqual([live.body.status, live.body.reviewNote, live.body.reviewRequestedAt], ["PUBLISHED", null, null]);
     assert.equal((await newest(author))?.[0], 'Tu curso "Radio" ya está publicado');
 
@@ -374,6 +378,12 @@ if (app) {
     assert.equal(await enrollment(guard, course.id), null);
     await api.put(url, { audience: "EVERYONE" });
     assert.equal((await enrollment(guard, course.id))?.status, "ACTIVE");
+
+    // Cuándo se evalúa a quien imparte lo decide otra persona.
+    const { surveyMode } = await editor(teacher, course.id);
+    assert.equal((await api.put(url, { surveyMode: "NEVER" })).status, 403);
+    assert.equal((await api.put(url, { surveyMode })).status, 200);
+    assert.equal((await hers.put(url, { surveyMode: "NEVER" })).body.surveyMode, "NEVER");
 
     // Quién lo imparte solo lo cambia la administración, y tiene que ser del personal.
     assert.equal((await api.put(url, { teacherId: next.id })).status, 403);

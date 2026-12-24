@@ -84,7 +84,7 @@ function people(sheet: Sheet, list: NonNullable<ClientReportData["people"]>, sev
     columns: [
       { label: "Colaborador", width: 40, cell: ({ name, jobTitle }) => ({ text: name, bold: true, ...(jobTitle ? { detail: jobTitle } : {}) }) },
       severalServices && { label: "Servicio", width: 34, cell: (person) => person.serviceName ?? "" },
-      {
+      list.some((person) => person.required !== null) && {
         label: "Cursos al día",
         width: 22,
         cell: ({ accredited, required, ready }) =>

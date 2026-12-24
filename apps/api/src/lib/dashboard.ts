@@ -71,7 +71,7 @@ export async function instructorDashboard(staff: AuthContext, now: Date): Promis
     nextSessions(auth, now),
     topicsSince(auth, now),
     recentActivity(auth),
-    instructorRatings([auth.userId])
+    instructorRatings([auth.userId], { own: true })
   ]);
   return { tasks, compliance, courses, services, reinforcements, sessions, topics, recent, survey: ratings.get(auth.userId) ?? null };
 }

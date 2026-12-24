@@ -14,6 +14,8 @@ import {
   IDENTITY_FIELDS,
   IDENTITY_LABEL,
   assertCanEnter,
+  crossed,
+  crossedFields,
   emailField,
   employeeCodeField,
   holdersOf,
@@ -26,11 +28,11 @@ import {
   type IdentityField
 } from "./identity.js";
 import type { Db } from "./notify.js";
-import { nameField, rolesOf, whyNotManage } from "./people.js";
+import { nameField, NOT_YOURS, rolesOf, whyNotManage } from "./people.js";
 import { LABEL, openAssignments, personChanges, planMove, serviceText } from "./person-changes.js";
-import { personScope } from "./scope.js";
+import { managedPersonScope, personScope } from "./scope.js";
 import { normalizeText } from "./search.js";
-import { listText } from "./text.js";
+import { listText, normalizePhone } from "./text.js";
 
 const MAX_ROWS = 500;
 
@@ -87,20 +89,24 @@ const personSelect = {
   jobTitle: true,
   hiredAt: true,
   status: true,
+  permissions: true,
+  permissionsSetAt: true,
   jobProfile: { select: { id: true, name: true } },
   roles: { select: { role: true } }
 } satisfies Prisma.UserSelect;
 
 /** Lo que ya está en la plataforma y tiene que ver con el archivo. Se lee una sola vez. */
 async function readExisting(client: Db, auth: AuthContext, rows: Cells[]) {
-  const holders = await holdersOf(client, rows.map(identityOf));
+  const identities = rows.map(identityOf);
+  const holders = await holdersOf(client, [...identities, ...identities.map(crossed)]);
   const ids = holders.map((holder) => holder.id);
-  const [people, visible, services, profiles, everyone] = await Promise.all([
+  const [people, visible, managed, services, profiles, everyone] = await Promise.all([
     client.user.findMany({
       where: { id: { in: ids } },
       select: { ...personSelect, serviceAssignments: openAssignments(auth) }
     }),
     visibleIds(client, auth, ids),
+    client.user.findMany({ where: { AND: [{ id: { in: ids } }, managedPersonScope(auth)] }, select: { id: true } }),
     client.service.findMany({
       select: {
         id: true,
@@ -134,6 +140,7 @@ async function readExisting(client: Db, auth: AuthContext, rows: Cells[]) {
     holderOf: (field: IdentityField, value: string | null) => byIdentity.get(identityKey(field, value) ?? ""),
     people: new Map(people.map((person) => [person.id, person])),
     visible,
+    managed: new Set(managed.map((person) => person.id)),
     servicesNamed: (name: string) => byName.get(normalizeText(name)) ?? [],
     profiles: new Map(profiles.map((profile) => [normalizeText(profile.name), profile])),
     names: new Map(everyone.map((person) => [normalizeText(person.displayName), person.displayName]))
@@ -223,7 +230,7 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
       const taken = takenMessage(first.field, first.holder, existing.visible);
       throw wrongFields({ [first.field]: `${taken} Si es la misma persona, corrige el nombre en su expediente.` });
     }
-    const reason = whyNotManage(auth, { id: person.id, roles: rolesOf(person) });
+    const reason = whyNotManage(auth, { ...person, roles: rolesOf(person) }) ?? (existing.managed.has(person.id) ? null : NOT_YOURS);
     if (reason) {
       throw badRequest(reason);
     }
@@ -249,6 +256,14 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
     if (repeated.length > 0) {
       throw wrongFields(Object.fromEntries(repeated));
     }
+    // El número de empleado de una persona no puede ser el celular de otra: solo una podría entrar con él.
+    for (const number of new Set([identity.phone, normalizePhone(identity.employeeCode)])) {
+      const before = number && rowBefore(`número:${number}`, row);
+      if (before) {
+        const field = number === identity.phone ? "phone" : "employeeCode";
+        throw wrongFields({ [field]: `Ese ${IDENTITY_LABEL[field]} ya viene en el renglón ${before} con otro dato.` });
+      }
+    }
   }
 
   function planRow(row: number, cells: Cells): Omit<PlannedRow, "row" | "name"> {
@@ -256,6 +271,10 @@ export async function planImport(client: Db, auth: AuthContext, input: ImportInp
     assertCanEnter(identity);
     assertNewIdentity(row, identity);
     const person = personOf(cells, identity);
+    const mixed = crossedFields(identity, existing.holderOf, { exceptId: person?.id, visible: existing.visible });
+    if (Object.keys(mixed).length > 0) {
+      throw wrongFields(mixed);
+    }
     const twice = person && rowBefore(person.id, row);
     if (twice) {
       throw badRequest(`Esa persona ya viene en el renglón ${twice}.`);

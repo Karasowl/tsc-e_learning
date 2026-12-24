@@ -28,6 +28,7 @@ type SessionPayload = {
   /** Se abrió en un teléfono compartido. */
   shared?: boolean;
   iat?: number;
+  exp?: number;
 };
 
 /** En un teléfono compartido la sesión dura un turno y no se renueva. */
@@ -179,9 +180,15 @@ export function signSession(
     : server.jwt.sign(payload);
 }
 
-/** Otra sesión del mismo tipo que la que trae, para después de cerrar las anteriores. */
+/**
+ * Otra sesión del mismo tipo que la que trae, para después de cerrar las anteriores. En un teléfono
+ * compartido termina a la misma hora: si no, bastaría pedirla de nuevo para no salir nunca.
+ */
 export function replaceSession(request: FastifyRequest, user: { id: string; tokenVersion: number }): string {
-  return signSession(request.server, user, { shared: readSession(request)?.shared === true });
+  const { shared, exp } = readSession(request) ?? {};
+  return shared && exp
+    ? request.server.jwt.sign({ sub: user.id, v: user.tokenVersion, shared: true }, { expiresIn: Math.max(1, exp - Math.floor(Date.now() / 1000)) })
+    : signSession(request.server, user);
 }
 
 /**

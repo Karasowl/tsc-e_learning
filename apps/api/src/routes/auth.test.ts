@@ -4,9 +4,12 @@ import { mock, test } from "node:test";
 import { hashApplicationPassword, hashPhpPass } from "@tsc-capacita/wp-compat";
 import { OAuth2Client } from "google-auth-library";
 import nodemailer from "nodemailer";
+import { checkPassword } from "../lib/credentials.js";
 import { startApp } from "../test/harness.js";
 
 const PASSWORD = "pato-mesa-4827";
+/** Tan larga que ni se compara: gasta el intento sin el cálculo, que tarda. */
+const QUICK_FAIL = "x".repeat(5000);
 const app = await startApp();
 if (app) {
   const { prisma } = app;
@@ -138,6 +141,45 @@ if (app) {
     assert.equal((await login("blanco@pruebas.local", PASSWORD, thief)).status, 200);
   });
 
+  test("nadie deja fuera a otra persona gastándole los intentos", async () => {
+    const guard = await app.user({ email: "molestada@pruebas.local", passwordHash });
+    const home = from();
+    assert.equal((await login("molestada@pruebas.local", PASSWORD, home)).status, 200);
+    // Desde muchos lugares se gastan todos los intentos de su cuenta.
+    const account = await prisma.user.findUniqueOrThrow({ where: { id: guard.id } });
+    for (let index = 0; index < 100; index += 1) {
+      await checkPassword({ account, identifier: "molestada@pruebas.local", password: QUICK_FAIL, ip: from().remoteAddress });
+    }
+    assert.equal((await login("molestada@pruebas.local", PASSWORD)).status, 429, "en un lugar nuevo, a esperar");
+    assert.equal((await login("molestada@pruebas.local", PASSWORD, home)).status, 200);
+    const inside = app.as(guard);
+    assert.equal((await inside.post("/me/password", { currentPassword: PASSWORD, newPassword: "otra-clave-55" })).status, 200);
+  });
+
+  test("una ráfaga de contraseñas malas no detiene a los demás", async () => {
+    await app.user({ email: "tranquila@pruebas.local", passwordHash });
+    const thief = from();
+    let pending = 15;
+    const burst = Array.from({ length: pending }, async (_, index) => {
+      assert.equal((await login(`nadie-${index}@pruebas.local`, "no-es", thief)).status, 401);
+      pending -= 1;
+    });
+    const start = performance.now();
+    assert.equal((await app.as(null).get("/health")).status, 200);
+    assert.ok(performance.now() - start < 300, "lo demás sigue contestando");
+    assert.equal((await login("tranquila@pruebas.local", PASSWORD)).status, 200);
+    assert.ok(pending > 8, `quien entra desde otro lado no hace esa fila, y quedaban ${pending}`);
+    await Promise.all(burst);
+
+    // La fila de un lugar tiene un largo: los que ya no caben se enteran en el momento.
+    const { remoteAddress: ip } = from();
+    const tries = Array.from({ length: 60 }, (_, index) =>
+      checkPassword({ account: null, identifier: `fila-${index}`, password: QUICK_FAIL, ip }).catch((error) => error.code)
+    );
+    const answers = await Promise.all(tries);
+    assert.deepEqual([answers.filter((answer) => answer === false).length, answers.filter((answer) => answer === "TOO_MANY").length], [40, 20]);
+  });
+
   test("con Google entra quien ya tiene cuenta activa con ese correo", async (context) => {
     assert.equal((await from().post("/auth/google", { credential: "x" })).status, 503);
     app.config.googleClientId = "cliente-de-prueba";
@@ -212,6 +254,22 @@ if (app) {
     assert.equal((await app.as(null).get("/auth/invitation/inventado")).status, 404);
   });
 
+  test("activar la cuenta en un teléfono compartido también dura un turno, y renovarla no lo alarga", async () => {
+    const guard = await app.user({ status: "INVITED" });
+    const url = await linkFor(guard.id);
+    const { body } = await from().post(`${url}/activate`, { password: PASSWORD, shared: true });
+    const read = (token: string) => app.server.jwt.decode<{ exp: number; iat: number; shared?: boolean }>(token)!;
+    const first = read(body.token);
+    assert.deepEqual([first.shared, (first.exp - first.iat) / 3600], [true, 12]);
+
+    // Una hora antes de que termine el turno, cambia su contraseña: sigue terminando a la misma hora.
+    const { tokenVersion } = await prisma.user.findUniqueOrThrow({ where: { id: guard.id } });
+    const token = app.server.jwt.sign({ sub: guard.id, v: tokenVersion, shared: true }, { expiresIn: "1h" });
+    const changed = await app.as({ ...guard, token }).post("/me/password", { currentPassword: PASSWORD, newPassword: "otra-clave-55" });
+    const next = read(changed.body.token);
+    assert.deepEqual([next.shared, next.exp], [true, read(token).exp]);
+  });
+
   test("un enlace vencido o de una cuenta suspendida no abre nada", async () => {
     const guard = await app.user({ status: "INVITED" });
     const old = await linkFor(guard.id, { expiresAt: new Date(Date.now() - 1000) });
@@ -248,6 +306,8 @@ if (app) {
     await app.user({ email: "invitado-r@pruebas.local", status: "INVITED" });
     await app.user({ email: "baja-r@pruebas.local", status: "DISABLED", passwordHash });
     broken = true;
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const given = (await app.as(admin).post(`/people/${guard.id}/access-link`)).body.url.split("/").at(-1);
     assert.deepEqual((await from().post("/auth/recover", { identifier: "olvido@pruebas.local" })).body, { ok: true });
     await settle();
     broken = false;
@@ -258,6 +318,8 @@ if (app) {
       await settle();
     }
     assert.deepEqual(sent.map((message) => message.to), ["olvido@pruebas.local"]);
+    // Pedirlo lo puede hacer cualquiera: el enlace que le dio el personal sigue sirviendo.
+    assert.equal((await app.as(null).get(`/auth/invitation/${given}`)).status, 200);
 
     const token = /\/recuperar\/([\w-]+)/.exec(sent[0]!.text)![1]!;
     assert.equal((await app.as(null).get(`/auth/invitation/${token}`)).body.purpose, "RECOVERY");
@@ -266,6 +328,15 @@ if (app) {
     assert.equal((await app.as(guard).get("/me")).status, 401);
     assert.equal((await login("olvido@pruebas.local", PASSWORD)).status, 401);
     assert.equal((await login("olvido@pruebas.local", "nueva-clave-33")).status, 200);
+
+    // Un celular cuenta igual como lo escriban, tenga cuenta o no.
+    const writing = from();
+    const ways = ["55 9999 1234", "5599991234", "+52 55 9999 1234", "(55) 9999-1234"];
+    const written = [];
+    for (const identifier of ways) {
+      written.push((await writing.post("/auth/recover", { identifier })).status);
+    }
+    assert.deepEqual(written, [200, 200, 200, 429]);
 
     const insisting = from();
     const tries = [1, 2, 3, 4].map(() => insisting.post("/auth/recover", { identifier: "quien-sea" }));

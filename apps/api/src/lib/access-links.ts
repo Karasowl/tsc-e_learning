@@ -34,24 +34,35 @@ export async function lockPeople(tx: Db, userIds: string[]): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ANY(${userIds}) ORDER BY id FOR NO KEY UPDATE`;
 }
 
-/** Los enlaces que ya se mandaron dejan de servir. */
-export async function expireLinks(tx: Db, userIds: string[], now: Date): Promise<void> {
+/** Los enlaces que ya se mandaron dejan de servir. Con `which`, solo esos. */
+export async function expireLinks(
+  tx: Db,
+  userIds: string[],
+  now: Date,
+  which: Pick<Prisma.InvitationTokenWhereInput, "createdById" | "OR"> = {}
+): Promise<void> {
   await tx.invitationToken.updateMany({
-    where: { userId: { in: userIds }, usedAt: null, expiresAt: { gt: now } },
+    where: { ...which, userId: { in: userIds }, usedAt: null, expiresAt: { gt: now } },
     data: { expiresAt: now }
   });
 }
 
+/** Los que la persona se pidió sola desde la entrada. */
+export const OWN_LINKS = { createdById: null } satisfies Prisma.InvitationTokenWhereInput;
+
 /**
- * Lo que abre la cuenta por fuera deja de servir: los enlaces que ya se mandaron y los avisos en
- * sus teléfonos. El que la persona siga usando se vuelve a registrar solo al abrir la app.
+ * Lo que abre la cuenta por fuera deja de servir: los enlaces que ya se mandaron, salvo los que sacó
+ * `keepFrom`, y los avisos en sus teléfonos. El que siga usando se vuelve a registrar solo al abrir la app.
  */
-export async function closeAccess(tx: Db, userId: string, now: Date): Promise<void> {
-  await expireLinks(tx, [userId], now);
+export async function closeAccess(tx: Db, userId: string, now: Date, keepFrom?: string): Promise<void> {
+  await expireLinks(tx, [userId], now, keepFrom ? { OR: [OWN_LINKS, { createdById: { not: keepFrom } }] } : {});
   await tx.pushSubscription.deleteMany({ where: { userId } });
 }
 
-/** Un enlace nuevo para cada persona. Los anteriores se vencen. */
+/**
+ * Un enlace nuevo para cada persona. Los anteriores se vencen, menos cuando ella se pide el suyo sin
+ * haber entrado: eso lo puede hacer cualquiera, y dejaría sin valer el que le mandó el personal.
+ */
 export async function createLinks(
   tx: Db,
   input: { userIds: string[]; purpose: TokenPurpose; lifetime: number; createdById: string | null; now: Date }
@@ -60,7 +71,7 @@ export async function createLinks(
   const expiresAt = new Date(now.getTime() + input.lifetime);
   const made = userIds.map((userId) => ({ userId, token: randomBytes(32).toString("base64url") }));
   await lockPeople(tx, userIds);
-  await expireLinks(tx, userIds, now);
+  await expireLinks(tx, userIds, now, createdById === null ? OWN_LINKS : {});
   await tx.invitationToken.createMany({
     data: made.map(({ userId, token }) => ({ userId, tokenHash: fingerprint(token), purpose, expiresAt, createdById, createdAt: now }))
   });
@@ -170,9 +181,9 @@ export function unusableLink(state: "USED" | "EXPIRED"): HttpError {
  */
 export async function redeemLink(
   link: FoundLink,
-  input: { password: string; phone: string | null }
+  input: { password: string; phone: string | null; ip: string }
 ): Promise<{ id: string; tokenVersion: number } | null> {
-  const change = await passwordChange(input.password);
+  const change = await passwordChange(input.password, input.ip);
   const { id: userId } = link.account;
   return transaction(async (tx) => {
     if (input.phone) {

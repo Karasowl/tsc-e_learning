@@ -272,6 +272,37 @@ if (app) {
     assert.equal((await enrollmentOf(two.id, course.id))?.trainedById, manager.id);
   });
 
+  test("quien imparte la capacitación no va en su propia lista, ni administrando", async () => {
+    const both = (name: string) => app.user({ name, roles: ["ADMIN", "STUDENT"] });
+    const [lia, noe, guard] = [await both("Lía Soto"), await both("Noé Ruiz"), await app.user({ name: "Una" })];
+    const course = await app.course({ title: "Rondines" });
+    const input = { title: "Práctica", courseId: course.id, startsAt: later(-1).toISOString(), instructorId: lia.id };
+    const as = app.as(lia);
+
+    const refused = await as.post("/sessions", { ...input, userIds: [guard.id, lia.id] });
+    assert.deepEqual([refused.status, Object.keys(refused.body.fields)], [400, ["userIds"]]);
+    assert.match(refused.body.error, /^Lía Soto imparte esta capacitación y no puede estar también en la lista\./);
+    const url = `/sessions/${(await as.post("/sessions", { ...input, userIds: [guard.id, noe.id] })).body.id}`;
+    // Tampoco después, ni llegando de última hora, ni si pasa a darla alguien de la lista sin salir de ella.
+    for (const { status } of [
+      await as.put(url, { ...input, userIds: [guard.id, noe.id, lia.id] }),
+      await as.put(`${url}/attendance`, { items: [mark(guard, true), mark(lia, true)] }),
+      await as.put(url, { ...input, instructorId: noe.id, userIds: [guard.id, noe.id] })
+    ]) {
+      assert.equal(status, 400);
+    }
+    assert.deepEqual(listOf((await as.get(url)).body), { "Noé Ruiz": [null, null], Una: [null, null] });
+
+    // Resulta que la dio Noé, y Lía estaba entre los que la tomaron.
+    await as.put(`${url}/attendance`, { items: [mark(guard, true), mark(noe, true)] });
+    const swapped = await as.put(url, { ...input, instructorId: noe.id, userIds: [guard.id, lia.id] });
+    assert.deepEqual(listOf(swapped.body), { "Lía Soto": [null, null], Una: [true, null] });
+    await as.put(`${url}/attendance`, { items: [mark(lia, true)] });
+    assert.equal((await as.post(`${url}/close`)).body.status, "DONE");
+    assert.equal((await enrollmentOf(lia.id, course.id))?.trainedById, noe.id);
+    assert.equal(await enrollmentOf(noe.id, course.id), null);
+  });
+
   test("no se cierra sin pasar lista ni con un curso sin publicar, y no queda nada a medias", async () => {
     const teacher = await trainer("Noé Ruiz");
     const draft = await app.course({ title: "Radio", teacherId: teacher.id, status: "DRAFT" });

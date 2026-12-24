@@ -19,9 +19,10 @@ import { transaction, type Db } from "./notify.js";
 import { numberLessons } from "./positions.js";
 import { optionContent, questionContent } from "./quiz-questions.js";
 import { openFile, removeFromStorage, storedSize, writeFromStream } from "./storage.js";
+import { cutText } from "./text.js";
 
 const COPY = " (copia)";
-const copyTitle = (title: string): string => `${title.slice(0, TITLE_MAX - COPY.length).trimEnd()}${COPY}`;
+const copyTitle = (title: string): string => `${cutText(title, TITLE_MAX - COPY.length).trimEnd()}${COPY}`;
 
 // ---------------------------------------------------------------------------
 // Qué se copia

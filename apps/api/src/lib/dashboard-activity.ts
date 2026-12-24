@@ -104,6 +104,9 @@ const what = { select: { id: true, title: true } } satisfies Prisma.CourseDefaul
  * constancia que sale sola al acreditar va en el mismo renglón, para no contar dos veces lo mismo.
  */
 export async function recentActivity(auth: AuthContext): Promise<ActivityItem[]> {
+  if (!can(auth, "PEOPLE_VIEW")) {
+    return [];
+  }
   const prisma = getPrisma();
   const take = RECENT_SHOWN;
   const [accredited, failed, released, issued] = await Promise.all([

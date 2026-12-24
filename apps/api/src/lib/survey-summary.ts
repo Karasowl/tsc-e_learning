@@ -4,9 +4,10 @@
  */
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
-import type { SurveyQuestion, SurveySummary } from "../contract.js";
+import type { PersonRef, SurveyQuestion, SurveySummary } from "../contract.js";
 import { groupBy } from "./client-report-facts.js";
 import { getSettings } from "./settings.js";
+import { countable } from "./survey-results.js";
 import { localDayKey } from "./time.js";
 import { topicPercent } from "./topics.js";
 import { personRef, personSelect } from "./views.js";
@@ -15,31 +16,39 @@ const MAX_COMMENTS = 100;
 
 const answeredSelect = {
   createdAt: true,
+  userId: true,
+  courseId: true,
   instructor: { select: personSelect },
   answers: { select: { questionId: true, value: true, text: true } }
 } satisfies Prisma.SurveyResponseSelect;
 type Answered = Prisma.SurveyResponseGetPayload<{ select: typeof answeredSelect }>;
 type Question = Omit<SurveyQuestion, "active">;
 
-export async function surveySummaries(where: Prisma.SurveyResponseWhereInput): Promise<SurveySummary[]> {
+/** `own`: lo está viendo quien imparte. No lleva meses ni lo que todavía delata a alguien. */
+export async function surveySummaries(where: Prisma.SurveyResponseWhereInput, { own }: { own: boolean }): Promise<SurveySummary[]> {
   const prisma = getPrisma();
   const [{ surveys }, responses, questions] = await Promise.all([
     getSettings(),
     prisma.surveyResponse.findMany({
       // Quien prefirió no contestar queda registrado, pero no es una respuesta.
       where: { AND: [where, { instructorId: { not: null }, answers: { some: {} } }] },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: answeredSelect
     }),
     prisma.surveyQuestion.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, prompt: true, kind: true } })
   ]);
   return [...groupBy(responses, (response) => response.instructor!.id).values()]
-    .map((list) => summarize(list, questions, surveys.minResponses))
+    .map((list) => {
+      const instructor = personRef(list[0]!.instructor!);
+      const { minResponses } = surveys;
+      return own
+        ? { ...summarize(instructor, countable(list, minResponses), questions, minResponses), byMonth: [] }
+        : summarize(instructor, list, questions, minResponses);
+    })
     .sort((a, b) => a.instructor.name.localeCompare(b.instructor.name, "es"));
 }
 
-function summarize(responses: Answered[], questions: Question[], minimum: number): SurveySummary {
-  const instructor = personRef(responses[0]!.instructor!);
+function summarize(instructor: PersonRef, responses: Answered[], questions: Question[], minimum: number): SurveySummary {
   if (responses.length < minimum) {
     return { instructor, responses: responses.length, hidden: true, average: null, questions: [], byMonth: [] };
   }
@@ -85,7 +94,7 @@ function questionResult(question: Question, responses: Answered[], minimum: numb
       // Por orden alfabético: así no se sabe cuál llegó primero ni cuál es de hoy.
       comments: answers
         .flatMap((answer) => answer.text ?? [])
-        .slice(0, MAX_COMMENTS)
+        .slice(-MAX_COMMENTS)
         .sort((a, b) => a.localeCompare(b, "es"))
     }
   ];

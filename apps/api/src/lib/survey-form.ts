@@ -5,13 +5,14 @@
  * Con la respuesta se guarda de quién es solo para no preguntarle de más. Ninguna pantalla,
  * reporte ni bitácora lo dice, y así tiene que seguir.
  */
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import { z } from "zod";
 import type { SurveyForm } from "../contract.js";
+import { getConfig } from "./config.js";
 import { badRequest, conflict, notFound } from "./http.js";
-import { transaction } from "./notify.js";
+import { transaction, type Db } from "./notify.js";
 import { getSettings } from "./settings.js";
 
 const DAY_MS = 86_400_000;
@@ -36,9 +37,9 @@ export const surveyInput = z.object({
 /** Si le toca y cuáles preguntas. Se decide con el intento: al recargar la pantalla sale lo mismo. */
 export async function surveyFor(
   attemptId: string,
-  now: Date
+  now: Date,
+  prisma: Db = getPrisma()
 ): Promise<{ courseId: string; instructorId: string; form: SurveyForm } | null> {
-  const prisma = getPrisma();
   const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS);
   const [{ surveys }, attempt] = await Promise.all([
     getSettings(),
@@ -56,7 +57,8 @@ export async function surveyFor(
   ]);
   const { course } = attempt.quiz;
   const { teacher } = course;
-  const digest = createHash("sha256").update(attemptId).digest();
+  // Con clave: el identificador del intento lo ve el personal, y sin ella sabría a quién se le preguntó y qué.
+  const digest = createHmac("sha256", getConfig().sealSecret).update(`encuesta:${attemptId}`).digest();
   const skipped = course.surveyMode === "NEVER" || (course.surveyMode === "SOMETIMES" && digest.readUInt32BE(0) % 2 === 1);
   const finished = attempt.status === "PASSED" || attempt.status === "FAILED";
   if (!surveys.enabled || skipped || attempt.preview || !finished || attempt.surveyResponse) {
@@ -101,13 +103,15 @@ export async function saveSurvey(userId: string, input: z.output<typeof surveyIn
   if (!survey) {
     throw conflict("Esta evaluación ya se cerró. Gracias de todos modos.", "SURVEY_CLOSED");
   }
-  const questions = await prisma.surveyQuestion.findMany({
-    where: { id: { in: input.answers.map((answer) => answer.questionId) } },
-    select: { id: true, kind: true }
-  });
-  const answers = validAnswers(new Map(questions.map((question) => [question.id, question.kind])), input.answers);
+  // Solo cuentan las que se le ofrecieron.
+  const answers = validAnswers(new Map(survey.form.questions.map((question) => [question.id, question.kind])), input.answers);
 
   await transaction(async (tx) => {
+    // Dos exámenes entregados a la vez no se saltan la espera entre una evaluación y otra.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`encuesta:${userId}`}, 0))`;
+    if (!(await surveyFor(attemptId, now, tx))) {
+      return;
+    }
     const [response] = await tx.surveyResponse.createManyAndReturn({
       data: [{ attemptId, userId, courseId: survey.courseId, instructorId: survey.instructorId, createdAt: now }],
       skipDuplicates: true,

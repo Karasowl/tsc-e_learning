@@ -26,6 +26,8 @@ export async function openReinforcement(
     attemptId: string;
     cycle: number;
     topics: TopicScore[];
+    /** Falso: reprobó con el curso en pausa o el examen retirado. Se guarda para cerrarlo cuando regrese. */
+    closes?: boolean;
     now: Date;
   }
 ): Promise<string> {
@@ -51,7 +53,8 @@ export async function openReinforcement(
       cycle: input.cycle,
       topics: input.topics,
       assigneeId,
-      createdAt: input.now
+      createdAt: input.now,
+      ...(input.closes === false ? { status: "CANCELLED", resolvedAt: input.now } : {})
     }
   });
   await updateFlag(tx, input.userId, input.courseId);
@@ -101,6 +104,37 @@ export async function cancelReinforcements(
     data: { status: "CANCELLED", resolvedAt: input.now }
   });
   await tx.enrollment.updateMany({ where: { ...where, reinforcementPending: true }, data: { reinforcementPending: false } });
+}
+
+/**
+ * El curso se retomó, o el examen se volvió a publicar: quien reprobó y a quien nadie reforzó
+ * lo encuentra cerrado, como estaba. Solo cuenta su último intento de esta vuelta, y si ya le
+ * abrieron otro después de reprobarlo.
+ */
+export async function reopenReinforcements(tx: Db, input: { courseId: string; userIds?: string[] }): Promise<void> {
+  const { courseId, userIds = null } = input;
+  const reopened = await tx.$queryRaw<Array<{ userId: string }>>`
+    UPDATE "Reinforcement" AS item SET status = 'PENDING', "resolvedAt" = NULL
+    FROM "Enrollment" AS mine, "Quiz" AS quiz, "QuizAttempt" AS attempt
+    WHERE item."courseId" = ${courseId} AND item.status = 'CANCELLED'
+      AND (${userIds}::text[] IS NULL OR item."userId" = ANY(${userIds}::text[]))
+      AND mine."userId" = item."userId" AND mine."courseId" = item."courseId" AND mine.cycle = item.cycle
+      AND mine.status IN ('ACTIVE', 'EXPIRED')
+      AND quiz.id = item."quizId" AND quiz.status = 'PUBLISHED' AND quiz."lockOnFail"
+      AND attempt.id = item."attemptId" AND attempt.status = 'FAILED'
+      AND NOT EXISTS (
+        SELECT 1 FROM "QuizAttempt" AS later
+        WHERE later."userId" = item."userId" AND later."quizId" = item."quizId" AND later.cycle = item.cycle
+          AND NOT later.preview AND later.status <> 'VOIDED' AND later."startedAt" > attempt."startedAt")
+      AND NOT EXISTS (
+        SELECT 1 FROM "Reinforcement" AS freed
+        WHERE freed."userId" = item."userId" AND freed."quizId" = item."quizId" AND freed.cycle = item.cycle
+          AND freed.status = 'RELEASED' AND freed."resolvedAt" > attempt."startedAt")
+    RETURNING item."userId"`;
+  await tx.enrollment.updateMany({
+    where: { courseId, userId: { in: reopened.map((item) => item.userId) } },
+    data: { reinforcementPending: true }
+  });
 }
 
 /** La asignación recuerda si hay algún examen cerrado, para poder filtrarla rápido. */

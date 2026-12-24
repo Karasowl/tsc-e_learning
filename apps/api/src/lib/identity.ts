@@ -125,20 +125,48 @@ export function takenMessage(field: IdentityField, holder: Holder, visible: Read
     : `Ese ${IDENTITY_LABEL[field]} ya está registrado en otra cuenta.`;
 }
 
+/**
+ * Un número de empleado que es el celular de otra persona, o al revés: con ese número entraría solo
+ * una de las dos. Regresa qué decir en cada dato.
+ */
+export function crossedFields(
+  identity: Identity,
+  find: (field: IdentityField, value: string | null) => Holder | undefined,
+  { exceptId, visible }: { exceptId?: string | undefined; visible: ReadonlySet<string> }
+): Record<string, string> {
+  const owner = (holder: Holder) => (visible.has(holder.id) ? holder.displayName : "otra cuenta");
+  const byPhone = find("phone", normalizePhone(identity.employeeCode));
+  const byCode = find("employeeCode", identity.phone);
+  return {
+    ...(byPhone && byPhone.id !== exceptId
+      ? { employeeCode: `Ese número de empleado es el celular de ${owner(byPhone)}. Escribe otro.` }
+      : {}),
+    ...(byCode && byCode.id !== exceptId ? { phone: `Ese celular es el número de empleado de ${owner(byCode)}. Escribe otro.` } : {})
+  };
+}
+
+/** Con qué buscar en la base los datos que se cruzan. */
+export const crossed = (identity: Identity): Identity => ({
+  email: null,
+  phone: normalizePhone(identity.employeeCode),
+  employeeCode: identity.phone
+});
+
 /** Lanza un 409 si algún dato ya es de otra cuenta. Se llama después de lockIdentities. */
 export async function assertIdentityFree(
   tx: Db,
   identity: Identity,
   options: { exceptId?: string; auth?: AuthContext } = {}
 ): Promise<void> {
-  const holders = (await holdersOf(tx, [identity])).filter((holder) => holder.id !== options.exceptId);
+  const holders = (await holdersOf(tx, [identity, crossed(identity)])).filter((holder) => holder.id !== options.exceptId);
   if (holders.length === 0) {
     return;
   }
   const visible = options.auth ? await visibleIds(tx, options.auth, holders.map((holder) => holder.id)) : new Set<string>();
-  const fields: Record<string, string> = {};
+  const find = (field: IdentityField, value: string | null) => holders.find((item) => holds(item, field, value));
+  const fields = crossedFields(identity, find, { visible });
   for (const field of IDENTITY_FIELDS) {
-    const holder = holders.find((item) => holds(item, field, identity[field]));
+    const holder = find(field, identity[field]);
     if (holder) {
       fields[field] = takenMessage(field, holder, visible);
     }

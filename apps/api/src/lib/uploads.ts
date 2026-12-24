@@ -38,6 +38,7 @@ import {
   storedSize,
   writeFromStream
 } from "./storage.js";
+import { cutText } from "./text.js";
 
 const STAGING = "subiendo";
 const MB = 1024 * 1024;
@@ -97,7 +98,7 @@ export function cleanFileName(name: string): string {
   const base = path.basename(name.normalize("NFC").replaceAll("\\", "/"));
   const clean = base.replace(/[\u0000-\u001f<>:"/|?*]/g, " ").replace(/\s+/g, " ").trim();
   const extension = path.extname(clean).slice(0, 12);
-  return `${(path.basename(clean, path.extname(clean)) || "archivo").slice(0, 120)}${extension}`;
+  return `${cutText(path.basename(clean, path.extname(clean)) || "archivo", 120)}${extension}`;
 }
 
 async function createAsset(

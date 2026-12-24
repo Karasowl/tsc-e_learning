@@ -11,6 +11,7 @@ import { listText, plural } from "./text.js";
 import { formatShortDate, localParts } from "./time.js";
 import {
   assertNotCancelled,
+  assertNotListed,
   changeSession,
   sessionData,
   sessionName,
@@ -44,7 +45,7 @@ async function assertCourse(tx: Db, auth: AuthContext, courseId: string | null, 
   if (!courseId) {
     return;
   }
-  const course = await tx.course.findUnique({ where: { id: courseId }, select: { teacherId: true, status: true } });
+  const course = await tx.course.findUnique({ where: { id: courseId }, select: { id: true, teacherId: true, status: true } });
   // Una sesión que ya existía puede ser de un curso que después se archivó.
   if (!course || (isNew && course.status === "ARCHIVED")) {
     throw badRequest("Ese curso ya no está disponible. Elige otro.", { courseId: "Elige otro curso." });
@@ -147,6 +148,7 @@ export async function createSession(
     await takeTurn(tx);
     await assertCourse(tx, auth, courseId, { isNew: true, userIds: people.map((person) => person.id) });
     await assertLinks(tx, auth, NO_LINKS, links);
+    assertNotListed(instructorId, people);
     assertFits(input.capacity ?? null, people.length);
 
     const twin = await tx.trainingSession.findFirst({
@@ -184,7 +186,10 @@ export async function createSession(
   });
 }
 
-/** La lista de gente reemplaza a la anterior, pero a quien ya se le pasó lista no se le borra. */
+/**
+ * La lista de gente reemplaza a la anterior, pero a quien ya se le pasó lista no se le borra. Salvo
+ * que resulte que esa persona la dio.
+ */
 export function updateSession(auth: AuthContext, id: string, { userIds, ...input }: SessionInput, now: Date): Promise<SessionChange> {
   return changeSession(auth, id, async (tx, before) => {
     assertNotCancelled(before);
@@ -193,15 +198,23 @@ export function updateSession(auth: AuthContext, id: string, { userIds, ...input
     }
     const wanted = new Set(userIds);
     const listed = new Set(before.attendances.map((item) => item.userId));
-    const removed = before.attendances.filter((item) => item.attended === null && !wanted.has(item.userId));
-    const added = await findCollaborators(userIds.filter((userId) => !listed.has(userId)), tx);
     const { courseId, ...links } = { ...before, ...input };
+    const removed = before.attendances.filter(
+      ({ userId, attended }) => !wanted.has(userId) && (attended === null || userId === links.instructorId)
+    );
+    const added = await findCollaborators(userIds.filter((userId) => !listed.has(userId)), tx);
     const isNew = courseId !== before.courseId;
     const joining = added.map((person) => person.id);
     // Con otro curso se revisa a todos los que se quedan, también a quien ya se le pasó lista.
-    const staying = [...listed].filter((userId) => !removed.some((item) => item.userId === userId));
+    const kept = before.attendances.filter((item) => !removed.includes(item));
+    const staying = kept.map((item) => item.userId);
     await assertCourse(tx, auth, courseId, { isNew, userIds: isNew ? [...staying, ...joining] : joining });
     await assertLinks(tx, auth, before, links);
+    const newTeacher = links.instructorId !== before.instructorId;
+    assertNotListed(links.instructorId, [
+      ...added,
+      ...(newTeacher ? kept.map(({ userId, user }) => ({ id: userId, displayName: user.displayName })) : [])
+    ]);
     const capacity = input.capacity === undefined ? before.capacity : input.capacity;
     // Quien llegó de última hora pudo rebasar el cupo. Eso no impide corregir otra cosa.
     if (added.length > 0 || capacity !== before.capacity) {

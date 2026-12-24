@@ -39,14 +39,17 @@ function doneText(action: AssignmentAction, rows: Target[], input: ActionInput):
 
 /** Lo que lee quien hizo el cambio. */
 export function actionMessage(action: AssignmentAction, outcome: Outcome, skipped: number, input: ActionInput): string {
-  const { done, paused } = outcome;
-  if (done.length + paused.length === 0) {
-    return `No cambió nada. ${RULES[action]}`;
-  }
-  return [
+  const { done, paused, own } = outcome;
+  const changed = [
     ...(done.length > 0 ? [doneText(action, done, input)] : []),
-    ...(paused.length > 0 ? [`${plural(paused.length, "ya tenía avance y quedó", "ya tenían avance y quedaron")} en pausa.`] : []),
-    ...(skipped > 0 ? [`${plural(skipped, "se quedó igual", "se quedaron igual")}. ${RULES[action]}`] : [])
+    ...(paused.length > 0 ? [`${plural(paused.length, "ya tenía avance y quedó", "ya tenían avance y quedaron")} en pausa.`] : [])
+  ];
+  const same = skipped - own;
+  const count = changed.length > 0 ? `${plural(same, "se quedó igual", "se quedaron igual")}. ` : "";
+  return [
+    ...(changed.length > 0 ? changed : ["No cambió nada."]),
+    ...(same > 0 ? [`${count}${RULES[action]}`] : []),
+    ...(own > 0 ? ["Lo tuyo lo cambia otra persona del equipo."] : [])
   ].join(" ");
 }
 

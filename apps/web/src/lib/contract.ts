@@ -10,7 +10,7 @@
  *  - Sin decir "público", toda ruta pide sesión: `Authorization: Bearer <token>`.
  *  - [PERMISO] es lo que hace falta además de la sesión. [personal] es cualquier
  *    instructor o administrador. Lo que cada quien ve se recorta a su alcance: el
- *    instructor, a sus cursos y servicios.
+ *    instructor, a sus cursos y servicios. [A | B] pide uno de los dos y [A + B], los dos.
  *  - Las listas largas aceptan ?page=1&pageSize=30 y regresan Page<T>.
  *  - Los errores regresan ApiError con un texto en español listo para enseñarse.
  *  - Los campos que terminan en Url y son de fotos, portadas o archivos traen una ruta
@@ -84,7 +84,7 @@ export type FileLink = { id: string; title: string; url: string; mimeType: strin
 // POST   /auth/google        {credential, shared?} público       → Session     404 NO_ACCOUNT
 // POST   /auth/recover       {identifier}     público            → Ok (siempre igual, exista o no la cuenta)
 // GET    /auth/invitation/:token              público            → AccessLinkInfo  404 NOT_FOUND · 410 USED | EXPIRED
-// POST   /auth/invitation/:token/activate     público {password, phone?} → Session
+// POST   /auth/invitation/:token/activate     público {password, phone?, shared?} → Session
 // GET    /me                                                     → Me
 // PUT    /me                 MeInput                             → Me
 // POST   /me/photo           multipart file                      → Me
@@ -142,11 +142,11 @@ export type Me = {
 };
 
 export type MeInput = {
+  /** Cambiar el celular o el correo pide la contraseña actual: con ellos se entra. */
   phone?: string | null;
-  bio?: string | null;
-  /** Cambiar el correo pide la contraseña actual. */
   email?: string | null;
   currentPassword?: string;
+  bio?: string | null;
   /** Solo con PEOPLE_MANAGE: el nombre sale en las constancias. */
   name?: string;
 };
@@ -160,11 +160,11 @@ export type MeInput = {
 //        (role: de costumbre colaboradores. ANY busca entre todas las cuentas)
 // POST   /people             PersonInput      [PEOPLE_MANAGE]    → 201 PersonCreated   409 DUPLICATE (fields)
 // GET    /people/:id                          [PEOPLE_VIEW]      → PersonFile
-// PUT    /people/:id         PersonInput      [PEOPLE_MANAGE]    → PersonFile
+// PUT    /people/:id         PersonInput      [PEOPLE_MANAGE + PEOPLE_VIEW] → PersonFile
 // GET    /people/:id/move ?serviceId&position&jobProfileId  [PEOPLE_MANAGE] → MovePreview
 //          Qué pasaría con sus cursos al cambiarlo de servicio o de puesto, sin cambiar nada. serviceId vacío: sin servicio.
 // PUT    /people/:id/status  {status}         [PEOPLE_MANAGE]    → Ok   (ACTIVE | DISABLED)
-// PUT    /people/:id/roles   {roles}          [INSTRUCTORS_MANAGE] → Ok (el rol de administración solo lo da o quita el superadministrador)
+// PUT    /people/:id/roles   {roles}          [INSTRUCTORS_MANAGE] → Ok & AccessClosed (el rol de administración solo lo da o quita el superadministrador)
 // POST   /people/:id/access-link              [PEOPLE_MANAGE]    → AccessLink (activar o recuperar)
 // POST   /people/:id/temporary-password       [PEOPLE_MANAGE]    → {password} (la cambia al entrar)
 // DELETE /people/:id                          [PEOPLE_MANAGE]    → Ok   solo si nunca entró ni tiene historia (409)
@@ -212,6 +212,12 @@ export type AccessLink = {
   whatsappUrl: string | null;
   emailSent: boolean;
 };
+
+/**
+ * Al darle un cargo o más permisos se cierran sus sesiones, y sus enlaces y su contraseña temporal
+ * dejan de servir. needsLink: se quedó sin con qué entrar, y hay que mandarle un enlace nuevo.
+ */
+export type AccessClosed = { needsLink: boolean };
 
 export type PersonCreated = { person: PersonRow; access: AccessLink; assigned: number };
 
@@ -303,7 +309,7 @@ export type ImportResult = {
 // GET    /permissions                         [personal]         → PermissionCatalog
 // GET    /staff  ?role=ADMIN|TEACHER          [INSTRUCTORS_MANAGE] → StaffRow[] (administradores solo los ve el superadministrador)
 // GET    /staff/:id                           [INSTRUCTORS_MANAGE] → StaffRow
-// PUT    /staff/:id/permissions {permissions: Permission[] | null}  [INSTRUCTORS_MANAGE] → StaffRow (null: los de costumbre)
+// PUT    /staff/:id/permissions {permissions: Permission[] | null}  [INSTRUCTORS_MANAGE] → StaffRow & AccessClosed (null: los de costumbre)
 // POST   /staff/:id/close-sessions            superadministrador → Ok
 // GET    /settings                            [personal]         → OrgSettings
 // PUT    /settings/:section  (la sección completa)  superadministrador → OrgSettings
@@ -340,8 +346,10 @@ export type StaffRow = PersonRef & {
   permissions: Permission[];
   /** Falso: tiene los permisos de costumbre de su rol. */
   customized: boolean;
-  /** Los que quien mira puede encender o apagar. Vacío: no la puede administrar. */
+  /** Los que quien mira puede encender o apagar. Vacío: no le puede ajustar ninguno. */
   grantable: Permission[];
+  /** Puede cambiar su cuenta: datos, enlace de acceso, contraseña temporal y suspenderla. */
+  manageable: boolean;
   lastLoginAt: IsoDate | null;
   courses: number;
   services: number;
@@ -511,7 +519,7 @@ export type ServiceLabel = { label: string; people: number; suggestion: ServiceR
 // ===========================================================================
 // 5. Asignaciones, refuerzos y capacitación en sitio
 // ===========================================================================
-// GET    /assignments ?search&courseId&userId&serviceId&clientId&status&due&page   [personal] → AssignmentsPage
+// GET    /assignments ?search&courseId&userId&serviceId&clientId&status&due&page   [PEOPLE_VIEW | ASSIGNMENTS_MANAGE | TRAINING_RELEASE] → AssignmentsPage
 //          due=WEEK: se les vence el plazo en 7 días. due=EXPIRING: su acreditación está por vencer.
 //          Primero quien necesita que se haga algo: fuera de plazo, por reforzar, vencidas y así hasta lo que está en pausa.
 // GET    /assignments/reach  ?courseIds&userIds&serviceIds&everyone=1   [ASSIGNMENTS_MANAGE] → AssignReach
@@ -1071,7 +1079,7 @@ export type SurveySummary = {
 // GET    /admin/courses/:id                     [personal]         → CourseEditor
 // PUT    /admin/courses/:id  CourseInput        [personal]         → CourseEditor
 // POST   /admin/courses/:id/cover multipart file  [personal] → CourseEditor
-// POST   /admin/courses/:id/publish             [COURSES_PUBLISH]  → CourseEditor (con sus exámenes)   409 INCOMPLETE (fields: lo que falta)
+// POST   /admin/courses/:id/publish {seenAt?}   [COURSES_PUBLISH]  → CourseEditor (con sus exámenes)   409 INCOMPLETE (fields: lo que falta), CHANGED (lo cambiaron después de `seenAt`, el updatedAt que se leyó)
 // POST   /admin/courses/:id/request-review {note?}  [personal] → CourseEditor
 // POST   /admin/courses/:id/return {note}       [COURSES_PUBLISH]  → CourseEditor (regresa a borrador con comentario)
 // POST   /admin/courses/:id/unpublish           [COURSES_PUBLISH]  → CourseEditor
@@ -1101,7 +1109,7 @@ export type SurveySummary = {
 // POST   /admin/quizzes/:id/bulk {text, dryRun, unfinished?}  [personal] → BulkQuestions (pegar preguntas desde un documento)
 //          Entran las completas. Con unfinished, en un borrador entran también las que falta corregir.
 // GET    /admin/quizzes/:id/stats  [personal] → QuizStats
-// GET    /admin/attempts/:id                    [personal]         → AttemptReview   409 IN_PROGRESS (no lo ha entregado)
+// GET    /admin/attempts/:id                    [PEOPLE_VIEW | TRAINING_RELEASE] → AttemptReview   409 IN_PROGRESS (no lo ha entregado)
 // POST   /assets  multipart purpose, courseId?, file               [COURSES_CREATE] → 201 UploadedFile   413 · 415
 //          purpose=cover|inline|question (imagen, queda abierta) | document (de una clase, con enlace firmado).
 //          Hasta 25 MB. Con lessonId queda de una vez como documento de esa clase.
@@ -1456,8 +1464,8 @@ export type TemplateInput = TemplateBody & { name: string };
 // ===========================================================================
 // 11. Reportes y tableros
 // ===========================================================================
-// GET    /reports/training ?search&courseId&serviceId&clientId&teacherId&status&from&to&page  [personal] → TrainingReport
-// GET    /reports/training/export.xlsx (mismos filtros)  [personal] → Excel
+// GET    /reports/training ?search&courseId&serviceId&clientId&teacherId&status&from&to&page  [PEOPLE_VIEW] → TrainingReport
+// GET    /reports/training/export.xlsx (mismos filtros)  [PEOPLE_VIEW] → Excel
 // POST   /client-reports/preview ClientReportInput  [CLIENT_REPORTS] → ClientReportData
 // POST   /client-reports     ClientReportInput      [CLIENT_REPORTS] → 201 ClientReportDetail (congela los números)
 // GET    /client-reports ?clientId&serviceId&page   [CLIENT_REPORTS] → Page<ClientReportRow>
@@ -1530,9 +1538,10 @@ export type ClientReportData = {
     name: string;
     jobTitle: string | null;
     serviceName: string | null;
-    accredited: number;
-    required: number;
-    ready: boolean;
+    /** Null si los nombres del seguimiento están apagados: dirían a quién le falta. */
+    accredited: number | null;
+    required: number | null;
+    ready: boolean | null;
     averageScore: number | null;
     certificates: Array<{ courseTitle: string; folio: string; issuedAt: IsoDate; validUntil: IsoDate | null; scorePercent: number | null }>;
   }> | null;
@@ -1665,12 +1674,12 @@ export type AuditOptions = {
 // PUT    /announcements/:id  AnnouncementInput [ANNOUNCEMENTS_PUBLISH] → AnnouncementRow
 // DELETE /announcements/:id                   [ANNOUNCEMENTS_PUBLISH] → Ok (se borra de las bandejas)
 // GET    /me/announcements                                       → AnnouncementItem[]
-// GET    /email-rules                         administración [ANNOUNCEMENTS_PUBLISH] → EmailRule[]
-// POST   /email-rules        EmailRuleInput  administración [ANNOUNCEMENTS_PUBLISH] → 201 EmailRule
-// PUT    /email-rules/:id    EmailRuleInput  administración [ANNOUNCEMENTS_PUBLISH] → EmailRule
-// DELETE /email-rules/:id                    administración [ANNOUNCEMENTS_PUBLISH] → Ok
-// GET    /email-log ?status&page              administración [ANNOUNCEMENTS_PUBLISH] → EmailLogPage
-// POST   /email-log/:id/retry                administración [ANNOUNCEMENTS_PUBLISH] → EmailLogRow
+// GET    /email-rules                         administración [ANNOUNCEMENTS_PUBLISH + PEOPLE_VIEW] → EmailRule[]
+// POST   /email-rules        EmailRuleInput  administración [ANNOUNCEMENTS_PUBLISH + PEOPLE_VIEW] → 201 EmailRule
+// PUT    /email-rules/:id    EmailRuleInput  administración [ANNOUNCEMENTS_PUBLISH + PEOPLE_VIEW] → EmailRule
+// DELETE /email-rules/:id                    administración [ANNOUNCEMENTS_PUBLISH + PEOPLE_VIEW] → Ok
+// GET    /email-log ?status&page              administración [ANNOUNCEMENTS_PUBLISH + PEOPLE_VIEW] → EmailLogPage
+// POST   /email-log/:id/retry                administración [ANNOUNCEMENTS_PUBLISH + PEOPLE_VIEW] → EmailLogRow
 
 export type NoticeKind =
   | "ENROLLMENT"

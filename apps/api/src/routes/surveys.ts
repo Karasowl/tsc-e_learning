@@ -71,21 +71,28 @@ export async function registerSurveyRoutes(server: FastifyInstance) {
 
   server.get("/surveys/summary", async (request): Promise<SurveySummary[]> => {
     const auth = await authorizeStaff(request);
-    const { instructorId, courseId, ...range } = parse(summaryQuery, request.query);
-    assertDayOrder(range);
+    const query = parse(summaryQuery, request.query);
+    assertDayOrder(query);
+    const own = !can(auth, "INSTRUCTORS_MANAGE");
+    const { instructorId, courseId } = query;
+    // Quien imparte no escoge fechas: restando unas de otras sabría qué puso una sola persona.
+    const range = own ? {} : query;
     // Por meses completos: comparando dos rangos que se llevan un día se sabría qué contestó
     // la única persona que presentó ese día.
     const createdAt = dayFilter({
       from: range.from && monthStart(range.from),
       to: range.to && new Date(monthStart(range.to, 1).getTime() - 1)
     });
-    return surveySummaries({
-      AND: [
-        can(auth, "INSTRUCTORS_MANAGE") ? {} : { instructorId: auth.userId },
-        instructorId ? { instructorId } : {},
-        courseId ? { courseId } : {},
-        createdAt ? { createdAt } : {}
-      ]
-    });
+    return surveySummaries(
+      {
+        AND: [
+          own ? { instructorId: auth.userId } : {},
+          instructorId ? { instructorId } : {},
+          courseId ? { courseId } : {},
+          createdAt ? { createdAt } : {}
+        ]
+      },
+      { own }
+    );
   });
 }

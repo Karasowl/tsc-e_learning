@@ -47,7 +47,8 @@ const openedSelect = {
   status: true,
   teacherId: true,
   publishedAt: true,
-  reviewNote: true
+  reviewNote: true,
+  updatedAt: true
 } satisfies Prisma.CourseSelect;
 export type OpenedCourse = Prisma.CourseGetPayload<{ select: typeof openedSelect }>;
 

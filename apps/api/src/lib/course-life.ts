@@ -18,9 +18,9 @@ import { HttpError, badRequest, conflict } from "./http.js";
 import { notify, staffToNotify, transaction, type Db } from "./notify.js";
 import { newExam } from "./quiz-rules.js";
 import { assetIdsIn } from "./rich-text.js";
-import { assertServiceInScope } from "./scope.js";
+import { assertCanGiveAll, assertServiceInScope } from "./scope.js";
 import { getSettings } from "./settings.js";
-import { listText, plural } from "./text.js";
+import { cutText, listText, plural } from "./text.js";
 import { removeUnusedAssets } from "./uploads.js";
 
 const STATUS_TEXT: Record<CourseStatus, string> = {
@@ -89,9 +89,12 @@ async function serviceFor(auth: AuthContext, serviceId: string | undefined) {
 export async function createCourse(auth: AuthContext, input: CourseCreateInput): Promise<string> {
   const { kind } = input;
   const service = kind === "SITE_ORDERS" ? await serviceFor(auth, input.serviceId) : null;
-  const title = input.title || (service ? `Consignas de ${service.name}`.slice(0, TITLE_MAX) : "");
+  const title = input.title || (service ? cutText(`Consignas de ${service.name}`, TITLE_MAX) : "");
   if (!title) {
     throw badRequest("Ponle nombre al curso.", { title: "Falta este dato." });
+  }
+  if (!service && input.audience === "EVERYONE") {
+    assertCanGiveAll(auth);
   }
   const settings = await getSettings();
   const teacherId = firstTeacher(auth);

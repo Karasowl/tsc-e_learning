@@ -90,7 +90,7 @@ if (app) {
     const reader = await board<InstructorDashboard>(raul, "instructor");
     assert.deepEqual([reader.tasks, reader.reinforcements, reader.recent[0]!.href], [[], [], `/gestion/personas/${ana.id}`]);
     await allow([]);
-    assert.equal((await board<InstructorDashboard>(raul, "instructor")).recent[0]!.href, null);
+    assert.deepEqual((await board<InstructorDashboard>(raul, "instructor")).recent, []);
     await prisma.user.update({ where: { id: raul.id }, data: { permissions: [], permissionsSetAt: null } });
 
     const denied = async (user: TestUser | null, path: string) => (await app.as(user).get(`/dashboard/${path}`)).status;

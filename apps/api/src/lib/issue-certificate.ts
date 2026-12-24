@@ -88,7 +88,8 @@ export function certificateSeal(input: {
     input.snapshot.courseVersion,
     input.snapshot.hours,
     input.snapshot.topics,
-    input.snapshot.scorePercent
+    input.snapshot.scorePercent,
+    input.snapshot.signatories.map(({ name, jobTitle }) => [name, jobTitle])
   ]);
   return createHmac("sha256", getConfig().sealSecret).update(`constancia:${text}`).digest("base64url");
 }
@@ -131,9 +132,9 @@ export async function buildSnapshot(tx: Db, input: { userId: string; courseId: s
     }),
     tx.signatory.findMany({ where: { active: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 3 })
   ]);
-  // Quien le dio la capacitación en sitio o, si no la hubo, quien imparte el curso.
+  // Quien le dio la capacitación en sitio o, si no la hubo, quien imparte el curso. Nadie firma la suya.
   const trainerId = enrollment?.trainedById ?? course.teacherId;
-  const trainer = trainerId
+  const trainer = trainerId && trainerId !== input.userId
     ? await tx.user.findUnique({
         where: { id: trainerId },
         select: { displayName: true, jobTitle: true, jobProfile: { select: { name: true } }, signatureAssetId: true }

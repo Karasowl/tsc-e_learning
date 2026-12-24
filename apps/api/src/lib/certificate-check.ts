@@ -5,7 +5,8 @@
 import { getPrisma } from "@tsc-capacita/db";
 import type { CertificateCheck } from "../contract.js";
 import { HttpError } from "./http.js";
-import { AttemptLimiter } from "./limits.js";
+import { certificateSeal, readSnapshot } from "./issue-certificate.js";
+import { AttemptLimiter, networkOf } from "./limits.js";
 import { certificateCards, certificateSelect } from "./views.js";
 
 /**
@@ -16,14 +17,15 @@ import { certificateCards, certificateSelect } from "./views.js";
 const folioAttempts = new AttemptLimiter(30, 60 * 60_000);
 
 function countAttempt(ip: string): void {
+  const network = networkOf(ip);
   try {
-    folioAttempts.assertAllowed(ip);
+    folioAttempts.assertAllowed(network);
   } catch {
     throw new HttpError(429, "Ya comprobaste muchos folios seguidos. Escanea el código QR de la constancia o escribe su código, que no tienen límite.", {
       code: "TOO_MANY"
     });
   }
-  folioAttempts.fail(ip);
+  folioAttempts.fail(network);
 }
 
 /** Lo que va después de /verificar/ si pegaron la dirección completa, o todo el texto. */
@@ -38,7 +40,12 @@ function certificateKey(text: string): string {
     .replace(/^(FOLIO|CODIGO)/, "");
 }
 
-/** Busca por código y, si no es uno, por folio. `ip` es de quién se cuentan los intentos. */
+/**
+ * Busca por código y, si no es uno, por folio. `ip` es de quién se cuentan los intentos.
+ *
+ * `guessable`: la encontró por un folio de la plataforma anterior. Van numerados, y cualquiera
+ * puede recorrerlos sin tener el papel.
+ */
 async function findCertificate(text: string, ip: string) {
   const prisma = getPrisma();
   const key = certificateKey(text);
@@ -50,7 +57,7 @@ async function findCertificate(text: string, ip: string) {
     select: certificateSelect
   });
   if (exact || !key) {
-    return exact;
+    return exact && { ...exact, guessable: false };
   }
   countAttempt(ip);
   const [found] = await prisma.$queryRaw<Array<{ id: string }>>`
@@ -58,7 +65,21 @@ async function findCertificate(text: string, ip: string) {
     WHERE upper(regexp_replace(folio, '[^A-Za-z0-9]', '', 'g')) = ${key}
       OR upper(regexp_replace("verificationCode", '[^A-Za-z0-9]', '', 'g')) = ${key}
     LIMIT 1`;
-  return found ? prisma.certificate.findUnique({ where: { id: found.id }, select: certificateSelect }) : null;
+  const row = found ? await prisma.certificate.findUnique({ where: { id: found.id }, select: certificateSelect }) : null;
+  return row && { ...row, guessable: row.folio.startsWith("WP-") && certificateKey(row.verificationCode) !== key };
+}
+
+/** "Juan Pérez López" queda en "Juan P. L.": alcanza para comparar con el papel y no para armar una lista. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((word, index) => (index === 0 ? word : `${word.charAt(0)}.`))
+    .join(" ");
+
+/** Falso si alguien le cambió algo por fuera de la app. Las importadas se sellan al encender la API, y antes no hay con qué comparar. */
+function isIntact(row: { snapshot: unknown; seal: string | null } & Omit<Parameters<typeof certificateSeal>[0], "snapshot">): boolean {
+  const snapshot = readSnapshot(row.snapshot);
+  return snapshot ? certificateSeal({ ...row, snapshot }) === row.seal : row.snapshot === null && row.seal === null;
 }
 
 /** De una revocada solo se dice que lo está: ni de quién era ni de qué curso. */
@@ -67,10 +88,22 @@ export async function checkCertificate(text: string, ip: string, now: Date): Pro
   if (!row || row.status === "REVOKED") {
     return { result: row ? "REVOKED" : "NOT_FOUND", certificate: null };
   }
+  if (!isIntact(row)) {
+    return { result: "NOT_FOUND", certificate: null };
+  }
   const [card] = await certificateCards([row], now);
   const { folio, personName, issuedAt, validUntil, hours, topics, signatories, course } = card!;
   return {
     result: row.validUntil && row.validUntil < now ? "EXPIRED" : "VALID",
-    certificate: { folio, personName, issuedAt, validUntil, hours, topics, signatories, courseTitle: course.title }
+    certificate: {
+      folio,
+      personName: row.guessable ? initials(personName) : personName,
+      issuedAt,
+      validUntil,
+      hours,
+      topics,
+      signatories,
+      courseTitle: course.title
+    }
   };
 }

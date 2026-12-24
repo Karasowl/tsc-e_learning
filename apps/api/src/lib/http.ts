@@ -190,9 +190,9 @@ function errorCode(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-/** El carácter nulo es el único que la base no acepta en un texto. Nadie lo escribe con un teclado. */
-const hasNullCharacter = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes("invalid byte sequence for encoding");
+/** La base no acepta en un texto el carácter nulo ni la mitad de un emoji. Nadie los escribe con un teclado. */
+const hasBrokenText = (error: unknown): boolean =>
+  error instanceof Error && /invalid byte sequence for encoding|unexpected end of hex escape/.test(error.message);
 
 /** Choque con un dato que no se puede repetir en la base. */
 export function isUniqueViolation(error: unknown) {
@@ -226,7 +226,7 @@ export function registerErrorHandling(server: FastifyInstance) {
     if (code === "P2002") {
       return reply.code(409).send({ error: "Ya existe un registro con esos datos.", code: "DUPLICATE" });
     }
-    if ((status && status >= 400 && status < 500) || hasNullCharacter(error)) {
+    if ((status && status >= 400 && status < 500) || hasBrokenText(error)) {
       request.log.warn({ err: error }, "Petición rechazada");
       return reply.code(status ?? 400).send({ error: "No se entendió la petición. Actualiza la pantalla e intenta otra vez.", code: "BAD_REQUEST" });
     }

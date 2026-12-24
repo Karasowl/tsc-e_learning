@@ -16,6 +16,7 @@ import { questionProblem } from "./course-check.js";
 import { countGaps } from "./grading.js";
 import type { Db } from "./notify.js";
 import { withoutTags } from "./rich-text.js";
+import { cutText } from "./text.js";
 import {
   buildRulesSnapshot,
   parseRulesSnapshot,
@@ -234,7 +235,7 @@ export function answersForPhone(attemptId: string, answers: ExamAnswer[]): ExamA
 
 // Un texto demasiado largo se recorta en vez de rechazarse: si no, dejaría sin guardar todo
 // lo demás que contestó.
-const written = z.string().transform((value) => value.slice(0, 1000));
+const written = z.string().transform((value) => cutText(value, 1000));
 const optionId = z.string().max(60);
 
 export const answersInput = z

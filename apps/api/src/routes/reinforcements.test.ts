@@ -191,6 +191,44 @@ if (app) {
     assert.equal((await intro(ana, quiz)).state, "REINFORCEMENT");
   });
 
+  test("el examen de quien reprobó sigue cerrado aunque se pause el curso o se retire el examen", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const guard = await app.user({ name: "Caro Vela" });
+    const course = await app.course({ lessons: 0 });
+    const quiz = await app.quiz(course.id, { questions: 1, lockOnFail: true });
+    const { id } = await app.enroll(guard.id, course.id);
+    const bulk = (action: string) => app.as(admin).post("/assignments/bulk", { action, ids: [id] });
+    const put = (status: string) => app.as(admin).put(`/admin/quizzes/${quiz.id}`, { status });
+    const open = async () => app.as(guard).post("/quizzes/attempts", { quizId: quiz.id });
+    const cases = async () => (await list(admin, "?search=caro")).map((row) => row.id);
+
+    await present(guard, quiz);
+    const [first] = await cases();
+    const detours = [
+      ["pausar y retomar", () => bulk("PAUSE"), () => bulk("RESUME")],
+      ["archivar y publicar", () => app.as(admin).delete(`/admin/quizzes/${quiz.id}`), async () => [await put("DRAFT"), await put("PUBLISHED")][1]!]
+    ] as const;
+    for (const [name, away, back] of detours) {
+      assert.equal((await away()).status, 200, name);
+      assert.deepEqual(await cases(), [], name);
+      assert.equal((await back()).status, 200, name);
+      // Es el mismo caso, con su historia, y no uno nuevo.
+      assert.deepEqual([await cases(), (await intro(guard, quiz)).state, (await open()).body.code], [[first], "REINFORCEMENT", "REINFORCEMENT"], name);
+    }
+
+    // Ya liberado no se vuelve a cerrar, y lo que se reprueba con el curso en pausa espera cerrado.
+    assert.equal((await app.as(admin).post(`/reinforcements/${first}/release`, { method: "LLAMADA" })).status, 200);
+    await bulk("PAUSE");
+    await bulk("RESUME");
+    assert.equal((await intro(guard, quiz)).state, "READY");
+    const { body: attempt } = await open();
+    await bulk("PAUSE");
+    const failed = await app.as(guard).post(`/quizzes/attempts/${attempt.id}/submit`, { answers: [quiz.wrong(quiz.questionIds[0]!)] });
+    assert.deepEqual([failed.body.passed, await cases()], [false, []]);
+    await bulk("RESUME");
+    assert.deepEqual([(await cases()).length, (await intro(guard, quiz)).state], [1, "REINFORCEMENT"]);
+  });
+
   test("a quien se le acabaron los intentos sin que se cerrara el examen se le abre uno más", async () => {
     const teacher = await app.user({ roles: ["TEACHER"] });
     const guard = await app.user();

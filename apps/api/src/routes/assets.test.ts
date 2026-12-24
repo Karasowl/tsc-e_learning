@@ -197,6 +197,18 @@ if (app) {
     assert.match(huge.body.error, /máximo es de 600 MB/);
   });
 
+  test("quitar un documento de una clase no rompe la otra que lo usa", async () => {
+    const [first, second] = course.lessonIds as [string, string];
+    const document = (await app.as(teacher).upload("/assets", { name: "Croquis.pdf", type: "application/pdf", bytes: PDF }, { lessonId: first })).body;
+    await app.prisma.lesson.update({ where: { id: second }, data: { body: `<a href="/assets/${document.id}/file">Croquis</a>` } });
+    assert.deepEqual((await app.as(teacher).delete(`/assets/${document.id}`)).body, { ok: true });
+    assert.equal((await app.prisma.asset.findUniqueOrThrow({ where: { id: document.id } })).lessonId, null);
+    assert.equal((await app.as(null).get(document.url)).status, 200);
+    await app.prisma.lesson.update({ where: { id: second }, data: { body: "" } });
+    assert.equal((await app.as(teacher).delete(`/assets/${document.id}`)).status, 200);
+    assert.equal(await app.prisma.asset.count({ where: { id: document.id } }), 0);
+  });
+
   test("no se borra un archivo que todavía se usa", async () => {
     const image = (await app.as(teacher).upload("/assets", { name: "x.png", type: "image/png", bytes: PNG }, { purpose: "inline" })).body;
     await app.prisma.lesson.update({

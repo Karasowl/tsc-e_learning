@@ -12,6 +12,9 @@ export function listText(items: string[], max = Infinity): string {
   return items.length > max ? list.format([...items.slice(0, max), `${items.length - max} más`]) : list.format(items);
 }
 
+/** Los primeros `max` caracteres, sin dejar un emoji partido: la base no acepta la mitad de uno. */
+export const cutText = (text: string, max: number): string => text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
+
 /** Pone el punto final, salvo que ya acabe en uno: "a las 5:30 p.m." no lleva dos. */
 export const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
 

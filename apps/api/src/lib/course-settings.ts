@@ -5,14 +5,14 @@
 import type { CourseAudience } from "@prisma/client";
 import type { CourseInput } from "../contract.js";
 import { syncCourse } from "./assignments.js";
-import { can, type AuthContext } from "./auth.js";
+import { can, isAdmin, type AuthContext } from "./auth.js";
 import { granted, takeTurn } from "./batches.js";
 import { editCourse, secondsOf, type OpenedCourse } from "./course-editor.js";
 import { logCourse } from "./course-life.js";
 import { badRequest, conflict, forbidden } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { cleanHtml } from "./rich-text.js";
-import { courseScope } from "./scope.js";
+import { assertCanGiveAll, courseScope } from "./scope.js";
 import { plural } from "./text.js";
 
 const AUDIENCE_TEXT: Record<CourseAudience, string> = {
@@ -27,7 +27,14 @@ export type CourseChanges = Omit<CourseInput, "approvedAt"> & { approvedAt?: Dat
 export async function updateCourse(auth: AuthContext, courseId: string, changes: CourseChanges): Promise<void> {
   const { minutes, objectives, description, approvedAt, certificateTemplateId, teacherId, ...same } = changes;
   const { course, audience, newTeacher } = await editCourse(auth, courseId, async (tx, course) => {
-    const { audience } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { audience: true } });
+    const { audience, surveyMode } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { audience: true, surveyMode: true } });
+    const changesSurvey = same.surveyMode !== undefined && same.surveyMode !== surveyMode;
+    if (changesSurvey && course.teacherId === auth.userId && !can(auth, "INSTRUCTORS_MANAGE")) {
+      throw forbidden("Cuándo se evalúa a quien imparte lo decide otra persona. Pídeselo a la administración.");
+    }
+    if (same.audience === "EVERYONE" && audience !== "EVERYONE") {
+      assertCanGiveAll(auth);
+    }
     await tx.course.update({
       where: { id: courseId },
       data: {
@@ -68,7 +75,7 @@ async function changeTeacher(tx: Db, auth: AuthContext, course: OpenedCourse, te
   if (teacherId === course.teacherId) {
     return null;
   }
-  if (!can(auth, "COURSES_ALL")) {
+  if (!isAdmin(auth) || !can(auth, "COURSES_ALL")) {
     throw forbidden("No puedes cambiar quién imparte el curso. Pídeselo a la administración.");
   }
   const people = await tx.user.findMany({

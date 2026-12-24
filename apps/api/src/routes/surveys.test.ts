@@ -69,6 +69,15 @@ if (app) {
     assert.equal((await app.as(guard).post("/surveys/responses", { attemptId: later.attemptId, answers: [] })).status, 200);
     assert.deepEqual([await present(guard), await prisma.surveyAnswer.count()], [null, 3]);
 
+    // Con varios exámenes entregados a la vez, solo cuenta una evaluación.
+    const hasty = await app.user();
+    const waiting = ["uno", "dos", "tres"].map((id) => ({ id, quizId: quiz.id, userId: hasty.id, status: "FAILED" as const, submittedAt: new Date() }));
+    await prisma.quizAttempt.createMany({ data: waiting });
+    const sent = await Promise.all(waiting.map(({ id }) => app.as(hasty).post("/surveys/responses", { ...reply(1), attemptId: id })));
+    assert.ok(sent.every(({ status, body }) => status === 200 || body.code === "SURVEY_CLOSED"));
+    assert.equal(await prisma.surveyResponse.count({ where: { userId: hasty.id } }), 1);
+    await prisma.surveyResponse.deleteMany({ where: { userId: hasty.id } });
+
     // Unas veces sí y otras no, y no siempre la misma pregunta. Lo decide cada intento.
     await surveys({ everyDays: 0, questionsPerSurvey: 1 });
     await prisma.course.update({ where: { id: course.id }, data: { surveyMode: "SOMETIMES" } });
@@ -133,7 +142,8 @@ if (app) {
     await answer(ana, course.id, "2026-10-20T16:00:00Z", { rate: 4, yes: 1 });
     await answer(ana, course.id, "2026-10-21T16:00:00Z", {});
     const [few] = await summary(ana);
-    assert.deepEqual(few, { instructor: few!.instructor, responses: 2, hidden: true, average: null, questions: [], byMonth: [] });
+    // Ni cuántas van: con pocas, el conteo dice quién ya contestó.
+    assert.deepEqual(few, { instructor: few!.instructor, responses: 0, hidden: true, average: null, questions: [], byMonth: [] });
 
     // Las 11:30 de la noche del 31 en México ya son noviembre en hora universal.
     await answer(ana, course.id, "2026-11-01T05:30:00Z", { rate: 4, yes: 1 });
@@ -156,9 +166,13 @@ if (app) {
     ]);
 
     // Pedir desde el 6 no quita a quien contestó el 5: así no se sabe qué puso.
-    const october = await summary(ana, "?from=2026-10-06&to=2026-10-20");
+    const october = await summary(boss, "?from=2026-10-06&to=2026-10-20");
     assert.deepEqual([october[0]!.responses, october[0]!.average], [3, 4.3]);
-    assert.deepEqual(await summary(ana), [all[0]]);
+    // Quien imparte no ve la cuarta hasta que haya otras tres: comparando con lo de ayer sabría qué puso.
+    const [own] = await summary(ana);
+    assert.deepEqual([own!.responses, own!.average, own!.byMonth], [3, 4.3, []]);
+    assert.deepEqual(own!.questions.flatMap((question) => question.comments), ["Que hable más fuerte"]);
+    assert.deepEqual([await summary(ana, `?courseId=${course.id}`), await summary(ana, "?from=2026-11-01")], [[own], [own]]);
     assert.deepEqual(await summary(boss, `?courseId=${course.id}&instructorId=${ana.id}`), [all[0]]);
     assert.deepEqual([await summary(ana, `?instructorId=${leo.id}`), await summary(boss, `?courseId=${course.id}&instructorId=${leo.id}`)], [[], []]);
     assert.equal((await app.as(ana).get("/surveys/summary?from=2026-11-02&to=2026-11-01")).status, 400);

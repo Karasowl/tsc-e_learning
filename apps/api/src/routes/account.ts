@@ -51,7 +51,7 @@ async function assertOwnPassword(request: FastifyRequest, account: Account, pass
     const message = "Escribe tu contraseña actual para confirmar que eres tú.";
     throw badRequest(message, { currentPassword: message });
   }
-  if (!(await checkPassword({ account, identifier: account.id, password, ip: request.ip }))) {
+  if (!(await checkPassword({ account, identifier: account.id, password, ip: request.ip, signedIn: true }))) {
     const message = "Esa no es tu contraseña actual.";
     throw badRequest(message, { currentPassword: message });
   }
@@ -76,15 +76,17 @@ export async function registerAccountRoutes(server: FastifyInstance) {
     if (data.name !== undefined && data.name !== account.displayName && !can(auth, "PEOPLE_MANAGE")) {
       throw forbidden("Tu nombre sale en tus constancias. Para corregirlo, pídelo a quien administra la plataforma.");
     }
-    if (data.email !== undefined && data.email !== account.email && hasPassword(account)) {
+    // Con cualquiera de los dos se entra, y al celular le mandan el enlace para recuperar el acceso.
+    const changes = (field: "email" | "phone") => data[field] !== undefined && data[field] !== account[field];
+    if ((changes("email") || changes("phone")) && hasPassword(account)) {
       await assertOwnPassword(request, account, typed);
     }
-    const changes = await transaction((tx) => savePerson(tx, auth.userId, data, { auth, now: new Date() }));
-    if (changes.length > 0) {
+    const saved = await transaction((tx) => savePerson(tx, auth.userId, data, { auth, now: new Date() }));
+    if (saved.length > 0) {
       await logAdminAction({
         actorId: auth.userId,
         action: "USER_UPDATED",
-        summary: `${auth.displayName} cambió sus datos. ${changesText(changes)}`,
+        summary: `${auth.displayName} cambió sus datos. ${changesText(saved)}`,
         targetType: "USER",
         targetId: auth.userId,
         logger: request.log
@@ -138,11 +140,11 @@ export async function registerAccountRoutes(server: FastifyInstance) {
       await assertOwnPassword(request, account, input.currentPassword);
     }
     assertGoodPassword(input.newPassword, account, "newPassword");
-    if (await isCurrentPassword(account, input.newPassword)) {
+    if (await isCurrentPassword(account, input.newPassword, request.ip)) {
       const message = "Elige una contraseña distinta a la que ya tienes.";
       throw badRequest(message, { newPassword: message });
     }
-    const change = await passwordChange(input.newPassword);
+    const change = await passwordChange(input.newPassword, request.ip);
     const updated = await transaction(async (tx) => {
       const [row] = await tx.user.updateManyAndReturn({
         where: { id: account.id, status: "ACTIVE", tokenVersion: account.tokenVersion },

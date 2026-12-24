@@ -15,6 +15,8 @@ type Input = {
   request: ReportRequest;
   facts: ReportFacts;
   data: Omit<ClientReportData, "warnings">;
+  /** Los temas no salen, porque con tan poca gente dirían cuánto sacó alguien. */
+  topicsHidden: boolean;
   settings: OrgSettings;
   now: Date;
 };
@@ -89,7 +91,7 @@ function certificateWarnings({ request: { from, options }, facts }: Input): stri
 }
 
 /** Lo que conviene pensar dos veces antes de que lo vea el cliente. */
-function contentWarnings({ request: { options }, data: { summary, plan, topics, sessions, pending } }: Input): string[] {
+function contentWarnings({ request: { options }, data: { summary, plan, topics, sessions, pending }, topicsHidden }: Input): string[] {
   const { percent, light } = summary?.compliance ?? { percent: null, light: "NONE" };
   const open = pending !== null && pending.count > 0;
   const blocks = [options.summary, options.courses, options.people, options.topics, options.sessions, options.pending];
@@ -98,7 +100,9 @@ function contentWarnings({ request: { options }, data: { summary, plan, topics, 
       light === "RED" &&
       !plan &&
       `El cumplimiento sale en rojo, con ${percentText(percent)}. Escribe el plan de trabajo antes de mandarlo: qué se va a hacer y para cuándo.`,
-    options.topics && !topics && "En esas fechas nadie presentó exámenes con temas que medir. Ese apartado no sale.",
+    topicsHidden &&
+      "Muy poca gente presentó examen en esas fechas, y los temas dirían cuánto sacó cada quien. Ese apartado no sale mientras las calificaciones estén apagadas.",
+    options.topics && !topics && !topicsHidden && "En esas fechas nadie presentó exámenes con temas que medir. Ese apartado no sale.",
     options.sessions && !sessions && "En esas fechas no hubo capacitación en sitio en este reporte. Ese apartado no sale.",
     options.scores && "Lleva calificaciones. Confirma que el cliente deba verlas.",
     open &&

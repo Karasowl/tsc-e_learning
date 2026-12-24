@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { hashApplicationPassword } from "@tsc-capacita/wp-compat";
+import type { PersonFile } from "../contract.js";
+import { signSession } from "../lib/auth.js";
 import { startApp, type TestUser } from "../test/harness.js";
 import { jpg } from "../test/images.js";
 
@@ -97,6 +99,7 @@ if (app) {
     assert.ok((await send({ name: "Ana", phone: "5510000002", serviceId: "no-existe" })).serviceId);
     assert.ok((await send({ name: "Ana", phone: "5510000002", jobProfileId: "no-existe" })).jobProfileId);
     await send({ name: "Ana\u0000", phone: "5510000002" });
+    await send({ name: "Ana\ud83d", phone: "5510000002" });
     await send({ name: "Ana", phone: "5510000002", serviceId: "\u0000" });
     assert.equal(await prisma.user.count(), before);
   });
@@ -374,15 +377,100 @@ if (app) {
     // Con un cargo nuevo empieza con los de costumbre de ese cargo.
     assert.equal((await put(root, ["ADMIN", "STUDENT"])).status, 200);
     assert.equal((await person(guard.id)).permissionsSetAt, null);
-    assert.ok((await app.as(guard).get("/me")).body.permissions.includes("PEOPLE_MANAGE"));
+    const again = async () => app.as({ ...guard, token: signSession(app.server, await person(guard.id)) });
+    assert.ok((await (await again()).get("/me")).body.permissions.includes("PEOPLE_MANAGE"));
     assert.equal((await put(root, ["STUDENT"])).status, 200);
-    assert.equal((await app.as(guard).get("/people")).status, 403);
+    assert.equal((await (await again()).get("/people")).status, 403);
     assert.deepEqual((await history(guard.id)).map((item) => item.summary), [
       "Nombró a Rita Asciende Instructor. Antes era Colaborador.",
       "Nombró a Rita Asciende Administrador. Antes era Instructor y Colaborador.",
       "Le quitó a Rita Asciende el rol de Instructor. Antes era Instructor y Colaborador.",
       "Le quitó a Rita Asciende el rol de Administrador. Antes era Administrador y Colaborador."
     ]);
+  });
+
+  test("al nombrar a alguien deja de servir todo lo que ya abría su cuenta", async () => {
+    const helper = await app.user({ name: "Rosa Recluta", roles: ["ADMIN"], permissions: ["PEOPLE_VIEW", "PEOPLE_MANAGE"] });
+    const works = async (url: string) => (await app.as(null).get(`/auth/invitation/${url.split("/").at(-1)}`)).status === 200;
+    const linkBy = async (who: TestUser, id: string): Promise<string> => (await app.as(who).post(`/people/${id}/access-link`)).body.url;
+    const name = (id: string, roles: string[]) => app.as(root).put(`/people/${id}/roles`, { roles });
+
+    // Quien la dio de alta se quedó con su enlace, su sesión y su contraseña temporal.
+    const chosen = await app.user({ name: "Alma Asciende", status: "INVITED" });
+    const kept = await linkBy(helper, chosen.id);
+    assert.deepEqual((await name(chosen.id, ["ADMIN"])).body, { ok: true, needsLink: true });
+    assert.equal(await works(kept), false);
+    const fresh = await linkBy(root, chosen.id);
+    assert.equal(await works(fresh), true);
+    // El que sacó quien la nombra sigue sirviendo: apenas se lo mandó.
+    assert.deepEqual((await name(chosen.id, ["ADMIN", "TEACHER"])).body, { ok: true, needsLink: false });
+    assert.equal(await works(fresh), true);
+
+    const temporary = await app.user({ name: "Tomás Temporal", employeeCode: "T-901", status: "INVITED" });
+    const { password } = (await app.as(helper).post(`/people/${temporary.id}/temporary-password`)).body;
+    assert.equal((await name(temporary.id, ["TEACHER"])).body.needsLink, true);
+    assert.equal((await login("t-901", password)).status, 401);
+    assert.deepEqual([(await person(temporary.id)).status, (await person(temporary.id)).mustChangePassword], ["INVITED", false]);
+
+    // Quien ya entraba con la suya vuelve a entrar con la suya.
+    const own = await app.user({ name: "Olga Propia", employeeCode: "T-902", passwordHash });
+    await prisma.pushSubscription.create({ data: { userId: own.id, endpoint: "https://avisos.local/olga", p256dh: "a", auth: "b" } });
+    assert.equal((await name(own.id, ["STUDENT", "TEACHER"])).body.needsLink, false);
+    assert.equal((await app.as(own).get("/me")).status, 401);
+    assert.equal(await prisma.pushSubscription.count({ where: { userId: own.id } }), 0);
+    const entered = await login("t-902", PASSWORD);
+    assert.equal(entered.status, 200);
+    // Quitarle un cargo no la saca, y sumarle un permiso sí.
+    const inside = app.as({ ...own, token: entered.body.token });
+    const less = await app.as(root).put(`/staff/${own.id}/permissions`, { permissions: ["PEOPLE_VIEW"] });
+    assert.deepEqual([less.body.needsLink, (await inside.get("/me")).status], [false, 200]);
+    const more = await app.as(root).put(`/staff/${own.id}/permissions`, { permissions: ["PEOPLE_VIEW", "COURSES_ALL"] });
+    assert.deepEqual([more.body.needsLink, more.body.permissions], [false, ["COURSES_ALL", "PEOPLE_VIEW"]]);
+    assert.equal((await inside.get("/me")).status, 401);
+  });
+
+  test("con permiso de editar no se toma la cuenta de quien puede más, ni la de gente ajena", async () => {
+    const limited = await app.user({ name: "Lola Limitada", roles: ["ADMIN"], permissions: ["PEOPLE_VIEW", "PEOPLE_MANAGE", "INSTRUCTORS_MANAGE"] });
+    const [strong, equal] = [await app.user({ name: "Inés Instruye", roles: ["TEACHER"] }), await app.user({ roles: ["TEACHER"], permissions: ["PEOPLE_VIEW"] })];
+    const refused = await app.as(limited).post(`/people/${strong.id}/temporary-password`);
+    assert.equal(refused.status, 403);
+    assert.match(refused.body.error, /permisos que tú no tienes/);
+    assert.equal((await app.as(limited).post(`/people/${equal.id}/temporary-password`)).status, 200);
+    const manageable = async (id: string) => (await app.as(limited).get(`/staff/${id}`)).body.manageable;
+    assert.deepEqual([await manageable(strong.id), await manageable(equal.id)], [false, true]);
+
+    // Un instructor ve el expediente de quien toma su curso, y su cuenta sigue siendo de otro servicio.
+    const teacher = await app.user({ roles: ["TEACHER"], permissions: ["PEOPLE_VIEW", "PEOPLE_MANAGE"] });
+    const course = await app.course({ teacherId: teacher.id });
+    const service = await app.service({ managerIds: [(await app.user({ roles: ["TEACHER"] })).id] });
+    const guard = await app.user({ name: "De Otro Servicio" });
+    await prisma.serviceAssignment.create({ data: { userId: guard.id, serviceId: service.id } });
+    await app.enroll(guard.id, course.id);
+    assert.equal((await app.as(teacher).get(`/people/${guard.id}`)).body.person.canEdit, false);
+    assert.equal((await app.as(teacher).post(`/people/${guard.id}/access-link`)).status, 403);
+  });
+
+  test("el expediente solo ofrece editar a quien de verdad puede", async () => {
+    const editor = await app.user({ roles: ["ADMIN"], permissions: ["PEOPLE_VIEW", "PEOPLE_MANAGE", "INSTRUCTORS_MANAGE"] });
+    const [guard, teacher] = [await app.user(), await app.user({ roles: ["TEACHER"] })];
+    for (const [person, can] of [[guard, true], [teacher, false]] as const) {
+      const file = (await app.as(editor).get(`/people/${person.id}`)).body as PersonFile;
+      const saved = await app.as(editor).put(`/people/${person.id}`, { name: person.displayName, email: file.person.email });
+      assert.deepEqual([file.person.canEdit, saved.status], [can, can ? 200 : 403]);
+    }
+  });
+
+  test("el número de empleado de una persona no puede ser el celular de otra", async () => {
+    const [phone, code] = ["5510008001", "5510008002"];
+    await app.user({ name: "Con Celular", phone });
+    await app.user({ name: "Con Número", employeeCode: code });
+    const add = (body: object) => app.as(admin).post("/people", { name: "Nueva Persona", ...body });
+    const first = await add({ employeeCode: "55 1000 8001" });
+    assert.deepEqual([first.status, first.body.fields.employeeCode], [409, "Ese número de empleado es el celular de Con Celular. Escribe otro."]);
+    const second = await add({ phone: "55 1000 8002" });
+    assert.deepEqual([second.status, second.body.fields.phone], [409, "Ese celular es el número de empleado de Con Número. Escribe otro."]);
+    // La misma persona sí puede usar su celular como número de empleado.
+    assert.equal((await add({ phone: "55 1000 8003", employeeCode: "5510008003" })).status, 201);
   });
 
   test("una contraseña temporal deja entrar una vez y obliga a cambiarla", async () => {

@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { CourseAdminRow, CourseEditor, CourseOption, LessonEditor, Ok, Page } from "../contract.js";
 import { authorize, authorizeStaff, type AuthContext } from "../lib/auth.js";
 import { copyCourse, copyLesson } from "../lib/course-copy.js";
-import { courseEditor, courseOf, editCourse, lessonEditor } from "../lib/course-editor.js";
+import { courseEditor, courseOf, editCourse, lessonEditor, openCourse } from "../lib/course-editor.js";
 import {
   archiveCourse,
   createCourse,
@@ -20,7 +20,7 @@ import { savePrerequisites, updateCourse } from "../lib/course-settings.js";
 import { TITLE_MAX, addLesson, addModule, changeLesson, removeLesson, removeModule, saveOrder } from "../lib/course-structure.js";
 import { dayField } from "../lib/day-input.js";
 import { blankToNull } from "../lib/fields.js";
-import { idParams, notFound, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { conflict, idParams, notFound, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { courseAdminRows } from "../lib/rows.js";
 import { courseScope, givableCourses } from "../lib/scope.js";
 import { matchesSearch } from "../lib/search.js";
@@ -246,7 +246,12 @@ export async function registerAuthoringRoutes(server: FastifyInstance) {
 
   server.post("/admin/courses/:id/publish", async (request): Promise<CourseEditor> => {
     const auth = await authorize(request, "COURSES_PUBLISH");
-    const course = parse(idParams, request.params);
+    const { id } = parse(idParams, request.params);
+    const { seenAt } = parse(z.object({ seenAt: z.coerce.date().optional() }), request.body ?? {});
+    const course = await openCourse(auth, id);
+    if (course.status === "IN_REVIEW" && seenAt && course.updatedAt > seenAt) {
+      throw conflict("Cambió mientras lo revisabas. Vuelve a leerlo antes de publicarlo.", "CHANGED");
+    }
     await publishCourse(auth, course.id);
     return courseEditor(auth, course.id);
   });

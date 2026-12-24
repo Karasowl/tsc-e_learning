@@ -5,9 +5,9 @@
  *    instructores, puestos y una persona superadministradora.
  *  - Arreglos, una sola vez, de lo que guardaron versiones anteriores y la importación.
  *
- * Los arreglos hechos se anotan en la base, así que encender de nuevo no los repite. Si
- * alguno falla se registra y la API enciende de todos modos. No avisan a nadie, no
- * acreditan a nadie y no borran nada.
+ * Los arreglos hechos se anotan en la base, así que encender de nuevo no los repite, salvo los
+ * que llevan `always`. Si alguno falla se registra y la API enciende de todos modos. No avisan
+ * a nadie, no acreditan a nadie y no borran nada.
  *
  * Lo único que impide encender es que la base no tenga las tablas de esta versión.
  */
@@ -38,7 +38,7 @@ const FIRST_PROFILES: Prisma.JobProfileCreateManyInput[] = [
 ];
 
 /** Los nombres quedan guardados: para corregir un arreglo ya hecho se agrega otro. */
-const STEPS: Array<{ name: string; run: (tx: Db) => Promise<number> }> = [
+const STEPS: Array<{ name: string; run: (tx: Db) => Promise<number>; always?: true }> = [
   { name: "survey-questions", run: firstSurvey },
   { name: "job-profiles", run: firstProfiles },
   { name: "emails-lowercase", run: lowercaseEmails },
@@ -50,7 +50,8 @@ const STEPS: Array<{ name: string; run: (tx: Db) => Promise<number> }> = [
   { name: "attempt-rules", run: attemptRules },
   { name: "accreditations", run: accreditations },
   { name: "progress-with-exams", run: progressWithExams },
-  { name: "certificate-snapshots", run: certificateSnapshots },
+  // Se puede importar otra vez con la plataforma ya andando, y esas constancias llegan sin sello.
+  { name: "certificate-snapshots", run: certificateSnapshots, always: true },
   { name: "archived-courses", run: archivedCourses }
 ];
 
@@ -70,12 +71,15 @@ export async function prepareData(log?: Pick<FastifyBaseLogger, "info" | "warn" 
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(734502)`;
           const row = await tx.orgSetting.findUnique({ where: { key: DONE_KEY } });
           const done = Array.isArray(row?.value) ? (row.value as string[]) : [];
-          if (done.includes(step.name)) {
+          const before = done.includes(step.name);
+          if (before && !step.always) {
             return null;
           }
           const count = await step.run(tx);
-          const value = [...done, step.name];
-          await tx.orgSetting.upsert({ where: { key: DONE_KEY }, create: { key: DONE_KEY, value }, update: { value } });
+          if (!before) {
+            const value = [...done, step.name];
+            await tx.orgSetting.upsert({ where: { key: DONE_KEY }, create: { key: DONE_KEY, value }, update: { value } });
+          }
           return count;
         },
         { maxWait: 30_000, timeout: 300_000 }
@@ -166,7 +170,11 @@ async function spanishOrder(log?: Pick<FastifyBaseLogger, "info" | "warn">): Pro
   log?.info({ changed: missing.length }, "Las listas quedaron en orden alfabético en español");
 }
 
-/** Sin nadie con ese rol no hay quien nombre administradores. Se toma el correo de SUPERADMIN_EMAIL. */
+/**
+ * Sin nadie con ese rol no hay quien nombre administradores. Se toma el correo de SUPERADMIN_EMAIL.
+ * Si ya hay administración, tiene que ser una de esas cuentas: el correo de las demás lo cambia
+ * mucha gente, y bastaría con ponérselo a una para quedarse con todo.
+ */
 async function ensureSuperadmin(log?: Pick<FastifyBaseLogger, "info" | "warn">): Promise<void> {
   const prisma = getPrisma();
   const has = await prisma.userRole.count({ where: { role: "SUPERADMIN", user: { status: "ACTIVE" } } });
@@ -174,11 +182,15 @@ async function ensureSuperadmin(log?: Pick<FastifyBaseLogger, "info" | "warn">):
     return;
   }
   const email = getConfig().superadminEmail;
+  const admins = { status: "ACTIVE", roles: { some: { role: "ADMIN" } } } satisfies Prisma.UserWhereInput;
   const person = email
-    ? await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true, displayName: true } })
+    ? await prisma.user.findFirst({
+        where: { email: { equals: email, mode: "insensitive" }, ...((await prisma.user.count({ where: admins })) > 0 ? admins : {}) },
+        select: { id: true, displayName: true }
+      })
     : null;
   if (!person) {
-    log?.warn("No hay superadministrador. Pon su correo en SUPERADMIN_EMAIL y vuelve a encender la API.");
+    log?.warn("No hay superadministrador. Pon en SUPERADMIN_EMAIL el correo de una cuenta de administración y vuelve a encender la API.");
     return;
   }
   await prisma.userRole.createMany({ data: [{ userId: person.id, role: "SUPERADMIN" }], skipDuplicates: true });
@@ -400,7 +412,7 @@ function progressWithExams(tx: Db): Promise<number> {
 /** Congela lo que dicen hoy las constancias de antes, que cambiaban si alguien editaba su nombre o el curso. */
 async function certificateSnapshots(tx: Db): Promise<number> {
   const rows = await tx.certificate.findMany({
-    where: { snapshot: { equals: Prisma.DbNull } },
+    where: { snapshot: { equals: Prisma.DbNull }, seal: null },
     select: { id: true, userId: true, courseId: true, folio: true, verificationCode: true, issuedAt: true, validUntil: true }
   });
   for (const row of rows) {

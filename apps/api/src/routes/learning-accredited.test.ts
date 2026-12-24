@@ -77,9 +77,9 @@ if (app) {
 
   test("opina quien acreditó, una vez, y nadie ve el comentario de otro", async () => {
     const course = await app.course();
-    const [ana, beto, carla] = [await app.user(), await app.user(), await app.user()];
+    const [ana, beto, carla, dora] = [await app.user(), await app.user(), await app.user(), await app.user()];
     const review = (user: TestUser, body: unknown) => app.as(user).post(`/courses/${course.id}/review`, body);
-    for (const user of [ana, beto]) {
+    for (const user of [ana, beto, dora]) {
       await app.enroll(user.id, course.id, { status: "COMPLETED", accreditedAt: day(-1) });
     }
     await app.enroll(carla.id, course.id);
@@ -94,8 +94,11 @@ if (app) {
     }
     assert.equal((await review(ana, { rating: 5, body: null })).status, 200);
     await Promise.all([review(ana, { rating: 4, body: "Muy claro" }), review(ana, { rating: 4, body: "Muy claro" })]);
-    const { body: seen } = await review(beto, { rating: 5, body: "  " });
-    assert.deepEqual(seen.review, { average: 4.5, count: 2, mine: { rating: 5, body: null } });
+    // Con pocas opiniones no hay promedio: diría qué puso cada quien.
+    const { body: few } = await review(beto, { rating: 5, body: "  " });
+    assert.deepEqual(few.review, { average: null, count: 0, mine: { rating: 5, body: null } });
+    const { body: seen } = await review(dora, { rating: 5 });
+    assert.deepEqual(seen.review, { average: 4.7, count: 3, mine: { rating: 5, body: null } });
     assert.ok(!JSON.stringify(await detail(carla, course.id)).includes("Muy claro"));
     assert.deepEqual((await detail(ana, course.id)).review.mine, { rating: 4, body: "Muy claro" });
   });

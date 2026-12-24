@@ -23,7 +23,7 @@ import { certificateIssued, certificateRevoked } from "../lib/events.js";
 import { conflict, gone, idParams, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { issueCertificate } from "../lib/issue-certificate.js";
 import { transaction } from "../lib/notify.js";
-import { assertPersonInScope } from "../lib/scope.js";
+import { assertNotOwn, assertPersonInScope } from "../lib/scope.js";
 import { getSettings } from "../lib/settings.js";
 import { sentence } from "../lib/text.js";
 import { formatLongDate, formatShortDate } from "../lib/time.js";
@@ -120,6 +120,7 @@ export async function registerCertificateRoutes(server: FastifyInstance) {
   server.post("/certificates", async (request, reply): Promise<CertificateRow> => {
     const auth = await authorize(request, "CERTIFICATES_ISSUE");
     const { userId, courseId } = parse(z.object({ userId: idField, courseId: idField }), request.body);
+    assertNotOwn(auth, [userId], "Tu propia constancia la emite otra persona del equipo.");
     await assertPersonInScope(auth, userId);
     const now = new Date();
     const courseTitle = await assertCanIssue(userId, courseId, now);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CertificateCheck, CertificateRow, PendingCertificate } from "../contract.js";
 import { renewEnrollment } from "../lib/assignments.js";
+import { certificateSeal, readSnapshot } from "../lib/issue-certificate.js";
 import { startApp, type TestUser } from "../test/harness.js";
 import { pdfPages } from "../test/pdf-pages.js";
 
@@ -121,6 +122,35 @@ if (app) {
     assert.equal((await notices(ready)).length, 1);
   });
 
+  test("quien imparte un curso no firma su propia constancia: la emite otra persona", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const teacher = await app.user({ name: "Inés Prado", roles: ["TEACHER", "STUDENT"], permissions: ["CERTIFICATES_ISSUE"] });
+    const guard = await app.user({ name: "Ana Peña" });
+    const course = await app.course({ title: "Rondines", teacherId: teacher.id, lessons: 1 });
+    for (const person of [teacher, guard]) {
+      await app.enroll(person.id, course.id);
+      assert.equal((await as(person).post(`/lessons/${course.lessonIds[0]}/complete`)).status, 200);
+    }
+    const given = (person: TestUser) => prisma.certificate.findMany({ where: { userId: person.id } });
+    const signers = async (id: string) =>
+      (await as(admin).get(`/certificates/${id}`)).body.signatories.map((item: { name: string }) => item.name) as string[];
+    const [hers] = await given(guard);
+    assert.ok((await signers(hers!.id)).includes("Inés Prado"));
+
+    // Acreditó como cualquiera, pero su constancia espera a que alguien más la revise.
+    assert.deepEqual(await given(teacher), []);
+    const { body: pending } = await as(admin).get("/certificates/pending");
+    assert.ok(pending.some((row: PendingCertificate) => row.person.id === teacher.id && row.course.id === course.id));
+    assert.equal((await as(teacher).post("/certificates", { userId: teacher.id, courseId: course.id })).status, 403);
+    const own = await issue(admin, teacher, course.id);
+    assert.equal((await signers(own.id)).includes("Inés Prado"), false);
+
+    // Cambiar por fuera de la app quién la firma también se nota.
+    const signatories = [{ name: "Otra Persona", jobTitle: "Dirección" }];
+    await prisma.certificate.update({ where: { id: hers!.id }, data: { snapshot: { ...(hers!.snapshot as object), signatories } } });
+    assert.deepEqual([(await verify(hers!.verificationCode)).result, (await verify(own.verificationCode)).result], ["NOT_FOUND", "VALID"]);
+  });
+
   test("cada quien ve la suya, y el instructor las de su gente", async () => {
     const admin = await app.user({ roles: ["ADMIN"] });
     const teacher = await app.user({ roles: ["TEACHER"] });
@@ -221,14 +251,19 @@ if (app) {
     // Las de la plataforma anterior llevan otro formato.
     const legacy = await graduate(course.id, "Hilda Nava");
     const old = await issue(admin, legacy, course.id);
-    await prisma.certificate.update({
-      where: { id: old.id },
-      data: { folio: "WP-1507", verificationCode: "wp-1507-0123456789abcdef01234567", validUntil: daysFromNow(-1) }
-    });
+    const before = { folio: "WP-1507", verificationCode: "wp-1507-0123456789abcdef01234567", validUntil: daysFromNow(-1) };
+    const { issuedAt, snapshot } = await prisma.certificate.findUniqueOrThrow({ where: { id: old.id } });
+    const seal = certificateSeal({ ...before, issuedAt, snapshot: readSnapshot(snapshot)! });
+    await prisma.certificate.update({ where: { id: old.id }, data: { ...before, seal } });
     for (const text of ["wp-1507-0123456789abcdef01234567", "WP-1507-0123456789ABCDEF01234567", "wp 1507"]) {
       assert.equal((await verify(text)).result, "EXPIRED", text);
     }
-    assert.equal((await verify("wp-1507")).certificate!.personName, "Hilda Nava");
+    // Los folios de antes van numerados: por folio sale el nombre a medias y con el código, completo.
+    assert.equal((await verify("wp-1507")).certificate!.personName, "Hilda N.");
+    assert.equal((await verify("wp-1507-0123456789abcdef01234567")).certificate!.personName, "Hilda Nava");
+    // Lo que alguien cambió por fuera de la app deja de comprobarse como bueno.
+    await prisma.certificate.update({ where: { id: old.id }, data: { snapshot: { ...(snapshot as object), personName: "Otra Persona" } } });
+    assert.equal((await verify("wp-1507-0123456789abcdef01234567")).result, "NOT_FOUND");
     for (const text of ["TSC-20260101-ZZZZZZ", "no existe", "---", "%", "\u0000", "https://ejemplo.com/verificar/"]) {
       assert.deepEqual(await verify(text), { result: "NOT_FOUND", certificate: null }, text);
     }

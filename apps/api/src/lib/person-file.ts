@@ -3,8 +3,7 @@ import { getPrisma } from "@tsc-capacita/db";
 import type { PersonFile } from "../contract.js";
 import { auditAboutPerson, auditRow, auditSelect } from "./audit.js";
 import { can, type AuthContext } from "./auth.js";
-import { changeableRoles, personRows, personRowSelect, rolesOf } from "./people.js";
-import { canManageAccount } from "./permissions.js";
+import { changeableRoles, isManaged, personRows, personRowSelect, rolesOf, whyNotManage } from "./people.js";
 import { jobPath, personStats } from "./person-progress.js";
 import { topicsOf } from "./topics.js";
 import {
@@ -33,8 +32,9 @@ const HISTORY = 50;
 export async function personFile(auth: AuthContext, id: string, now: Date): Promise<PersonFile> {
   const prisma = getPrisma();
   const mine = { where: { userId: id }, take: MANY };
-  const [person, stats, path, topics, assignments, attempts, reinforcements, certificates, external, services, sessions, history] =
+  const [managed, person, stats, path, topics, assignments, attempts, reinforcements, certificates, external, services, sessions, history] =
     await Promise.all([
+      isManaged(auth, id),
       prisma.user.findUniqueOrThrow({
         where: { id },
         select: {
@@ -43,6 +43,8 @@ export async function personFile(auth: AuthContext, id: string, now: Date): Prom
           bio: true,
           createdAt: true,
           mustChangePassword: true,
+          permissions: true,
+          permissionsSetAt: true,
           jobProfile: { select: { id: true, name: true, level: true } }
         }
       }),
@@ -89,7 +91,7 @@ export async function personFile(auth: AuthContext, id: string, now: Date): Prom
     reinforcementRows(reinforcements, now),
     certificateRows(certificates, now)
   ]);
-  const account = { id, roles: rolesOf(person) };
+  const account = { ...person, roles: rolesOf(person) };
   const next = path.find((profile) => profile.state === "NEXT");
 
   return {
@@ -100,7 +102,7 @@ export async function personFile(auth: AuthContext, id: string, now: Date): Prom
       createdAt: iso(person.createdAt),
       jobProfile: person.jobProfile,
       mustChangePassword: person.mustChangePassword,
-      canEdit: can(auth, "PEOPLE_MANAGE") && canManageAccount(auth, account),
+      canEdit: can(auth, "PEOPLE_MANAGE") && managed && whyNotManage(auth, account) === null,
       grantableRoles: changeableRoles(auth, account)
     },
     growth: {

@@ -44,6 +44,23 @@ export function personScope(auth: AuthContext): Prisma.UserWhereInput {
   };
 }
 
+/**
+ * Personas cuya cuenta puede cambiar. Son menos que las que ve: tomar su curso o apoyar en su
+ * servicio no le entrega la cuenta de quien trabaja en el de otra persona.
+ */
+export function managedPersonScope(auth: AuthContext): Prisma.UserWhereInput {
+  if (isAdmin(auth)) {
+    return {};
+  }
+  const mine = { managers: { some: { userId: auth.userId } } } satisfies Prisma.ServiceWhereInput;
+  return {
+    OR: [
+      { createdById: auth.userId },
+      { serviceAssignments: { some: { endedAt: null, service: mine }, none: { endedAt: null, service: { status: "ACTIVE", NOT: mine } } } }
+    ]
+  };
+}
+
 /** Asignaciones que puede ver: las de sus cursos y las de la gente de sus servicios. */
 export function enrollmentScope(auth: AuthContext): Prisma.EnrollmentWhereInput {
   if (isAdmin(auth)) {
@@ -113,9 +130,14 @@ export function canSeeCourseResults(auth: AuthContext, course: { teacherId: stri
   return isStaff(auth) && (seesAllCourses(auth) || course.teacherId === auth.userId);
 }
 
+/** De los cursos de otras personas, los que puede dar quien lleva servicios. Las consignas de un sitio son nada más de quien lo lleva. */
+const forServices = (auth: AuthContext) =>
+  ({ OR: [{ kind: "COURSE" }, { serviceCourses: { some: { service: serviceScope(auth) } } }] }) satisfies Prisma.CourseWhereInput;
+
 /**
  * Cursos que le puede dar a alguien: los suyos y, si tiene servicios a su cargo, todo lo
- * publicado. Es la misma regla de `assertCanGive`, para escoger el curso y para abrir sus clases.
+ * publicado menos las consignas de otros servicios. Es la misma regla de `assertCanGive`, para
+ * escoger el curso y para abrir sus clases.
  */
 export async function givableCourses(auth: AuthContext): Promise<Prisma.CourseWhereInput> {
   const mine = courseScope(auth);
@@ -123,16 +145,26 @@ export async function givableCourses(auth: AuthContext): Promise<Prisma.CourseWh
     return mine;
   }
   const services = await getPrisma().service.count({ where: { AND: [{ status: "ACTIVE" }, serviceScope(auth)] } });
-  return services > 0 ? { OR: [mine, { status: "PUBLISHED" }] } : mine;
+  return services > 0 ? { OR: [mine, { status: "PUBLISHED", ...forServices(auth) }] } : mine;
 }
 
 /**
  * A quién le puede dar estos cursos: los que imparte, a cualquiera. Los de los demás, a la
  * gente de sus servicios. Así un supervisor capacita a su gente con todo lo que tiene TSC.
  */
-export async function assertCanGive(client: Db, auth: AuthContext, courses: Array<{ teacherId: string | null }>, userIds: string[]): Promise<void> {
-  if (seesAllCourses(auth) || courses.every((course) => course.teacherId === auth.userId)) {
+export async function assertCanGive(
+  client: Db,
+  auth: AuthContext,
+  courses: Array<{ id: string; teacherId: string | null }>,
+  userIds: string[]
+): Promise<void> {
+  const others = courses.filter((course) => course.teacherId !== auth.userId).map((course) => course.id);
+  if (seesAllCourses(auth) || others.length === 0) {
     return;
+  }
+  const allowed = await client.course.count({ where: { AND: [{ id: { in: others } }, forServices(auth)] } });
+  if (allowed < new Set(others).size) {
+    throw forbidden("Las consignas de un servicio las da quien lo lleva. Pídeselo a esa persona o a la administración.");
   }
   const people = new Set(userIds);
   const mine = await client.user.count({
@@ -140,6 +172,20 @@ export async function assertCanGive(client: Db, auth: AuthContext, courses: Arra
   });
   if (mine < people.size) {
     throw forbidden("Un curso que imparte otra persona solo se lo puedes dar a la gente de tus servicios.");
+  }
+}
+
+/** Un instructor también toma cursos, y ni se capacita ni se abre su examen él solo. */
+export function assertNotOwn(auth: AuthContext, userIds: string[], message: string): void {
+  if (!isAdmin(auth) && userIds.includes(auth.userId)) {
+    throw forbidden(message);
+  }
+}
+
+/** Un curso para todos se le asigna a toda la empresa, y eso pide poder asignar. */
+export function assertCanGiveAll(auth: AuthContext): void {
+  if (!can(auth, "ASSIGNMENTS_MANAGE")) {
+    throw forbidden("Un curso para todos se le asigna a toda la empresa, y tu cuenta no puede asignar. Pídeselo a la administración.");
   }
 }
 

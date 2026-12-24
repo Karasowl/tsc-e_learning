@@ -11,7 +11,7 @@ import { blankToNull, fieldChanges } from "../lib/fields.js";
 import { badRequest, conflict, idParams, notFound, parse } from "../lib/http.js";
 import { transaction } from "../lib/notify.js";
 import { serviceRows } from "../lib/rows.js";
-import { assertServiceInScope, serviceScope } from "../lib/scope.js";
+import { assertServiceInScope, givableCourses, serviceScope } from "../lib/scope.js";
 import { matchesSearch, normalizeText } from "../lib/search.js";
 import { replaceCourses } from "../lib/service-courses.js";
 import { serviceCoverage, serviceDetail } from "../lib/service-detail.js";
@@ -279,7 +279,7 @@ export async function registerServiceRoutes(server: FastifyInstance) {
     await assertServiceInScope(auth, service.id);
     const now = new Date();
     const userIds = await peopleIn([service.id]);
-    const { name, changes } = await replaceCourses({ serviceId: service.id, courses, now });
+    const { name, changes } = await replaceCourses({ serviceId: service.id, courses, givable: await givableCourses(auth), now });
     if (changes) {
       await log(request, auth, "SERVICE_CHANGED", service.id, `En los cursos que pide ${name}: ${changes}.`, userIds);
     }

@@ -82,15 +82,21 @@ const ruleText = (rule: NotificationRule) =>
 const note = (request: FastifyRequest, auth: AuthContext, action: AuditActionName, rule: NotificationRule, summary: string) =>
   logAdminAction({ actorId: auth.userId, action, summary, targetType: "EMAIL_RULE", targetId: rule.id, logger: request.log });
 
+/** Estos correos llevan nombres y calificaciones: hace falta poder ver expedientes. */
+async function authorizeEmails(request: FastifyRequest): Promise<AuthContext> {
+  await authorizeAdmin(request, "PEOPLE_VIEW");
+  return authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+}
+
 export async function registerEmailRoutes(server: FastifyInstance) {
   server.get("/email-rules", async (request): Promise<EmailRule[]> => {
-    await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    await authorizeEmails(request);
     const rows = await getPrisma().notificationRule.findMany({ orderBy: [{ eventType: "asc" }, { createdAt: "asc" }, { id: "asc" }] });
     return rows.map(emailRule);
   });
 
   server.post("/email-rules", async (request, reply): Promise<EmailRule> => {
-    const auth = await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const auth = await authorizeEmails(request);
     const data = ruleData(parse(ruleInput, request.body));
     const { rule, isNew } = await transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('reglas-de-correo', 0))`;
@@ -108,7 +114,7 @@ export async function registerEmailRoutes(server: FastifyInstance) {
   });
 
   server.put("/email-rules/:id", async (request): Promise<EmailRule> => {
-    const auth = await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const auth = await authorizeEmails(request);
     const { id } = parse(idParams, request.params);
     const data = ruleData(parse(ruleInput, request.body));
     const before = await getPrisma().notificationRule.findUnique({ where: { id } });
@@ -123,7 +129,7 @@ export async function registerEmailRoutes(server: FastifyInstance) {
   });
 
   server.delete("/email-rules/:id", async (request): Promise<Ok> => {
-    const auth = await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const auth = await authorizeEmails(request);
     const { id } = parse(idParams, request.params);
     const rule = await getPrisma().notificationRule.findUnique({ where: { id } });
     if (rule && (await getPrisma().notificationRule.deleteMany({ where: { id } })).count > 0) {
@@ -133,7 +139,7 @@ export async function registerEmailRoutes(server: FastifyInstance) {
   });
 
   server.get("/email-log", async (request): Promise<EmailLogPage> => {
-    await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    await authorizeEmails(request);
     const { status, ...query } = parse(logQuery, request.query);
     const [rows, groups] = await Promise.all([
       getPrisma().notificationLog.findMany({
@@ -153,7 +159,7 @@ export async function registerEmailRoutes(server: FastifyInstance) {
   });
 
   server.post("/email-log/:id/retry", async (request): Promise<EmailLogRow> => {
-    await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    await authorizeEmails(request);
     const { id } = parse(idParams, request.params);
     const log = await getPrisma().notificationLog.findUnique({ where: { id }, select: logSelect });
     if (!log) {

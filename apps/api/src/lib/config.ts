@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Una variable vacía en el archivo es lo mismo que no ponerla. */
+const filled = <Schema extends z.ZodType>(schema: Schema) => z.preprocess((value) => (value === "" ? undefined : value), schema);
+
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_PORT: z.coerce.number().int().positive().default(4000),
@@ -7,10 +10,16 @@ const configSchema = z.object({
   WEB_PUBLIC_URL: z.string().url().default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(24).default("dev-secret-change-this-before-production"),
-  JWT_EXPIRES_IN: z.string().default("30d"),
+  // Con otra cosa, o en cero, las sesiones no vencerían nunca o nadie podría entrar.
+  JWT_EXPIRES_IN: filled(
+    z
+      .string()
+      .regex(/^[1-9]\d*(s|m|h|d|w)$/, "JWT_EXPIRES_IN lleva un número y su unidad: 45m, 12h o 30d.")
+      .default("30d")
+  ),
   // Llave de los sellos de las constancias. Sin indicarla se usa la de las sesiones, y
   // entonces cambiar aquella deja sin sello válido a las constancias ya emitidas.
-  SEAL_SECRET: z.string().min(24).optional(),
+  SEAL_SECRET: filled(z.string().min(24).optional()),
   GOOGLE_CLIENT_ID: z.string().optional(),
   // Only the local filesystem driver is implemented. "s3" was never wired, so it
   // is not an accepted value: setting STORAGE_DRIVER=s3 fails config validation
@@ -89,10 +98,12 @@ export function getConfig(): AppConfig {
 export function readConfig(env = process.env): AppConfig {
   const parsed = configSchema.parse(env);
 
-  // Los valores de ejemplo están a la vista en el repositorio: con ellos, cualquiera
-  // podría fabricarse una sesión de administrador.
-  if (parsed.NODE_ENV === "production" && /change|replace|ejemplo|example/i.test(parsed.JWT_SECRET)) {
-    throw new Error("JWT_SECRET debe configurarse con un valor propio en producción, no con el de ejemplo.");
+  // Los valores de ejemplo están a la vista en el repositorio: con ellos, cualquiera podría
+  // fabricarse una sesión de administrador o el sello de una constancia.
+  for (const name of ["JWT_SECRET", "SEAL_SECRET"] as const) {
+    if (parsed.NODE_ENV === "production" && /change|replace|ejemplo|example/i.test(parsed[name] ?? "")) {
+      throw new Error(`${name} debe configurarse con un valor propio en producción, no con el de ejemplo.`);
+    }
   }
   // Salen en los códigos QR de las constancias, en los correos y en las imágenes de las clases.
   for (const name of ["API_PUBLIC_URL", "WEB_PUBLIC_URL"] as const) {

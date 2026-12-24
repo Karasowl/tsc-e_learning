@@ -5,6 +5,8 @@ import { EVER_ACCREDITED, learnerCourses } from "./course-cards.js";
 import { courseLessons, toMinutes, type LearnerLesson } from "./course-lessons.js";
 import { closeExpiredAttempts } from "./exam-closing.js";
 import { renderHtml } from "./rich-text.js";
+import { getSettings } from "./settings.js";
+import { countable } from "./survey-results.js";
 import { mergeTopics, readTopics } from "./topics.js";
 import { courseRef, courseSelect, fileLink, fileSelect, iso, isoOrNull, personRef, personSelect } from "./views.js";
 
@@ -12,7 +14,7 @@ import { courseRef, courseSelect, fileLink, fileSelect, iso, isoOrNull, personRe
 export async function courseDetail(userId: string, courseId: string, now: Date): Promise<CourseDetail> {
   const prisma = getPrisma();
   await closeExpiredAttempts(now, userId);
-  const [[mine], { stop, lessons }, course, rating] = await Promise.all([
+  const [[mine], { stop, lessons }, course, opinions, { surveys }] = await Promise.all([
     learnerCourses(prisma, { userId, courseId, now }),
     courseLessons(prisma, { userId, courseId }),
     prisma.course.findUniqueOrThrow({
@@ -39,12 +41,15 @@ export async function courseDetail(userId: string, courseId: string, now: Date):
         reviews: { where: { userId }, select: { rating: true, body: true } }
       }
     }),
-    prisma.courseReview.aggregate({
+    prisma.courseReview.findMany({
       where: { courseId, status: "APPROVED", rating: { not: null } },
-      _avg: { rating: true },
-      _count: { rating: true }
-    })
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { userId: true, courseId: true, rating: true }
+    }),
+    getSettings()
   ]);
+  // De una en una se sabría qué puso cada quien.
+  const stars = countable(opinions, surveys.minResponses).map((opinion) => opinion.rating!);
   const { card, exams, reinforcements, enrollment, canRenew } = mine!;
   const [reinforcement] = reinforcements;
   const review = course.reviews[0];
@@ -78,8 +83,8 @@ export async function courseDetail(userId: string, courseId: string, now: Date):
     requiresSession: course.requiresSession,
     canRenew,
     review: {
-      average: rating._avg.rating === null ? null : Math.round(rating._avg.rating * 10) / 10,
-      count: rating._count.rating,
+      average: stars.length === 0 ? null : Math.round((stars.reduce((sum, value) => sum + value, 0) / stars.length) * 10) / 10,
+      count: stars.length,
       mine: review?.rating ? { rating: review.rating, body: review.body } : null
     },
     preview: enrollment === null

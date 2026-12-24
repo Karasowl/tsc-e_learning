@@ -5,8 +5,26 @@
  * teléfono y la misma red, y no se les puede cerrar la puerta por entrar bien. Vive en
  * memoria: al reiniciar la API se empieza de cero.
  */
+import { isIPv6 } from "node:net";
 import { HttpError } from "./http.js";
 import { plural } from "./text.js";
+
+/**
+ * De quién se cuentan los intentos. En IPv6 una sola casa tiene millones de direcciones, así que
+ * se cuenta su red, que son los primeros cuatro grupos. Una IPv4 escrita como IPv6 es la misma.
+ */
+export function networkOf(address: string): string {
+  const ip = address.replace(/%.*$/, "").replace(/^::ffff:(?=\d+\.)/i, "");
+  if (!isIPv6(ip)) {
+    return ip;
+  }
+  // Los últimos dos grupos pueden venir escritos como IPv4.
+  const [head = "", tail] = ip.replace(/\d+\.\d+\.\d+\.\d+$/, "0:0").split("::");
+  const groups = (text: string) => text.split(":").filter(Boolean);
+  const [left, right] = [groups(head), groups(tail ?? "")];
+  const all = [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${all.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
+}
 
 type Counter = { failures: number; resetAt: number };
 
@@ -40,6 +58,14 @@ export class AttemptLimiter {
       this.sweep(now);
     }
     this.counters.set(key, { failures: 1, resetAt: now + this.windowMs });
+  }
+
+  /** Regresa un intento que se anotó antes de saber que era bueno. */
+  forgive(key: string): void {
+    const counter = this.counters.get(key);
+    if (counter && counter.failures > 0) {
+      counter.failures -= 1;
+    }
   }
 
   clear(key: string): void {

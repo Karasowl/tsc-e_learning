@@ -1,5 +1,6 @@
 /** Lo que vale para toda la API: orígenes, cupo por persona, errores y encabezados. */
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { signSession } from "./lib/auth.js";
 import { readConfig } from "./lib/config.js";
@@ -91,7 +92,14 @@ test("las respuestas largas viajan comprimidas", async (context) => {
 test("en el registro queda qué se pidió, sin llaves ni datos de nadie", () => {
   assert.equal(loggedUrl("/people?search=Luis%20P%C3%A9rez&status=INVITED&page=2"), "/people?search&status&page");
   assert.equal(loggedUrl("/assets/a1/file?e=1790000000000&s=firma-del-enlace"), "/assets/a1/file?e&s");
-  assert.equal(loggedUrl("/auth/invitation/llave-secreta?x=7221234567"), "/auth/invitation/[oculto]?x");
-  assert.equal(loggedUrl("/auth/invitation/llave-secreta/activate"), "/auth/invitation/[oculto]/activate");
+  const key = randomBytes(32).toString("base64url");
+  for (const [asked, noted] of [
+    [`/auth/invitation/${key}?x=7221234567`, "/auth/invitation/[oculto]?x"],
+    [`/auth/invitation/${key}/activate`, "/auth/invitation/[oculto]/activate"],
+    [`/Auth//invitation/${key}`, "/Auth//invitation/[oculto]"],
+    ["/people/cmy11n7j700047dbxl3d18gkq", "/people/cmy11n7j700047dbxl3d18gkq"]
+  ] as const) {
+    assert.equal(loggedUrl(asked), noted);
+  }
   assert.equal(loggedUrl("/me"), "/me");
 });

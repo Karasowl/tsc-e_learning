@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listText, normalizePhone, percentText, plural, sentence, whatsappUrl } from "./text.js";
+import { cutText, listText, normalizePhone, percentText, plural, sentence, whatsappUrl } from "./text.js";
 import { formatDateTime } from "./time.js";
 
 test("cuenta y enumera como se habla", () => {
@@ -13,6 +13,13 @@ test("cuenta y enumera como se habla", () => {
 test("una frase que acaba en una hora no lleva dos puntos finales", () => {
   assert.equal(sentence(`Es el ${formatDateTime(new Date("2026-12-24T23:30:00Z"))}`), "Es el 24 de diciembre a las 5:30 p.m.");
   assert.equal(sentence("Es en la caseta 1"), "Es en la caseta 1.");
+});
+
+test("al recortar no queda medio emoji, que la base no acepta", () => {
+  assert.equal(cutText("abc", 5), "abc");
+  assert.equal(cutText("abcdef", 3), "abc");
+  assert.equal(cutText("ab😀", 3), "ab");
+  assert.equal(cutText("ab😀", 4), "ab😀");
 });
 
 test("un porcentaje nunca se redondea a favor", () => {

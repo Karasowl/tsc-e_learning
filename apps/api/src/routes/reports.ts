@@ -6,13 +6,13 @@ import { z } from "zod";
 import type { AssignmentRow, TrainingReport, TrainingStatus } from "../contract.js";
 import { assignmentWhere } from "../lib/assignment-filters.js";
 import { logAdminAction } from "../lib/audit.js";
-import { authorizeStaff, type AuthContext } from "../lib/auth.js";
+import { authorize, type AuthContext } from "../lib/auth.js";
 import { countAll, toCompliance } from "../lib/compliance.js";
 import { assertDayOrder, dayFilter, fromDay, toDay } from "../lib/day-range.js";
 import { sendExcel, type ExcelColumn, type ExcelFact } from "../lib/excel.js";
 import { pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { averageScore } from "../lib/person-progress.js";
-import { serviceScope } from "../lib/scope.js";
+import { courseScope, enrollmentScope, serviceScope } from "../lib/scope.js";
 import { getSettings } from "../lib/settings.js";
 import { plural } from "../lib/text.js";
 import { formatLongDate, localDayKey } from "../lib/time.js";
@@ -151,8 +151,9 @@ async function* exportRows(ids: string[], now: Date): AsyncGenerator<ExportRow> 
 /** Los filtros en palabras, para la hoja de resumen y la bitácora. */
 async function filterFacts(auth: AuthContext, query: Filters): Promise<ExcelFact[]> {
   const prisma = getPrisma();
+  const known = { OR: [courseScope(auth), { enrollments: { some: enrollmentScope(auth) } }] } satisfies Prisma.CourseWhereInput;
   const [course, service, client, teacher] = await Promise.all([
-    query.courseId ? prisma.course.findUnique({ where: { id: query.courseId }, select: { title: true } }) : null,
+    query.courseId ? prisma.course.findFirst({ where: { AND: [{ id: query.courseId }, known] }, select: { title: true } }) : null,
     query.serviceId
       ? prisma.service.findFirst({ where: { AND: [{ id: query.serviceId }, serviceScope(auth)] }, select: { name: true } })
       : null,
@@ -160,7 +161,7 @@ async function filterFacts(auth: AuthContext, query: Filters): Promise<ExcelFact
       ? prisma.client.findFirst({ where: { id: query.clientId, services: { some: serviceScope(auth) } }, select: { name: true } })
       : null,
     query.teacherId
-      ? prisma.user.findFirst({ where: { id: query.teacherId, authoredCourses: { some: {} } }, select: { displayName: true } })
+      ? prisma.user.findFirst({ where: { id: query.teacherId, authoredCourses: { some: known } }, select: { displayName: true } })
       : null
   ]);
   const facts = [
@@ -199,7 +200,7 @@ function summaryFacts({ summary, counts }: Totals, applied: ExcelFact[], status:
 
 export async function registerReportRoutes(server: FastifyInstance) {
   server.get("/reports/training", async (request): Promise<TrainingReport> => {
-    const auth = await authorizeStaff(request);
+    const auth = await authorize(request, "PEOPLE_VIEW");
     const query = parse(filters.extend(pageQuery.shape), request.query);
     assertDayOrder(query);
     const now = new Date();
@@ -217,7 +218,7 @@ export async function registerReportRoutes(server: FastifyInstance) {
   });
 
   server.get("/reports/training/export.xlsx", { compress: false }, async (request, reply) => {
-    const auth = await authorizeStaff(request);
+    const auth = await authorize(request, "PEOPLE_VIEW");
     const query = parse(filters, request.query);
     assertDayOrder(query);
     const now = new Date();

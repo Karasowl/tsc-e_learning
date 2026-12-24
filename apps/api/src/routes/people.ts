@@ -6,10 +6,10 @@ import { z } from "zod";
 import type { ImportResult, MovePreview, Page, PersonCreated, PersonFile, PersonOption, PersonRow } from "../contract.js";
 import { accessLink, trySendLink } from "../lib/access-links.js";
 import { logAdminAction } from "../lib/audit.js";
-import { authorize, authorizeStaff } from "../lib/auth.js";
+import { authorize, authorizeStaff, isAdmin } from "../lib/auth.js";
 import { changesText } from "../lib/changes.js";
 import { dayField } from "../lib/day-input.js";
-import { idParams, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { forbidden, idParams, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { emailField, employeeCodeField, phoneField } from "../lib/identity.js";
 import { importInput } from "../lib/people-import-plan.js";
 import { importPeople } from "../lib/people-import.js";
@@ -106,8 +106,11 @@ export async function registerPeopleRoutes(server: FastifyInstance) {
    * también fuera de su alcance, así que no trae contacto ni se puede buscar por él.
    */
   server.get("/people/options", async (request): Promise<PersonOption[]> => {
-    await authorizeStaff(request);
+    const auth = await authorizeStaff(request);
     const query = parse(optionsQuery, request.query);
+    if (query.role !== "STUDENT" && query.role !== "TEACHER" && !isAdmin(auth)) {
+      throw forbidden();
+    }
     const limit = Math.min(query.limit, MAX_OPTIONS);
     const enrolled = { courseId: query.courseId ?? "", status: { not: "SUSPENDED" } } satisfies Prisma.EnrollmentWhereInput;
     const found = await getPrisma().user.findMany({
@@ -169,6 +172,8 @@ export async function registerPeopleRoutes(server: FastifyInstance) {
 
   server.put("/people/:id", async (request): Promise<PersonFile> => {
     const auth = await authorize(request, "PEOPLE_MANAGE");
+    // Regresa el expediente completo.
+    await authorize(request, "PEOPLE_VIEW");
     const person = await manageablePerson(auth, parse(idParams, request.params).id);
     const input = parse(personInput, request.body);
     const now = new Date();

@@ -3,12 +3,12 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { Ok, PermissionCatalog, StaffRow } from "../contract.js";
+import type { AccessClosed, Ok, PermissionCatalog, StaffRow } from "../contract.js";
 import { closeSessions, setPermissions } from "../lib/account-changes.js";
 import { logAdminAction } from "../lib/audit.js";
 import { authorize, authorizeStaff, authorizeSuperAdmin, isSuperAdmin, type AuthContext } from "../lib/auth.js";
 import { conflict, forbidden, idParams, notFound, parse } from "../lib/http.js";
-import { rolesOf } from "../lib/people.js";
+import { rolesOf, whyNotManage } from "../lib/people.js";
 import {
   PERMISSION_CATALOG,
   PERMISSION_PRESETS,
@@ -68,6 +68,7 @@ async function staffRows(auth: AuthContext, where: Prisma.UserWhereInput): Promi
       permissions: effectivePermissions({ ...person, roles }),
       customized: person.permissionsSetAt !== null,
       grantable: editable ? grantablePermissions(auth, roles) : [],
+      manageable: whyNotManage(auth, { ...person, roles }) === null,
       lastLoginAt: isoOrNull(person.lastLoginAt),
       courses: person._count.authoredCourses,
       services: person._count.managedServices,
@@ -104,7 +105,7 @@ export async function registerStaffRoutes(server: FastifyInstance) {
     return staffRow(auth, parse(idParams, request.params).id);
   });
 
-  server.put("/staff/:id/permissions", async (request): Promise<StaffRow> => {
+  server.put("/staff/:id/permissions", async (request): Promise<StaffRow & AccessClosed> => {
     const auth = await authorize(request, "INSTRUCTORS_MANAGE");
     const person = await staffRow(auth, parse(idParams, request.params).id);
     if (person.id === auth.userId) {
@@ -114,7 +115,7 @@ export async function registerStaffRoutes(server: FastifyInstance) {
       throw conflict("El superadministrador puede hacer todo, y eso no se ajusta.", "SUPERADMIN");
     }
     const { permissions } = parse(z.object({ permissions: z.array(permission).max(30).nullable() }), request.body);
-    const { before, after } = await setPermissions(person.id, permissions, auth);
+    const { before, after, needsLink } = await setPermissions(person.id, permissions, { auth, now: new Date() });
     const labels = (keep: (key: (typeof before)[number]) => boolean) =>
       PERMISSION_CATALOG.filter((item) => keep(item.key)).map((item) => item.label);
     const given = labels((key) => after.includes(key) && !before.includes(key));
@@ -133,7 +134,7 @@ export async function registerStaffRoutes(server: FastifyInstance) {
         logger: request.log
       });
     }
-    return staffRow(auth, person.id);
+    return { ...(await staffRow(auth, person.id)), needsLink };
   });
 
   server.post("/staff/:id/close-sessions", async (request): Promise<Ok> => {

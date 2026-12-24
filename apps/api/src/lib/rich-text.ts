@@ -6,6 +6,7 @@
  */
 import sanitizeHtml, { type IOptions } from "sanitize-html";
 import { getConfig } from "./config.js";
+import { cutText } from "./text.js";
 
 const VIDEO_HOSTS = ["www.youtube.com", "youtube.com", "www.youtube-nocookie.com", "player.vimeo.com", "drive.google.com"];
 
@@ -102,8 +103,7 @@ export function excerpt(html: string | null | undefined, max = 160): string {
   if (text.length <= max) {
     return text;
   }
-  const cut = text.slice(0, max - 1);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max / 2)).trimEnd()}…`;
+  return `${cutText(text, Math.max(text.lastIndexOf(" ", max - 2), max / 2)).trimEnd()}…`;
 }
 
 /** Sin saltar otro "<": con miles de etiquetas a medio abrir, buscar el cierre de cada una hasta el final del texto traba la API. */

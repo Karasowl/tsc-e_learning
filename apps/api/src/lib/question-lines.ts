@@ -3,6 +3,7 @@
  * uno. Las preguntas se arman en lib/question-import.ts.
  */
 import { QUESTION_LIMITS } from "./question-options.js";
+import { cutText } from "./text.js";
 
 // ---------------------------------------------------------------------------
 // Limpiar
@@ -43,7 +44,7 @@ export function toLines(text: string): string[] {
     .replace(/(?<=^|[ .])(v|verdadero) ?([([] ?x? ?[)\]]) ?(f|falso) ?([([] ?x? ?[)\]])/gim, "$2 $1 $4 $3")
     .replace(CHAT, "\n")
     .split("\n")
-    .map((line) => line.trim().slice(0, QUESTION_LIMITS.prompt))
+    .map((line) => cutText(line.trim(), QUESTION_LIMITS.prompt))
     .map((line) => (NOISE.some((pattern) => pattern.test(line)) ? "" : line));
   // En un documento a doble espacio, un renglón vacío no separa nada.
   const filled = lines.filter(Boolean);

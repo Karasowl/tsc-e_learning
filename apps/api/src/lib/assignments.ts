@@ -16,7 +16,7 @@ import { refreshProgress } from "./completion.js";
 import { courseAppliesTo } from "./compliance.js";
 import { coursesAssigned, trainingRegistered } from "./events.js";
 import type { Db } from "./notify.js";
-import { cancelReinforcements } from "./reinforcement.js";
+import { cancelReinforcements, reopenReinforcements } from "./reinforcement.js";
 import { endOfLocalDay } from "./time.js";
 import { isAccredited } from "./training-status.js";
 
@@ -242,6 +242,10 @@ export async function applyAssignments(
   }
   for (const { userId, courseId } of toRefresh) {
     await refreshProgress(tx, { userId, courseId, now, activity: false });
+  }
+  for (const courseId of new Set(toRefresh.map((item) => item.courseId))) {
+    const userIds = toRefresh.filter((item) => item.courseId === courseId).map((item) => item.userId);
+    await reopenReinforcements(tx, { courseId, userIds });
   }
 
   if (options.notify !== false) {

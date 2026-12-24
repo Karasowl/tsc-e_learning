@@ -183,16 +183,18 @@ async function settle(
       where: { userId, quizId, cycle, preview: false, status: { not: "VOIDED" }, id: { not: attempt.id } }
     });
     await awardExamBadges(tx, { userId, courseId, scorePercent, firstTry: others === 0, now });
-  } else if (closes) {
-    reinforcementId = await openReinforcement(tx, {
+  } else if (quiz.lockOnFail) {
+    const id = await openReinforcement(tx, {
       userId,
       courseId,
       quizId,
       attemptId: attempt.id,
       cycle,
       topics: weakTopics(topics),
+      closes,
       now
     });
+    reinforcementId = closes ? id : null;
   }
 
   await examGraded(tx, {

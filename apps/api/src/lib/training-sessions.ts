@@ -5,7 +5,8 @@ import type { SessionDetail } from "../contract.js";
 import { dueOnceTrained } from "./assignments.js";
 import { can, isAdmin, type AuthContext } from "./auth.js";
 import { takeTurn } from "./batches.js";
-import { conflict, notFound } from "./http.js";
+import type { Collaborator } from "./collaborators.js";
+import { badRequest, conflict, notFound } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { formatShortDate } from "./time.js";
 import { trainingFactsSelect, trainingStatus } from "./training-status.js";
@@ -139,6 +140,15 @@ export function changeSession<Result>(
 export function assertNotCancelled(session: SessionData): void {
   if (session.status === "CANCELLED") {
     throw conflict("Esta capacitación se canceló. Programa otra.", "SESSION_CANCELLED");
+  }
+}
+
+/** Quien la imparte firma por los demás, así que no puede ser también uno de ellos. */
+export function assertNotListed(instructorId: string | null, people: Collaborator[]): void {
+  const teacher = people.find((person) => person.id === instructorId);
+  if (teacher) {
+    const message = `${teacher.displayName} imparte esta capacitación y no puede estar también en la lista. Quita su nombre o elige a otra persona para impartirla.`;
+    throw badRequest(message, { userIds: message });
   }
 }
 

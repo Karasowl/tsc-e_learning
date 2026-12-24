@@ -6,7 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { AssignmentAction } from "../contract.js";
 import { applyAssignments, dueAfterPause, pauseEnrollments, registerTraining, renewEnrollment } from "./assignments.js";
-import type { AuthContext } from "./auth.js";
+import { isAdmin, type AuthContext } from "./auth.js";
 import { inBatches } from "./batches.js";
 import { coursesAssigned } from "./events.js";
 import { trainerFor } from "./give-training.js";
@@ -42,28 +42,42 @@ export type ActionInput = {
   reason: string | null;
   now: Date;
 };
-/** `paused` es solo de REMOVE: lo que ya tenía historia y por eso no se borró. */
-export type Outcome = { done: Target[]; paused: Target[] };
+type Changed = {
+  done: Target[];
+  /** Solo de REMOVE: lo que ya tenía historia y por eso no se borró. */
+  paused: Target[];
+};
+/** `own`: cuántas eran de quien lo pidió, y por eso se quedaron igual. */
+export type Outcome = Changed & { own: number };
 
 const idsOf = (rows: Target[]) => rows.map((row) => row.id);
 const isOpen = (row: Target) => row.status === "ACTIVE" || row.status === "EXPIRED";
 /** La persona sigue en la empresa y el curso se sigue dando. */
 const isCurrent = (row: Target) => row.user.status !== "DISABLED" && row.course.status === "PUBLISHED";
 
-/** Hace la acción con las que le tocan a quien la pide. */
+/**
+ * Hace la acción con las que le tocan a quien la pide. Lo propio lo cambia otra persona, salvo en
+ * administración: nadie se registra su capacitación ni se quita lo que se le venció.
+ */
 export async function runAction(action: AssignmentAction, wanted: string[], input: ActionInput): Promise<Outcome> {
-  const mine = await getPrisma().enrollment.findMany({
-    where: { AND: [{ id: { in: wanted } }, enrollmentScope(input.auth)] },
+  const { auth } = input;
+  const found = await getPrisma().enrollment.findMany({
+    where: { AND: [{ id: { in: wanted } }, enrollmentScope(auth)] },
     select: { id: true, userId: true }
   });
-  const people = [...groupBy(mine, (row) => row.userId).values()];
+  const others = isAdmin(auth) ? found : found.filter((row) => row.userId !== auth.userId);
+  const people = [...groupBy(others, (row) => row.userId).values()];
   const outcomes = await inBatches(people, PEOPLE_PER_BATCH, async (tx, batch) => {
     const ids = batch.flat().map((row) => row.id);
     // Se apartan antes de leerlas: quien está terminando su curso en este momento acaba primero.
     await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
     return ACTIONS[action](tx, await targets(tx, ids), input);
   });
-  return { done: outcomes.flatMap((item) => item.done), paused: outcomes.flatMap((item) => item.paused) };
+  return {
+    done: outcomes.flatMap((item) => item.done),
+    paused: outcomes.flatMap((item) => item.paused),
+    own: found.length - others.length
+  };
 }
 
 const targets = (tx: Db, ids: string[]) =>
@@ -73,7 +87,7 @@ const targets = (tx: Db, ids: string[]) =>
     select: targetSelect
   });
 
-const ACTIONS: Record<AssignmentAction, (tx: Db, rows: Target[], input: ActionInput) => Promise<Outcome>> = {
+const ACTIONS: Record<AssignmentAction, (tx: Db, rows: Target[], input: ActionInput) => Promise<Changed>> = {
   /** Lo vencido se vuelve a abrir. Lo acreditado y lo que está en pausa no tiene plazo que alargar. */
   async EXTEND(tx, rows, { dueAt }) {
     const expiresAt = endOfLocalDay(dueAt!);

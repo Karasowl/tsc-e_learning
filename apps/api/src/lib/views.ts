@@ -343,6 +343,7 @@ export const certificateSelect = {
   scorePercent: true,
   validUntil: true,
   snapshot: true,
+  seal: true,
   issuedById: true,
   printedAt: true,
   signedAt: true,

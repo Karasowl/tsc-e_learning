@@ -1,4 +1,5 @@
 /** Los cursos que pide un servicio. La lista se manda completa y reemplaza a la anterior. */
+import type { Prisma } from "@prisma/client";
 import { takeTurn } from "./batches.js";
 import { badRequest } from "./http.js";
 import { transaction } from "./notify.js";
@@ -14,9 +15,11 @@ const describe = (link: CourseLink) =>
   ].join(" ");
 
 /** Guarda la lista y cuenta en una frase qué cambió. `changes` null: ya estaba así. */
-export async function replaceCourses({ serviceId, courses, now }: {
+export async function replaceCourses({ serviceId, courses, givable, now }: {
   serviceId: string;
   courses: CourseLink[];
+  /** Los que puede dar quien los agrega. */
+  givable: Prisma.CourseWhereInput;
   now: Date;
 }): Promise<{ name: string; changes: string | null }> {
   return transaction(async (tx) => {
@@ -26,7 +29,7 @@ export async function replaceCourses({ serviceId, courses, now }: {
       select: { name: true, courses: { orderBy: { createdAt: "asc" }, select: { courseId: true, dueDays: true, positions: true } } }
     });
     const known = await tx.course.findMany({
-      where: { id: { in: [...before, ...courses].map((item) => item.courseId) } },
+      where: { OR: [{ id: { in: before.map((item) => item.courseId) } }, { AND: [{ id: { in: courses.map((item) => item.courseId) } }, givable] }] },
       select: { id: true, title: true, status: true }
     });
     const courseOf = new Map(known.map((course) => [course.id, course]));

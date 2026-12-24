@@ -140,7 +140,8 @@ export async function registerAssetRoutes(server: FastifyInstance) {
       await getPrisma().asset.update({ where: { id }, data: { lessonId: null } });
     }
     const removed = await removeUnusedAssets([id]);
-    if (removed.length === 0) {
+    // Un documento ya salió de su clase. Si otra lo usa, el archivo se queda para esa.
+    if (removed.length === 0 && !asset.lessonId) {
       throw conflict("Ese archivo se está usando en otra parte del curso. Quítalo de ahí primero.", "IN_USE");
     }
     return { ok: true };

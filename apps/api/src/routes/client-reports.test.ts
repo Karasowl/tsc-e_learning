@@ -387,6 +387,24 @@ if (app) {
     });
     assert.doesNotMatch(JSON.stringify(counted.sheets.get("Seguimiento")), /Memo/);
     assert.doesNotMatch(counted.pdf?.split("Seguimiento")[1] ?? "", /Memo/);
+    // Tampoco se deduce de cuántos cursos tiene cada quien.
+    const perPerson = /"required":\d|Cursos al día|Cursos pedidos|Acreditados de/;
+    assert.deepEqual(counted.report.data.people!.map((person) => [person.accredited, person.required, person.ready]), Array(3).fill([null, null, null]));
+    for (const [where, text] of Object.entries(counted.all)) {
+      assert.doesNotMatch(text ?? "", perPerson, where);
+    }
+    assert.match(full.pdf ?? "Cursos al día", /Cursos al día/);
+
+    // Sin calificaciones y con una sola persona examinada, los temas dirían cuánto sacó.
+    const alone = await outputs({ scores: false });
+    assert.equal(alone.report.data.topics, null);
+    assert.ok(alone.report.data.warnings.some((text) => text.startsWith("Muy poca gente presentó examen")));
+    const topicScores = [{ topic: "Clases de fuego", correct: 1, total: 1, percent: 100 }];
+    await prisma.quizAttempt.createMany({
+      data: [memo, nora].map(({ id }) => ({ userId: id, quizId: exam.id, status: "PASSED" as const, submittedAt: at(-20), topicScores }))
+    });
+    const several = (await outputs({ scores: false })).report.data;
+    assert.deepEqual([several.topics?.length, several.warnings.some((text) => text.startsWith("Muy poca gente"))], [2, false]);
 
     const nothing = Object.fromEntries(Object.keys(FULL_REPORT).map((key) => [key, false])) as ClientReportOptions;
     const empty = await outputs(nothing);

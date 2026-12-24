@@ -5,15 +5,15 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Ok, Page, ReinforcementDetail, ReinforcementRow } from "../contract.js";
 import { logAdminAction } from "../lib/audit.js";
-import { authorize, isAdmin, type AuthContext } from "../lib/auth.js";
+import { authorize, type AuthContext } from "../lib/auth.js";
 import { closeExpiredAttempts } from "../lib/exam-closing.js";
-import { forbidden, idParams, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { idParams, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
 import { transaction } from "../lib/notify.js";
 import { changeReinforcement, openOneMore, resolvedError } from "../lib/reinforcement-changes.js";
 import { reinforcementDetail } from "../lib/reinforcement-detail.js";
 import { REINFORCEMENT_METHODS, releaseReinforcement } from "../lib/reinforcement.js";
 import { excerpt } from "../lib/rich-text.js";
-import { enrollmentScope, reinforcementScope } from "../lib/scope.js";
+import { assertNotOwn, enrollmentScope, reinforcementScope } from "../lib/scope.js";
 import { peopleMatching } from "../lib/search.js";
 import { sentence } from "../lib/text.js";
 import { reinforcementRows, reinforcementSelect } from "../lib/views.js";
@@ -57,12 +57,7 @@ async function findCase(auth: AuthContext, caseId: string) {
   return item;
 }
 
-/** Un instructor también toma cursos, y no puede abrirse él solo el examen que reprobó. */
-function assertNotOwn(auth: AuthContext, userId: string): void {
-  if (userId === auth.userId && !isAdmin(auth)) {
-    throw forbidden("Este examen es tuyo. Pídele a otra persona del equipo que te lo abra.");
-  }
-}
+const OWN_EXAM = "Este examen es tuyo. Pídele a otra persona del equipo que te lo abra.";
 
 /** Las notas completas se quedan en el refuerzo. */
 const withNotes = (summary: string, notes: string | null) => (notes ? sentence(`${summary} Notas: ${excerpt(notes)}`) : summary);
@@ -130,7 +125,7 @@ export async function registerReinforcementRoutes(server: FastifyInstance) {
     const params = parse(idParams, request.params);
     const { method, notes = null } = parse(releaseInput, request.body);
     const item = await findCase(auth, params.id);
-    assertNotOwn(auth, item.userId);
+    assertNotOwn(auth, [item.userId], OWN_EXAM);
     const now = new Date();
     const released = await transaction((tx) =>
       releaseReinforcement(tx, { id: params.id, method, notes, resolvedById: auth.userId, now })
@@ -174,7 +169,7 @@ export async function registerReinforcementRoutes(server: FastifyInstance) {
     if (!enrollment) {
       throw notFound("Esa persona no tiene asignado este examen.");
     }
-    assertNotOwn(auth, userId);
+    assertNotOwn(auth, [userId], OWN_EXAM);
     const now = new Date();
     await closeExpiredAttempts(now, userId);
     await openOneMore({ userId, quizId, notes, actorId: auth.userId, now });
