@@ -87,7 +87,7 @@ if (app) {
       attempts: 0,
       problem: "Ana no tiene un correo registrado."
     });
-    assert.deepEqual([second!.subject, second!.to, second!.problem], ["Ana reprobó Rondines: 60 %", ["rh-mal@pruebas.local"], null]);
+    assert.deepEqual([second!.subject, second!.to, second!.problem], ["Ana reprobó Rondines: 60%", ["rh-mal@pruebas.local"], null]);
     const failed = await admin.get("/email-log?status=FAILED");
     assert.deepEqual(failed.body.items.map((item: EmailLogRow) => [item.subject, item.problem]), [["Anuncio publicado: Viejo", "No se pudo entregar."]]);
     assert.equal((await admin.get("/email-log?status=OTRO")).status, 400);
@@ -120,7 +120,7 @@ if (app) {
 
     assert.deepEqual(mail.inbox.map((message) => [message.to, message.subject]), [
       ["ana@pruebas.local", "Ya puedes repetir el examen de Rondines"],
-      ["rh@pruebas.local", "Ana reprobó Rondines: 60 %"]
+      ["rh@pruebas.local", "Ana reprobó Rondines: 60%"]
     ]);
     assert.doesNotMatch(JSON.stringify((await admin.get("/email-log")).body), /secreta|servidor-interno/);
   });

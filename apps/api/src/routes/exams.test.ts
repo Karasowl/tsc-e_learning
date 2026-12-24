@@ -67,7 +67,7 @@ if (app) {
       [result.passed, result.scorePercent, result.correct, result.total, result.answered, result.timedOut],
       [true, 100, 4, 4, 4, false]
     );
-    assert.deepEqual([result.state, result.stateText, result.questions, result.courseCompleted], ["PASSED", "Aprobado con 100 %.", null, true]);
+    assert.deepEqual([result.state, result.stateText, result.questions, result.courseCompleted], ["PASSED", "Aprobado con 100%.", null, true]);
     assert.deepEqual(result.topics.map((topic) => [topic.topic, topic.percent]), [["Accesos", 100], ["Radio", 100]]);
     assert.ok(result.certificate?.folio);
     assert.equal(result.xpDelta, 240);

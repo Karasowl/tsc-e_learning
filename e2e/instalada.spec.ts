@@ -3,6 +3,7 @@
  * lo que la abre sin señal solo existe ahí.
  */
 import type { Page } from "@playwright/test";
+import type { NoticesPage } from "../apps/api/src/contract";
 import { expect, keepSession, settled, test } from "./support";
 
 /** Ya puede abrirse sin señal: el teléfono guardó la app. */
@@ -88,16 +89,19 @@ test("una versión nueva espera a que la persona la ponga y no interrumpe un exa
 
 test("un aviso en el teléfono abre lo que dice", async ({ page, context, enter, api, baseURL }) => {
   await context.grantPermissions(["notifications"], { origin: baseURL! });
-  const guard = await api.newPerson();
+  const course = await api.newCourse();
+  const guard = await api.newPerson({ courseIds: [course.id] });
+  const notices = async () => (await api.as(guard).get<NoticesPage>("/me/notices")).items;
+  const [{ id } = { id: "" }] = await notices();
   await enter(guard, "/inicio");
   await stored(page);
-  await push(page, { id: "a1", title: "Tienes un curso nuevo", body: "Vence en 15 días.", href: "/constancias" });
+  await push(page, { id, reads: id, title: "Tienes un curso nuevo", body: "Vence en 15 días.", href: "/constancias" });
   const shown = () =>
     page.evaluate(async () => {
       const [notice] = await (await navigator.serviceWorker.ready).getNotifications();
       return notice ? { title: notice.title, body: notice.body, tag: notice.tag } : null;
     });
-  await expect.poll(shown).toEqual({ title: "Tienes un curso nuevo", body: "Vence en 15 días.", tag: "a1" });
+  await expect.poll(shown).toEqual({ title: "Tienes un curso nuevo", body: "Vence en 15 días.", tag: id });
   // El navegador de las pruebas no enseña avisos que se puedan tocar: el toque se simula adentro.
   await context.serviceWorkers()[0]!.evaluate(async () => {
     type Scope = { registration: ServiceWorkerRegistration; NotificationEvent: new (type: string, init: object) => Event; dispatchEvent(event: Event): void };
@@ -107,6 +111,14 @@ test("un aviso en el teléfono abre lo que dice", async ({ page, context, enter,
     worker.dispatchEvent(Object.assign(click, { waitUntil: () => {} }));
   });
   await expect(page).toHaveURL(/\/constancias$/);
+  // Tocarlo ya es haberlo leído, también cuando la app estaba cerrada y se abre desde el aviso.
+  await expect.poll(notices).toMatchObject([{ id, read: true }]);
+  const other = await api.newCourse();
+  await api.as("admin").post("/assignments", { courseIds: [other.id], userIds: [guard.id] });
+  const [last = { id: "" }] = await notices();
+  await page.goto(`/cursos#aviso=${last.id}`);
+  await expect(page).toHaveURL(/\/cursos$/);
+  await expect.poll(notices).toMatchObject([{ id: last.id, read: true }, { id }]);
 });
 
 test("en un teléfono compartido no queda nada de quien salió", async ({ page, context, api }) => {

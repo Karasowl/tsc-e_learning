@@ -75,7 +75,7 @@ if (app) {
       [
         {
           title: 'Ana Solís reprobó "Rondines"',
-          detail: "Sacó 0 % y el mínimo es 80 %",
+          detail: "Sacó 0% y el mínimo es 80%",
           href: `/gestion/refuerzos/${mine.reinforcements[0]!.id}`,
           tone: "RED"
         }
@@ -187,9 +187,9 @@ if (app) {
     const { recent, ...after } = await board<SuperadminDashboard>(root, "superadmin");
     assert.deepEqual(recent.slice(0, 4).map((item) => [item.tone, item.title, item.detail, item.href]), [
       ["INFO", "Se emitió la constancia de Beto Luna", `Accesos, folio ${issued.body.folio}`, `/constancias/${issued.body.id}`],
-      ["GREEN", 'Ana Solís acreditó "Rondines"', "Sacó 100 % y ya tiene su constancia", `/gestion/personas/${ana.id}`],
+      ["GREEN", 'Ana Solís acreditó "Rondines"', "Sacó 100% y ya tiene su constancia", `/gestion/personas/${ana.id}`],
       ["INFO", "Raúl Ibarra reforzó a Ana Solís", "Rondines, por llamada", `/gestion/refuerzos/${pending!.id}`],
-      ["RED", 'Ana Solís reprobó "Rondines"', "Sacó 0 % y el mínimo es 80 %", `/gestion/refuerzos/${pending!.id}`]
+      ["RED", 'Ana Solís reprobó "Rondines"', "Sacó 0% y el mínimo es 80%", `/gestion/refuerzos/${pending!.id}`]
     ]);
     assert.equal(new Set(recent.map((item) => item.id)).size, recent.length);
     assert.equal(JSON.stringify(recent).includes("No contestaba"), false);

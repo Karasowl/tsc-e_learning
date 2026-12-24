@@ -203,13 +203,16 @@ function scriptedMoments(world: World): Moment[] {
   };
 
   // El personal
-  for (const { key, since, permissions, signature, ...person } of STAFF) {
+  for (const { key, since, permissions, signature, bio, ...person } of STAFF) {
     on(since, "09:30", async () => {
       const token = await activate(key, await as("irene").post<PersonCreated>("/people", person));
       await clock.forward(25);
       await api.as(null).post(`/auth/invitation/${token}/activate`, { password: PASSWORD });
       if (permissions) {
         await as("irene").put(`/staff/${need(people, key).id}/permissions`, { permissions });
+      }
+      if (bio) {
+        await as(key).put("/me", { bio });
       }
       if (signature) {
         await as(key).upload("/me/signature", await demoFile(signature));

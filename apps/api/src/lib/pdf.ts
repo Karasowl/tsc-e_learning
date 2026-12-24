@@ -382,7 +382,7 @@ export class Sheet {
       if (filled > 0) {
         this.page.drawRectangle({ x: MARGIN + labelWidth, y, width: (barWidth * filled) / 100, height: 7, color: toneColor(item.tone) });
       }
-      const value = item.percent === null ? "" : `${Math.floor(item.percent)} %`;
+      const value = item.percent === null ? "" : `${Math.floor(item.percent)}%`;
       this.page.drawText(value, { x: detailX, y: this.y - 12, size: 9.5, font: semibold, color: INK.text });
       if (item.detail) {
         this.page.drawText(truncate(regular, cleanText(regular, item.detail), 8.5, MARGIN + this.width - detailX - 38), {

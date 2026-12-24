@@ -96,11 +96,11 @@ if (app) {
           detail: `Con vigencia hasta el ${formatLongDate(day(363))}.`,
           href: `/constancias/${certificate.id}`
         },
-        { kind: "EXAM_PASSED", title: 'Aprobaste "Examen final"', detail: "Sacaste 92.5 %.", href: `/resultado/${passed!.id}` },
+        { kind: "EXAM_PASSED", title: 'Aprobaste "Examen final"', detail: "Sacaste 92.5%.", href: `/resultado/${passed!.id}` },
         {
           kind: "EXAM_FAILED",
           title: 'Presentaste "Examen final"',
-          detail: "Sacaste 60 %. El mínimo era 80 %.",
+          detail: "Sacaste 60%. El mínimo era 80%.",
           href: `/resultado/${failed!.id}`
         },
         { kind: "LESSON", title: 'Terminaste la clase "Clase 3"', detail: "Control de accesos", href: `/cursos/${course.id}` },

@@ -6,7 +6,7 @@
  */
 import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CloudOff, Home, RotateCw, SearchX, TriangleAlert } from "lucide-react";
-import { API_URL, refreshMe } from "./lib/api";
+import { API_URL, api, refreshMe } from "./lib/api";
 import { isOnline, watchConnection } from "./lib/connection";
 import type { Me } from "./lib/contract";
 import { asProblem, DataProvider, refresh } from "./lib/data";
@@ -16,9 +16,9 @@ import { sendPendingExams } from "./lib/pending-exam";
 import { checkPush } from "./lib/push";
 import { startRollCall } from "./lib/roll-call";
 import { navigate, ParamsContext, prepare, startRouter, usePlace, type Place } from "./lib/router";
-import { closeSession, isSharedPhone, isStaff, startSession, trustSaved, useSessionState, type SessionState } from "./lib/session";
+import { closeSession, isSharedPhone, isStaff, keepUnread, startSession, trustSaved, useSessionState, type SessionState } from "./lib/session";
 import { startLook } from "./lib/theme";
-import { startWorker, whenNoticeArrives, whenPushExpires } from "./lib/worker";
+import { readOpenedNotice, startWorker, useOpenedNotice, whenNoticeArrives, whenPushExpires } from "./lib/worker";
 import { findRoute, homeOf, loadRoute, type Match } from "./routes";
 import { FocusShell, LearnerShell, PublicShell, Splash, StaffShell } from "./shell";
 import { Button } from "./ui/button";
@@ -34,6 +34,7 @@ const isEntrance = (path: string) => path === "/" || path === "/entrar" || path 
 
 function start() {
   startLook();
+  readOpenedNotice();
   const stops = [
     startSession(),
     startRouter(loadRoute),
@@ -194,6 +195,9 @@ function Signed({ me, confirmed, match, path }: { me: Me; confirmed: boolean; ma
   useEffect(() => startRollCall(me.id), [me.id]);
   useEffect(() => sendPendingExams(me.id), [me.id]);
   useKeepFresh();
+  useOpenedNotice((id) => {
+    api.post<{ unread: number }>("/me/notices/read", { ids: [id] }).then(({ unread }) => keepUnread(unread), () => {});
+  });
   useReadyOffline(me);
   useIdle(match?.route.shell === "focus");
 

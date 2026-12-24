@@ -513,6 +513,7 @@ export type ServiceLabel = { label: string; people: number; suggestion: ServiceR
 // ===========================================================================
 // GET    /assignments ?search&courseId&userId&serviceId&clientId&status&due&page   [personal] → AssignmentsPage
 //          due=WEEK: se les vence el plazo en 7 días. due=EXPIRING: su acreditación está por vencer.
+//          Primero quien necesita que se haga algo: fuera de plazo, por reforzar, vencidas y así hasta lo que está en pausa.
 // GET    /assignments/reach  ?courseIds&userIds&serviceIds&everyone=1   [ASSIGNMENTS_MANAGE] → AssignReach
 //          A cuántas personas les llegaría, sin asignar nada. Cada lista va separada por comas, hasta 200 personas.
 // POST   /assignments        AssignInput      [ASSIGNMENTS_MANAGE] → AssignResult
@@ -530,6 +531,7 @@ export type ServiceLabel = { label: string; people: number; suggestion: ServiceR
 // PUT    /sessions/:id/attendance {items: AttendanceInput[]}     [TRAINING_RELEASE] → SessionDetail
 // POST   /sessions/:id/close                  [TRAINING_RELEASE] → SessionDetail
 //          Registra la capacitación de quienes asistieron y les asigna el curso si no lo tenían.
+//          409 OTHER_INSTRUCTOR: con curso, la cierra y la corrige quien la imparte, o administración.
 // POST   /sessions/:id/cancel                 [TRAINING_RELEASE] → SessionDetail
 // POST   /sessions/:id/evidence multipart file [TRAINING_RELEASE] → SessionDetail
 // GET    /sessions/:id/sheet.pdf              [personal]         → PDF con la lista de asistencia
@@ -792,6 +794,8 @@ export type CourseDetail = CourseCard & {
   description: string | null;
   objectives: string[];
   version: number;
+  /** Quien lo da, con la presentación que escribió en su perfil. */
+  instructor: (PersonRef & { bio: string | null }) | null;
   approvedByName: string | null;
   approvedAt: IsoDate | null;
   certificateEnabled: boolean;
@@ -1627,7 +1631,7 @@ export type AuditRow = {
 /** Lo que sí hay en la bitácora, para escoger en sus filtros. */
 export type AuditOptions = {
   actions: Array<{ action: string; label: string }>;
-  /** Quienes han hecho algo, también si ya no trabajan aquí. */
+  /** Quienes han cambiado algo, también si ya no trabajan aquí. Quien solo ha movido su propia cuenta no sale. */
   actors: PersonRef[];
 };
 

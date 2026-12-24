@@ -52,7 +52,8 @@ test("varios avisos juntos se leen de un vistazo, con lo urgente primero", () =>
     id: "a",
     title: "Curso nuevo: Turnos < 8 horas & relevos",
     body: "",
-    href: "/cursos/a"
+    href: "/cursos/a",
+    reads: "a"
   });
   const many = pushMessage([
     notice("a", "ENROLLMENT", "Curso nuevo: Bitácora", 1),
@@ -65,7 +66,8 @@ test("varios avisos juntos se leen de un vistazo, con lo urgente primero", () =>
     id: "e",
     title: "Tienes 5 avisos nuevos",
     body: "Mañana se vence el plazo de Accesos\nSe canceló: Extintores\nAcreditaste Rondines\nY 2 más",
-    href: "/avisos"
+    href: "/avisos",
+    reads: null
   });
 });
 
@@ -102,8 +104,9 @@ if (app) {
     const [first, other] = await Promise.all([deliverPushes(later(5000)), deliverPushes(later(5000))]);
     assert.equal(first + other, 49);
     assert.deepEqual(phones.map((phone) => phone.rang.length), phones.map(() => 1));
-    const { id, ttl, ...single } = phones[1]!.rang[0]!;
+    const { id, reads, ttl, ...single } = phones[1]!.rang[0]!;
     assert.deepEqual(single, { title: "Curso nuevo: Bitácora", body: "Ya puedes empezarlo.", href: "/cursos/abc", urgency: "normal" });
+    assert.equal(reads, id);
     assert.equal(id, (await prisma.notification.findFirstOrThrow({ where: { userId: people[1]!.id } })).id);
     assert.equal(ttl, 12 * 3600 - 5);
     // A quien se le juntaron cinco le suena uno solo, en sus dos teléfonos.

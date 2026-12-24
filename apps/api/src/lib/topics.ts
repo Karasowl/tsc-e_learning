@@ -6,7 +6,7 @@ import type { TopicScore } from "./events.js";
 /** Preguntas a las que nadie les puso tema, en un examen donde otras sí lo tienen. */
 const OTHER = "Otros temas";
 
-/** Hacia abajo: 199 de 200 no es 100 %. */
+/** Hacia abajo: 199 de 200 no es 100%. */
 export function topicPercent(correct: number, total: number): number {
   return total > 0 ? Math.floor((correct * 100) / total) : 0;
 }

@@ -6,7 +6,7 @@ import { courseLessons, toMinutes, type LearnerLesson } from "./course-lessons.j
 import { closeExpiredAttempts } from "./exam-closing.js";
 import { renderHtml } from "./rich-text.js";
 import { mergeTopics, readTopics } from "./topics.js";
-import { courseRef, courseSelect, fileLink, fileSelect, iso, isoOrNull } from "./views.js";
+import { courseRef, courseSelect, fileLink, fileSelect, iso, isoOrNull, personRef, personSelect } from "./views.js";
 
 /** Quien llama ya comprobó que esa persona puede ver el curso. */
 export async function courseDetail(userId: string, courseId: string, now: Date): Promise<CourseDetail> {
@@ -21,6 +21,7 @@ export async function courseDetail(userId: string, courseId: string, now: Date):
         description: true,
         objectives: true,
         version: true,
+        teacher: { select: { ...personSelect, bio: true } },
         approvedByName: true,
         approvedAt: true,
         certificateEnabled: true,
@@ -53,6 +54,7 @@ export async function courseDetail(userId: string, courseId: string, now: Date):
     description: renderHtml(course.description),
     objectives: (course.objectives ?? "").split("\n").flatMap((line) => line.trim() || []),
     version: course.version,
+    instructor: course.teacher && { ...personRef(course.teacher), bio: course.teacher.bio },
     approvedByName: course.approvedByName,
     approvedAt: isoOrNull(course.approvedAt),
     certificateEnabled: course.certificateEnabled,

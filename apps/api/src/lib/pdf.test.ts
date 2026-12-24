@@ -39,7 +39,7 @@ test("una tabla larga pasa de página sola", async () => {
   const sheet = await Sheet.create({ title: "Reporte de prueba", eyebrow: "Capacitación", lines: ["Del 1 al 31 de diciembre"], footer: "Prueba" });
   sheet
     .section("Resumen", "Nota corta")
-    .stats([{ label: "Personas", value: "120" }, { label: "Cumplimiento", value: "91 %", tone: "GREEN" }])
+    .stats([{ label: "Personas", value: "120" }, { label: "Cumplimiento", value: "91%", tone: "GREEN" }])
     .bars([{ label: "Control de accesos", percent: 91.8, tone: "GREEN", detail: "110 de 120" }, { label: "Sin datos", percent: null }])
     .table(
       [{ label: "Nombre", width: 3 }, { label: "Folio", width: 2 }, { label: "Resultado", width: 1, align: "right" }],

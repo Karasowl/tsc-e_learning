@@ -60,7 +60,7 @@ export function scopeText(input: {
   ].join(" ");
 }
 
-/** Quienes todavía llevan cursos y van a tiempo: explica lo que falta para el 100 % sin presentarlo como un problema. */
+/** Quienes todavía llevan cursos y van a tiempo: explica lo que falta para el 100% sin presentarlo como un problema. */
 export function onTimeText(pending: ClientReportData["pending"]): string | null {
   const { people, courses } = pending?.onTime ?? { people: 0, courses: 0 };
   return people > 0

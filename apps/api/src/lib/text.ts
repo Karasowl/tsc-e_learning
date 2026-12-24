@@ -15,9 +15,9 @@ export function listText(items: string[], max = Infinity): string {
 /** Pone el punto final, salvo que ya acabe en uno: "a las 5:30 p.m." no lleva dos. */
 export const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
 
-/** 92.5 se escribe "92.5 %" y 80 se escribe "80 %". Nunca redondea hacia arriba: 79.96 no puede leerse como 80. */
+/** 92.5 se escribe "92.5%" y 80 se escribe "80%", igual que en la web. Nunca redondea hacia arriba: 79.96 no puede leerse como 80. */
 export function percentText(value: number): string {
-  return `${Math.floor(value * 10 + 1e-9) / 10} %`;
+  return `${Math.floor(value * 10 + 1e-9) / 10}%`;
 }
 
 /**

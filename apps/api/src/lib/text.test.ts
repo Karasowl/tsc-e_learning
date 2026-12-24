@@ -16,10 +16,10 @@ test("una frase que acaba en una hora no lleva dos puntos finales", () => {
 });
 
 test("un porcentaje nunca se redondea a favor", () => {
-  assert.equal(percentText(80), "80 %");
-  assert.equal(percentText(79.99), "79.9 %");
-  assert.equal(percentText(66.67), "66.6 %");
-  assert.equal(percentText(92.3), "92.3 %");
+  assert.equal(percentText(80), "80%");
+  assert.equal(percentText(79.99), "79.9%");
+  assert.equal(percentText(66.67), "66.6%");
+  assert.equal(percentText(92.3), "92.3%");
 });
 
 test("reconoce un celular como lo escriba cada quien", () => {

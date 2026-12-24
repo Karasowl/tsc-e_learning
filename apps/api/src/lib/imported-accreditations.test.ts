@@ -9,7 +9,7 @@ if (app) {
   const { prisma } = app;
   const old = new Date("2026-05-02T16:00:00Z");
   let next = 1;
-  /** Como la dejaba la importación: terminada al 100 % aunque solo estuviera inscrita. */
+  /** Como la dejaba la importación: terminada al 100% aunque solo estuviera inscrita. */
   const imported = async (name: string, courseId: string, data = {}) => {
     const user = await app.user({ name });
     await app.enroll(user.id, courseId, {

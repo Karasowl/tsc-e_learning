@@ -156,9 +156,15 @@
   gap: var(--s-4);
 }
 
-.signature {
+.signature,
+.bio {
   display: grid;
   gap: var(--s-4);
+}
+.bio p {
+  max-width: 65ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 /* Sobre blanco en los dos temas: así se ve en la constancia. */
 .signature img {

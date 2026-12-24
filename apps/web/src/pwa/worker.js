@@ -104,7 +104,7 @@ self.addEventListener("push", (event) => {
         lang: "es-MX",
         // El mismo aviso repetido reemplaza al anterior en vez de amontonarse.
         ...(notice.id ? { tag: notice.id, renotify: true } : {}),
-        data: { href: notice.href ?? "/avisos" }
+        data: { href: notice.href ?? "/avisos", reads: notice.reads ?? "" }
       });
       await tellPages({ type: "AVISO" });
     })()
@@ -113,7 +113,8 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.href ?? "/avisos", self.location.origin);
+  const { href: asked = "/avisos", reads = "" } = event.notification.data ?? {};
+  const target = new URL(asked, self.location.origin);
   if (target.origin !== self.location.origin) {
     return;
   }
@@ -124,9 +125,9 @@ self.addEventListener("notificationclick", (event) => {
       const open = pages.find((page) => page.visibilityState === "visible") ?? pages[0];
       if (open) {
         await open.focus().catch(() => {});
-        open.postMessage({ type: "ABRIR", href });
+        open.postMessage({ type: "ABRIR", href, reads });
       } else {
-        await self.clients.openWindow(href);
+        await self.clients.openWindow(reads ? `${href}#aviso=${encodeURIComponent(reads)}` : href);
       }
     })()
   );

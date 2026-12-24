@@ -12,8 +12,8 @@ import { escapeHtml, excerpt } from "./rich-text.js";
 import { getSettings, type OrgSettings } from "./settings.js";
 import { isQuietHour, nextPushTime } from "./time.js";
 
-/** Lo que recibe el teléfono. `id` identifica el aviso para no enseñarlo dos veces. */
-export type PushMessage = { id: string; title: string; body: string; href: string };
+/** Lo que recibe el teléfono. `id` evita enseñarlo dos veces y `reads` es el aviso que queda leído al tocarlo: un resumen no lee ninguno. */
+export type PushMessage = { id: string; title: string; body: string; href: string; reads: string | null };
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -100,7 +100,8 @@ export async function sendTestPush(userId: string): Promise<number> {
     id: `prueba-${randomUUID()}`,
     title: "Los avisos ya funcionan",
     body: "Así te van a llegar los de tu capacitación.",
-    href: "/avisos"
+    href: "/avisos",
+    reads: null
   };
   const results = await deliver(
     push,
@@ -195,14 +196,15 @@ export function pushMessage(notices: Array<Omit<ClaimedNotice, "userId">>): Push
     throw new Error("No hay avisos que mandar.");
   }
   if (rest.length === 0) {
-    return { id: first.id, title: first.title, body: shortText(first.body ?? "", 160), href: first.href ?? "/avisos" };
+    return { id: first.id, title: first.title, body: shortText(first.body ?? "", 160), href: first.href ?? "/avisos", reads: first.id };
   }
   const titles = [first, ...rest].map((notice) => shortText(notice.title, 80));
   return {
     id: first.id,
     title: `Tienes ${titles.length} avisos nuevos`,
     body: [...titles.slice(0, 3), ...(titles.length > 3 ? [`Y ${titles.length - 3} más`] : [])].join("\n"),
-    href: "/avisos"
+    href: "/avisos",
+    reads: null
   };
 }
 

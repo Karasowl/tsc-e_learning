@@ -37,7 +37,7 @@ test("cada estado del examen dice por qué y cuántos intentos quedan", () => {
   assert.equal(state({ lessonsDone: 0 }).stateText, "Se abre al terminar las 2 clases que te faltan.");
   assert.equal(state({ requiresSession: true }).state, "LOCKED_SESSION");
   assert.equal(state({ requiresSession: true, enrollment: { status: "ACTIVE", trainedAt: new Date() } }).state, "READY");
-  assert.equal(state({ passedWith: 92.5 }).stateText, "Aprobado con 92.5 %.");
+  assert.equal(state({ passedWith: 92.5 }).stateText, "Aprobado con 92.5%.");
 
   // Agotó los intentos, y cada liberación le abre uno más.
   assert.equal(state({ used: 3 }).state, "NO_ATTEMPTS");

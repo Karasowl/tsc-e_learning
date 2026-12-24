@@ -8,12 +8,12 @@ const values: TemplateValues = {
   horas: "8 horas",
   fecha: "23 de diciembre de 2026",
   folio: "TSC-20261223-7KQ4MX",
-  calificacion: "92.5 %"
+  calificacion: "92.5%"
 };
 
 test("las variables se llenan, y la frase de un dato que no hay no deja un hueco", () => {
   const legend = "Por haber concluido {{curso}} con una duración de {{ horas }} horas y calificación de {{Calificación}}.";
-  assert.equal(fillTemplate(legend, values), "Por haber concluido Control de accesos con una duración de 8 horas y calificación de 92.5 %.");
+  assert.equal(fillTemplate(legend, values), "Por haber concluido Control de accesos con una duración de 8 horas y calificación de 92.5%.");
   assert.equal(fillTemplate(legend, { ...values, calificacion: null }), "Por haber concluido Control de accesos con una duración de 8 horas.");
   assert.equal(fillTemplate(legend, { ...values, horas: null, calificacion: null }), "Por haber concluido Control de accesos.");
   assert.equal(fillTemplate("Con duración de {{horas}}, impartido por TSC.", { ...values, horas: null }), "Impartido por TSC.");

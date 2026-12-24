@@ -149,15 +149,15 @@ if (app) {
         "No aprobaste el examen de Rondines",
         "Esta vez no aprobaste el examen de Rondines",
         "Hola, Ana López.",
-        'Sacaste 62.5 % en "Examen de rondines" y se necesita 80 %.',
+        'Sacaste 62.5% en "Examen de rondines" y se necesita 80%.',
         "Lo que hay que repasar: Extintores.",
         "El examen quedó cerrado hasta que alguien de TSC lo repase contigo. Te avisaremos cuando lo puedas repetir.",
         "Ver mi resultado → /resultado/intento"
       ],
       "QUIZ_FAILED STAFF": [
-        "Ana López reprobó Rondines: 62.5 %",
+        "Ana López reprobó Rondines: 62.5%",
         "Ana López reprobó Rondines",
-        'Sacó 62.5 % en "Examen de rondines". Se necesita 80 %.',
+        'Sacó 62.5% en "Examen de rondines". Se necesita 80%.',
         "Temas en los que falló:\n• Extintores",
         "El examen quedó cerrado. Falta reforzarlo y liberarle otro intento.",
         `Ver su expediente → /gestion/personas/${ana.id}`
@@ -168,14 +168,14 @@ if (app) {
         "Aprobaste el examen de Rondines",
         "Aprobaste el examen de Rondines",
         "Hola, Ana López.",
-        'Sacaste 87.5 % en "Examen de rondines".',
+        'Sacaste 87.5% en "Examen de rondines".',
         "Para no fallar en servicio, repasa Extintores.",
         "Ver mi resultado → /resultado/intento"
       ],
       "QUIZ_PASSED STAFF": [
-        "Ana López aprobó Rondines: 87.5 %",
+        "Ana López aprobó Rondines: 87.5%",
         "Ana López aprobó Rondines",
-        'Sacó 87.5 % en "Examen de rondines". Se necesita 80 %.',
+        'Sacó 87.5% en "Examen de rondines". Se necesita 80%.',
         "Temas en los que falló:\n• Extintores",
         `Ver su expediente → /gestion/personas/${ana.id}`
       ]
@@ -198,9 +198,9 @@ if (app) {
     });
 
     const staffDone = [
-      "Ana López acreditó Rondines: 95 %",
+      "Ana López acreditó Rondines: 95%",
       "Ana López acreditó Rondines",
-      "Completó el curso con 95 %. Ya quedó en su expediente.",
+      "Completó el curso con 95%. Ya quedó en su expediente.",
       `Ver su expediente → /gestion/personas/${ana.id}`
     ];
     await check((tx) => courseAccredited(tx, { userId: ana.id, ...about, scorePercent: 95, certificate: null, now }), {
@@ -208,7 +208,7 @@ if (app) {
         "Acreditaste Rondines",
         "Acreditaste Rondines",
         "Hola, Ana López.",
-        "Completaste el curso con 95 %. Ya quedó en tu expediente.",
+        "Completaste el curso con 95%. Ya quedó en tu expediente.",
         "Ver el curso → /cursos/rondines"
       ],
       "COURSE_COMPLETED STAFF": staffDone
@@ -227,7 +227,7 @@ if (app) {
       "CERTIFICATE_ISSUED STAFF": [
         "Constancia de Ana López: Rondines",
         "Se emitió la constancia de Ana López",
-        "Curso: Rondines, con 95 %.",
+        "Curso: Rondines, con 95%.",
         "Su folio es TSC-0012.",
         "Ya se puede imprimir y firmar.",
         `Ver su expediente → /gestion/personas/${ana.id}`
@@ -279,7 +279,7 @@ test("un registro incompleto o de la versión anterior también se entiende", ()
     }
   }
   const old = emailText(write("QUIZ_FAILED", { studentName: "Ana", quizTitle: "Final", courseTitle: "Rondines", scorePercent: 50 }), "STAFF");
-  assert.equal(old.subject, "Ana reprobó Rondines: 50 %");
+  assert.equal(old.subject, "Ana reprobó Rondines: 50%");
 });
 
 test("el asunto cabe en un renglón aunque el nombre del curso sea largo o raro", () => {

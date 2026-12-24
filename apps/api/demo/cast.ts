@@ -14,6 +14,8 @@ export type Staff = {
   name: string;
   email: string;
   jobTitle: string;
+  /** Su presentación, como la leen los colaboradores en sus cursos. */
+  bio?: string;
   roles: Role[];
   since: number;
   /** Los de costumbre de su rol si no se dice otra cosa. */
@@ -47,6 +49,7 @@ export const STAFF: Staff[] = [
     name: "Mario Salas Rentería",
     email: "instructor@tsc.local",
     jobTitle: "Instructor de seguridad intramuros",
+    bio: "Doce años en plantas y centros de distribución, primero como guardia y luego como jefe de turno.\nSi algo de la clase no se parece a lo que ves en tu servicio, dímelo y lo revisamos juntos.",
     roles: ["TEACHER", "STUDENT"],
     since: 399,
     signature: "firma-instructor.png"
@@ -56,6 +59,7 @@ export const STAFF: Staff[] = [
     name: "Diana Prado Villaseñor",
     email: "instructor2@tsc.local",
     jobTitle: "Instructora de atención y emergencias",
+    bio: "Técnica en urgencias y brigadista. Doy primeros auxilios, fuego y trato con el público.\nEn la práctica todos participan: ven con ropa cómoda.",
     roles: ["TEACHER"],
     since: 390,
     signature: "firma-instructora.png"

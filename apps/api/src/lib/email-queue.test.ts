@@ -179,7 +179,7 @@ if (app) {
     assert.equal(await deliverEmails(now), 1);
     assert.deepEqual(mail.inbox.map((message) => [message.to, message.subject]), [
       ["eva@pruebas.local", "No aprobaste el examen de Rondines"],
-      ["rh@pruebas.local", "Eva reprobó Rondines: 50 %"]
+      ["rh@pruebas.local", "Eva reprobó Rondines: 50%"]
     ]);
   });
 }

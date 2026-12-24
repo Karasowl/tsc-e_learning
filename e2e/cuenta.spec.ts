@@ -1,6 +1,6 @@
 /** Lo que deja a alguien fuera si se rompe: entrar, activar la cuenta, su contraseña, comprobar una constancia y enterarse. */
 import type { Page } from "@playwright/test";
-import type { MyCertificates, NoticesPage } from "../apps/api/src/contract";
+import type { Me, MyCertificates, NoticesPage } from "../apps/api/src/contract";
 import { expect, keepSession, PASSWORD, settled, tag, test } from "./support";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -131,6 +131,19 @@ test("cambia su contraseña: aquí sigue dentro y en los demás equipos se cierr
   await other.reload();
   await expect(other.getByText("Tu sesión se cerró")).toBeVisible();
   await elsewhere.close();
+});
+
+test("quien da capacitación escribe su presentación y la cambia", async ({ api, enter }) => {
+  const teacher = await api.newPerson({ roles: ["TEACHER"] });
+  const page = await enter(teacher, "/perfil");
+  await page.getByRole("button", { name: "Escribir presentación" }).click();
+  const box = page.getByRole("dialog", { name: "Tu presentación" });
+  await box.getByLabel("Presentación").fill("Doce años en seguridad industrial.\nPregúntame lo que no quede claro.");
+  await box.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Doce años en seguridad industrial.")).toBeVisible();
+  await page.getByRole("button", { name: "Cambiar presentación" }).click();
+  await expect(box.getByLabel("Presentación")).toHaveValue("Doce años en seguridad industrial.\nPregúntame lo que no quede claro.");
+  expect((await api.as(teacher).get<Me>("/me")).bio).toContain("Doce años");
 });
 
 test("quien da capacitación dibuja su firma y queda guardada", async ({ api, enter }) => {

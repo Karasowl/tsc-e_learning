@@ -1,6 +1,7 @@
 "use client";
 
 /** La app instalada: abre sin señal, avisa cuando hay versión nueva y abre lo que dice un aviso. */
+import { useEffect } from "react";
 import { createStore } from "@/ui/store";
 import { navigate } from "./router";
 
@@ -11,6 +12,27 @@ export const useUpdateReady = () => update.use() !== null;
 
 /** Pone la versión nueva. La página se vuelve a cargar una sola vez. */
 export const applyUpdate = () => update.get()?.postMessage("ACTUALIZAR");
+
+/** El aviso que se tocó en el teléfono. Espera aquí a que se sepa quién entró, para marcarlo leído. */
+const opened = createStore<string | null>(null);
+export function useOpenedNotice(read: (id: string) => void) {
+  const id = opened.use();
+  useEffect(() => {
+    if (id) {
+      opened.set(null);
+      read(id);
+    }
+  }, [id]);
+}
+
+/** Con la app cerrada, el aviso que se tocó llega en la dirección. Va antes de que arranquen las direcciones. */
+export function readOpenedNotice() {
+  const [, id] = /^#aviso=([\w-]+)$/.exec(location.hash) ?? [];
+  if (id) {
+    opened.set(id);
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
+}
 
 const onNotice = new Set<() => void>();
 const onRenew = new Set<() => void>();
@@ -43,8 +65,9 @@ export function startWorker() {
       location.reload();
     }
   };
-  const onMessage = (event: MessageEvent<{ type: string; href?: string }>) => {
+  const onMessage = (event: MessageEvent<{ type: string; href?: string; reads?: string }>) => {
     if (event.data.type === "ABRIR" && event.data.href?.startsWith("/")) {
+      opened.set(event.data.reads || null);
       void navigate(event.data.href);
     } else if (event.data.type === "AVISO") {
       onNotice.forEach((work) => work());
