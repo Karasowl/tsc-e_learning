@@ -2,7 +2,7 @@
 
 /** Los correos que mandó la app. Abre en los que no salieron, con su motivo y con qué hacer. */
 import { useState } from "react";
-import { MailCheck, RotateCw, UserPen } from "lucide-react";
+import { MailCheck, RotateCw, UserRound } from "lucide-react";
 import { api } from "@/lib/api";
 import type { EmailLogPage, EmailLogRow } from "@/lib/contract";
 import { asProblem, refresh, useAction, useApi } from "@/lib/data";
@@ -142,7 +142,7 @@ export function EmailLog() {
                                   Corregir la copia
                                 </Button>
                               ) : can(me, "PEOPLE_MANAGE") ? (
-                                <Button size="sm" variant="quiet" icon={UserPen} href={`/gestion/personas/${row.personId}`}>
+                                <Button size="sm" variant="quiet" icon={UserRound} href={`/gestion/personas/${row.personId}`}>
                                   Ver su expediente
                                 </Button>
                               ) : null}

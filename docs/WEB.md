@@ -68,6 +68,8 @@ export default function Services() {
   convenga explicarle por qué: entonces sale con su motivo.
 - Quitar, revocar, cerrar, dar de baja o avisar a mucha gente se confirma con `confirmAction`, con el nombre de
   la persona y del curso en la pregunta y qué va a pasar en el cuerpo. Lo que se deshace fácil no pregunta.
+- La vista previa de un curso o de un examen lleva `?previa=1` en la dirección. Con esa marca nadie ve su
+  propio avance ni abre su examen de verdad (`screens/learn/progress.ts`).
 - Archivos de 350 líneas como mucho. Si crece, parte en componentes con nombre claro dentro de la misma
   carpeta (`screens/people/PersonTraining.tsx`). Un componente de una sola pantalla se queda en su carpeta.
 - Nombres en inglés, comentarios en español, pocos y con el porqué. TypeScript estricto, sin `any`, sin `as` para
@@ -88,8 +90,10 @@ export default function Services() {
 | `@/parts/rows` | Renglones de pendientes, actividad, sesiones, refuerzos, servicios, constancias e intentos. |
 | `@/parts/certificate` | La constancia como hoja. |
 | `@/parts/filters` | Filtros por servicio, cliente, curso e instructor. |
+| `@/parts/links` | Un texto escrito por alguien, con sus direcciones ya como enlaces. |
 | `@/lib/format` | Fechas, porcentajes, cantidades, tiempos y nombres en palabras. |
-| `@/lib/api`, `data`, `form`, `router`, `session`, `hooks`, `copy`, `push`, `install`, `outbox`, `connection` | Lo que hace falta para no volver a inventarlo. |
+| `@/lib/api`, `data`, `form`, `router`, `session`, `hooks`, `copy`, `push`, `install`, `connection` | Lo que hace falta para no volver a inventarlo. |
+| `@/lib/outbox`, `pending-exam`, `roll-call`, `evidence` | Lo que se hizo sin señal y espera en el teléfono: clases, exámenes, asistencias y fotos en sitio. |
 
 Un ícono es de `lucide-react`, y para cada cosa se usa el mismo que ya usan las etiquetas y el menú. Una
 gráfica nueva sigue las reglas de `ui/charts.tsx`: una sola escala, el texto nunca lleva el color del
@@ -118,7 +122,8 @@ Una pieza compartida se toca solo si tiene una falla o le falta algo que varias 
 - **Ninguna pantalla puede ser más ancha que el aparato.** Prueba con nombres largos ("María Fernanda
   Hernández de la Cruz"), "Jefe de Turno", cursos de 80 letras, 12,480 puntos y cero datos.
 - Todo lo que se toca mide 44 px o más. Los campos ya llevan 16 px para que el iPhone no haga acercamiento.
-- La acción principal de una pantalla larga se alcanza sin buscarla: arriba, o pegada abajo.
+- La acción principal de una pantalla larga se alcanza sin buscarla: arriba, o pegada abajo con su propia
+  franja, para no quedar encima de lo que se lee.
 - Funciona sin ratón: nada que solo salga al pasar encima.
 
 ## Cómo se escribe

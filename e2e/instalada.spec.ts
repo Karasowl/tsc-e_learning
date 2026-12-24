@@ -47,8 +47,21 @@ test("se puede instalar en el teléfono", async ({ page, context }) => {
   const { installabilityErrors } = await chrome.send("Page.getInstallabilityErrors");
   // Las pruebas corren en una ventana privada, donde nunca se puede instalar.
   expect(installabilityErrors.filter(({ errorId }) => errorId !== "in-incognito")).toEqual([]);
-  const { errors } = await chrome.send("Page.getAppManifest");
+  const { errors, data } = await chrome.send("Page.getAppManifest");
   expect(errors).toEqual([]);
+  // Las capturas miden lo que dicen. Con otra medida, el teléfono no las enseña.
+  const { screenshots } = JSON.parse(data!) as { screenshots: Array<{ src: string; sizes: string }> };
+  const sizes = await page.evaluate(
+    (list) =>
+      Promise.all(
+        list.map(async (src) => {
+          const picture = await createImageBitmap(await (await fetch(src)).blob());
+          return `${picture.width}x${picture.height}`;
+        })
+      ),
+    screenshots.map(({ src }) => src)
+  );
+  expect(sizes).toEqual(screenshots.map((item) => item.sizes));
 });
 
 test("abre sin señal con lo último que se vio", async ({ page, enter, api }) => {
