@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useLeaveGuard, usePlace } from "@/lib/router";
 import { Button, IconButton } from "./button";
 import { cx } from "./cx";
 import styles from "./dialog.module.css";
@@ -40,6 +41,7 @@ function OpenDialog({ onClose, title, lead, size = "medium", children, footer, d
   const titleId = useId();
   const latest = useRef({ onClose, dirty });
   latest.current = { onClose, dirty };
+  useLeaveGuard(dirty, confirmLeave, { onlyBack: true });
 
   const close = async () => {
     if (!latest.current.dirty || (await confirmLeave())) {
@@ -69,7 +71,11 @@ function OpenDialog({ onClose, title, lead, size = "medium", children, footer, d
   const inside = (
     <>
       <div className={styles.body}>{children}</div>
-      {footer ? <div className={styles.foot}>{footer}</div> : null}
+      {footer ? (
+        <div className={styles.foot} data-pinned>
+          {footer}
+        </div>
+      ) : null}
     </>
   );
   return (
@@ -80,8 +86,15 @@ function OpenDialog({ onClose, title, lead, size = "medium", children, footer, d
       aria-labelledby={titleId}
       onCancel={(event) => {
         // Escape y el botón de atrás de Android llegan aquí.
-        if (event.target === event.currentTarget) {
+        if (event.target === event.currentTarget && event.cancelable) {
           event.preventDefault();
+          void close();
+        }
+      }}
+      onClose={(event) => {
+        // Tras varios seguidos el navegador ya no pregunta y la cierra él. Vuelve a salir para no perder lo escrito.
+        if (event.target === event.currentTarget && !event.currentTarget.open) {
+          event.currentTarget.showModal();
           void close();
         }
       }}
@@ -201,12 +214,24 @@ export function Questions() {
 
 const done = (id: number) => asked.set((all) => all.filter((item) => item.id !== id));
 
+/** La pregunta es de la pantalla que la hizo: si se sale de ahí sin contestarla, se quita. */
+function useCancelOnLeave(cancel: () => void) {
+  const { path } = usePlace();
+  const asker = useRef(path);
+  useEffect(() => {
+    if (path !== asker.current) {
+      cancel();
+    }
+  });
+}
+
 function Confirm({ item }: { item: Extract<Asked, { kind: "confirm" }> }) {
   const { title, body, confirm, cancel = "Cancelar", danger } = item.question;
   const reply = (value: boolean) => {
     done(item.id);
     item.answer(value);
   };
+  useCancelOnLeave(() => reply(false));
   return (
     <Dialog
       open
@@ -237,6 +262,7 @@ function Ask({ item }: { item: Extract<Asked, { kind: "text" }> }) {
     done(item.id);
     item.answer(value);
   };
+  useCancelOnLeave(() => reply(null));
   const Input = multiline ? TextArea : TextField;
   return (
     <Dialog

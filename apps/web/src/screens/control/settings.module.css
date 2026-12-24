@@ -1,0 +1,89 @@
+/* Qué cambia y qué no, al pie de cada ajuste. */
+.effects {
+  display: grid;
+  gap: var(--s-4);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+.effects dt {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.effects svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-soft);
+}
+.effects dd {
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+/* El semáforo de 0 a 100, partido donde cambian los colores. */
+.zones {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+.zones > span {
+  flex: var(--share) 0 0;
+  min-width: 4px;
+  background: var(--zone);
+  transition: flex var(--fast);
+}
+.zones > :first-child {
+  border-radius: var(--r-sm) 0 0 var(--r-sm);
+}
+.zones > :last-child {
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.red {
+  --zone: var(--bad);
+}
+.yellow {
+  --zone: var(--warn);
+}
+.green {
+  --zone: var(--ok);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+/* Cada servicio con el color que tendría. */
+.services > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s-3);
+  padding: var(--s-3) 0;
+}
+.services > li + li {
+  border-top: 1px solid var(--line);
+}
+.services strong {
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.services small {
+  grid-column: 1 / -1;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+/* Lo que va a ver quien no puede entrar. */
+.help {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+}

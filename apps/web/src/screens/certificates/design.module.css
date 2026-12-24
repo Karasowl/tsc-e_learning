@@ -1,0 +1,144 @@
+/* Texto con fichas: se ve como los demás campos. */
+.box {
+  border: 1px solid var(--line-field);
+  border-radius: var(--r);
+  background: var(--field);
+}
+.box:focus-within {
+  border-color: var(--red-text);
+  outline: 2px solid var(--red-text);
+  outline-offset: 0;
+}
+.wrong {
+  border-color: var(--bad);
+}
+.text {
+  min-height: 48px;
+  padding: 11px 14px;
+  outline: none;
+  color: var(--text-strong);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tall {
+  min-height: 118px;
+}
+.variable {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--red-line);
+  border-radius: var(--r-sm);
+  background: var(--red-wash);
+  color: var(--red-text);
+  font-size: 0.9375em;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.variable:global(.ProseMirror-selectednode) {
+  outline: 2px solid var(--red-text);
+}
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/* El formulario y, a su lado, la hoja. */
+.editor {
+  display: grid;
+  gap: var(--s-6);
+}
+@media (min-width: 900px) {
+  .editor {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+  .editor > .preview {
+    position: sticky;
+    top: 0;
+  }
+}
+.preview {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.sheet {
+  display: block;
+  width: 100%;
+  aspect-ratio: 11 / 8.5;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: #fff;
+  transition: opacity var(--fast);
+}
+.working {
+  opacity: 0.6;
+}
+.missing {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--s-2);
+  min-height: 160px;
+  padding: var(--s-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r);
+  color: var(--text-soft);
+  text-align: center;
+}
+.missing svg {
+  width: 28px;
+  height: 28px;
+}
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+/* El fondo, como miniatura de la hoja. */
+.background {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.thumb {
+  display: block;
+  flex: none;
+  width: 132px;
+  aspect-ratio: 11 / 8.5;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: #fff;
+  object-fit: cover;
+}
+.small {
+  width: 52px;
+}
+
+/* La firma va en tinta oscura sobre transparente: siempre lleva papel blanco detrás. */
+.signature {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 92px;
+  height: 52px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: #fff;
+}
+.signature img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.blank {
+  border-style: dashed;
+  background: none;
+  color: var(--text-faint);
+}

@@ -211,7 +211,18 @@ function paint(target: HTMLCanvasElement, strokes: Stroke[], lineWidth: number) 
 }
 
 /** Se firma con el dedo o el ratón. Regresa la imagen recortada, con fondo transparente. */
-export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { onSave: (image: Blob) => void; busy?: boolean; saveLabel?: string }) {
+export function SignaturePad({
+  onSave,
+  onDraw,
+  busy,
+  saveLabel = "Guardar firma"
+}: {
+  onSave: (image: Blob) => void;
+  /** Si hay trazos sin guardar. Para que la ventana pregunte antes de cerrarse. */
+  onDraw?: (drawn: boolean) => void;
+  busy?: boolean;
+  saveLabel?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const [empty, setEmpty] = useState(true);
@@ -269,6 +280,7 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
             event.currentTarget.setPointerCapture(event.pointerId);
             strokes.current.push([point(event)]);
             setEmpty(false);
+            onDraw?.(true);
             draw();
           }}
           onPointerMove={(event) => {
@@ -293,6 +305,7 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
           onClick={() => {
             strokes.current = [];
             setEmpty(true);
+            onDraw?.(false);
             setTooSmall(false);
             draw();
           }}

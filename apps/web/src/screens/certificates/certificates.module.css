@@ -1,0 +1,108 @@
+.tips {
+  display: grid;
+  gap: var(--s-1);
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.tips li::marker {
+  color: var(--text-faint);
+}
+
+/* Un dato y, debajo, otro que lo completa. */
+.lines {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lines > small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.lines > small.bad {
+  color: var(--bad-text);
+}
+.folio {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* El camino del papel: un paso por renglón, unidos por una línea. */
+.path {
+  display: grid;
+}
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 60px;
+  padding-block: var(--s-2);
+}
+/* Compartirla con el cliente no es el paso que sigue: la línea se corta antes. */
+.step:not(:last-child, :has(+ .apart))::after {
+  content: "";
+  position: absolute;
+  top: calc(50% + 18px);
+  bottom: calc(-50% + 18px);
+  left: 17px;
+  width: 1px;
+  background: var(--line-strong);
+}
+.mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--text-faint);
+}
+.mark svg {
+  width: 17px;
+  height: 17px;
+}
+.done .mark {
+  border-color: transparent;
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.stepText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stepText strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.stepText small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.apart {
+  margin-top: var(--s-2);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+.note {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+/* El menú de la ventana ocupa solo lo suyo, a la izquierda de los botones. */
+span.more {
+  flex: none;
+  margin-right: auto;
+}
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

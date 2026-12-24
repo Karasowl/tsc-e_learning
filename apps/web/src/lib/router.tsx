@@ -29,8 +29,9 @@ let place: Place = NOWHERE;
 let href = "";
 let entry: Entry = {};
 let waiting = false;
+type Guard = { ask: () => Promise<boolean>; onlyBack: boolean };
 /** Lo que hay que preguntar antes de salir. Puede ser más de una cosa: texto sin guardar y un video a medio subir. */
-const guards = new Set<() => Promise<boolean>>();
+const guards = new Set<Guard>();
 let asking = false;
 let preload: (path: string) => Promise<unknown> | void = () => {};
 const listeners = new Set<() => void>();
@@ -89,7 +90,7 @@ export function startRouter(load: typeof preload) {
     if (guards.size > 0 && read().path !== place.path) {
       // El navegador ya cambió la dirección: se regresa a donde estaba y se pregunta.
       history.pushState(entry, "", href);
-      void mayLeave().then((ok) => {
+      void mayLeave({ back: true }).then((ok) => {
         if (ok) {
           guards.clear();
           history.back();
@@ -187,16 +188,17 @@ export function goBack(fallback: string) {
 
 /**
  * Mientras `active` sea cierto pregunta antes de salir de la pantalla, por donde sea: un
- * enlace, el menú, el botón de atrás o cerrar la pestaña.
+ * enlace, el menú, el botón de atrás o cerrar la pestaña. `onlyBack` es para las ventanas:
+ * tapan los enlaces de la página, y lo que ellas mismas abren al guardar no se pregunta.
  */
-export function useLeaveGuard(active: boolean, ask: () => Promise<boolean>) {
+export function useLeaveGuard(active: boolean, ask: () => Promise<boolean>, { onlyBack = false } = {}) {
   const latest = useRef(ask);
   latest.current = ask;
   useEffect(() => {
     if (!active) {
       return;
     }
-    const mine = () => latest.current();
+    const mine: Guard = { ask: () => latest.current(), onlyBack };
     guards.add(mine);
     const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", onUnload);
@@ -204,19 +206,19 @@ export function useLeaveGuard(active: boolean, ask: () => Promise<boolean>) {
       guards.delete(mine);
       window.removeEventListener("beforeunload", onUnload);
     };
-  }, [active]);
+  }, [active, onlyBack]);
 }
 
 /** Para lo que cambia sin salir de la pantalla, como una pestaña: pregunta igual que al salir. */
-export async function mayLeave(): Promise<boolean> {
+export async function mayLeave({ back = false } = {}): Promise<boolean> {
   // Con la pregunta abierta, otro toque de atrás no abre una segunda encima.
   if (asking) {
     return false;
   }
   asking = true;
   try {
-    for (const ask of [...guards]) {
-      if (!(await ask())) {
+    for (const { ask, onlyBack } of [...guards]) {
+      if ((back || !onlyBack) && !(await ask())) {
         return false;
       }
     }

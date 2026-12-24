@@ -36,9 +36,9 @@ export const dateBrief = (iso: IsoDate, now = new Date()) =>
   dayKey(iso).slice(0, 4) === dayKey(now).slice(0, 4) ? clean(NO_YEAR.format(new Date(iso))) : dateShort(iso);
 /** "martes, 3 de marzo" */
 export const dateWeekday = (iso: IsoDate) => WEEKDAY.format(new Date(iso));
-/** "9:05 a m" se escribe "9:05 a. m." */
-export const timeText = (iso: IsoDate) => TIME.format(new Date(iso)).replace(/\s+/g, " ");
-/** "3 mar 2026, 9:05 a. m." */
+/** "9:05 a.m.", sin partirse en dos renglones. */
+export const timeText = (iso: IsoDate) => TIME.format(new Date(iso)).replace(/\s+/g, "\u00a0");
+/** "3 mar 2026, 9:05 a.m." */
 export const dateTime = (iso: IsoDate) => `${dateShort(iso)}, ${timeText(iso)}`;
 
 /** Día del calendario en México: "2026-03-03". */
