@@ -71,7 +71,8 @@ export function CertificateFace({ of, verifyUrl, stamp }: { of: FaceData; verify
   );
 }
 
-const Corner = ({ className }: { className: string | undefined }) => (
+/** La esquina del papel. La misma va en la constancia en chico. */
+export const Corner = ({ className }: { className: string | undefined }) => (
   <svg className={className} viewBox="0 0 200 150" aria-hidden>
     <path d="M0 0H200L150 50H86L0 136Z" fill="#6f1a24" />
     <path d="M0 0H176L142 34H76L0 110Z" fill="#c99a3f" />

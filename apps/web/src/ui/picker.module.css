@@ -139,7 +139,7 @@
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px 6px;
   padding: 10px 14px;
   border-top: 1px solid var(--line);
 }
@@ -159,10 +159,17 @@
   white-space: nowrap;
 }
 .tag button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
   border-radius: 50%;
   color: var(--text-soft);
+}
+/* Chico a la vista para que quepan varios, pero el dedo lo alcanza. */
+.tag button::after {
+  position: absolute;
+  inset: -7px;
+  content: "";
 }

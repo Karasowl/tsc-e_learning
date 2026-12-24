@@ -18,6 +18,12 @@
 :root:has([data-pinned]) .tray {
   bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 80px);
 }
+/* En el teléfono lo que va pegado abajo crece hasta tres renglones: el aviso sale arriba. */
+@media (max-width: 767px) {
+  :root:has([data-pinned]) .tray {
+    inset: calc(var(--top-bar) + 12px) 0 auto;
+  }
+}
 .toast {
   display: flex;
   align-items: center;
@@ -35,6 +41,20 @@
 .toast > span {
   flex: 1;
   padding-right: var(--s-2);
+}
+/* En el teléfono el botón va debajo del texto: a un lado lo dejaba en una columna de dos palabras. */
+@media (max-width: 599px) {
+  .toast:has(button + button) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    row-gap: 0;
+  }
+  .toast > button:not(:last-child) {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    justify-self: start;
+    margin-left: -14px;
+  }
 }
 .ok > svg {
   color: var(--ok-text);

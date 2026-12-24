@@ -22,6 +22,9 @@ export type MenuItem =
   | null
   | false;
 
+/** Mientras se mide. Con `visibility: hidden` el cursor no podría entrar al menú. */
+const UNSEEN: CSSProperties = { opacity: 0 };
+
 /**
  * Lo que se puede hacer con algo y no cabe como botón a la vista.
  *
@@ -47,13 +50,13 @@ export function Menu({
   trigger?: (props: { "aria-expanded": boolean; "aria-haspopup": "menu"; onClick: () => void }) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<CSSProperties>({ visibility: "hidden" });
+  const [place, setPlace] = useState<CSSProperties>(UNSEEN);
   const anchor = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
   const close = useCallback((focus = true) => {
     setOpen(false);
-    setPlace({ visibility: "hidden" });
+    setPlace(UNSEEN);
     if (focus) {
       anchor.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     }

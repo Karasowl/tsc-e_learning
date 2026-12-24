@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
 import { Link, type NavigateOptions } from "@/lib/router";
 import styles from "./button.module.css";
@@ -26,6 +26,30 @@ type ButtonProps = Look &
     target?: "_blank" | undefined;
   };
 
+/**
+ * Un botón que se apaga suelta el cursor, y quien usa el teclado se queda fuera de donde iba. Al
+ * terminar de trabajar se lo regresamos, si nadie lo llevó a otra parte.
+ */
+function useKeepFocus(busy: boolean | undefined) {
+  const button = useRef<HTMLButtonElement>(null);
+  const had = useRef(false);
+  const working = useRef(false);
+  // Se anota antes de apagarlo: hay navegadores que sueltan el cursor en ese mismo instante.
+  if (busy && !working.current && button.current) {
+    had.current = document.activeElement === button.current;
+  }
+  useLayoutEffect(() => {
+    working.current = busy === true;
+    if (!busy && had.current) {
+      had.current = false;
+      if (document.activeElement === document.body) {
+        button.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [busy]);
+  return button;
+}
+
 export function Button({
   variant = "secondary",
   size = "md",
@@ -43,6 +67,7 @@ export function Button({
   type = "button",
   ...rest
 }: ButtonProps) {
+  const button = useKeepFocus(busy);
   const look = cx(styles.button, styles[variant], size !== "md" && styles[size], wide && styles.wide, className);
   const inside = (
     <>
@@ -68,7 +93,7 @@ export function Button({
     );
   }
   return (
-    <button {...rest} {...(wide ? {} : { "data-snug": "" })} type={type} className={look} disabled={disabled || busy} aria-busy={busy || undefined}>
+    <button {...rest} ref={button} {...(wide ? {} : { "data-snug": "" })} type={type} className={look} disabled={disabled || busy} aria-busy={busy || undefined}>
       {inside}
     </button>
   );
@@ -87,6 +112,7 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">
 };
 
 export function IconButton({ icon: Icon, label, boxed, on, busy, href, className, children, disabled, ...rest }: IconButtonProps) {
+  const button = useKeepFocus(busy);
   const look = cx(styles.icon, boxed && styles.boxed, on && styles.on, className);
   if (href !== undefined && !disabled) {
     return (
@@ -97,7 +123,7 @@ export function IconButton({ icon: Icon, label, boxed, on, busy, href, className
     );
   }
   return (
-    <button type="button" {...rest} className={look} aria-label={label} title={label} disabled={disabled || busy}>
+    <button type="button" {...rest} ref={button} className={look} aria-label={label} title={label} disabled={disabled || busy}>
       {busy ? <LoaderCircle className={styles.spin} aria-hidden /> : <Icon aria-hidden />}
       {children}
     </button>

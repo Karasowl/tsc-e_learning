@@ -10,18 +10,43 @@
  */
 import type { ReactNode } from "react";
 import { CalendarClock } from "lucide-react";
-import type { AssignmentRow } from "@/lib/contract";
+import type { AssignmentRow, TrainingStatus } from "@/lib/contract";
 import { dateBrief, dateShort, daysUntil, dueText, percentText, scoreText } from "@/lib/format";
 import { can, useMe } from "@/lib/session";
-import { cx, DataTable, Meter, PersonLine, Pill, Soft, TrainingPill, type Column } from "@/ui";
+import { cx, DataTable, Meter, PersonLine, Pill, Soft, TRAINING, TrainingPill, type Column } from "@/ui";
 import { CourseIcon } from "./course";
 import styles from "./assignments.module.css";
 
 export { AssignDialog, refreshAssignments } from "./assign";
 export { useAssignmentActions } from "./assignment-actions";
 
+/** "Espera capacitación en sitio" no cabe en media tarjeta: en el teléfono basta con lo primero. */
+function StatusPill({ status }: { status: TrainingStatus }) {
+  if (status !== "WAITING_SESSION") {
+    return <TrainingPill of={status} />;
+  }
+  const { tone, icon } = TRAINING.WAITING_SESSION;
+  return (
+    <Pill tone={tone} icon={icon}>
+      Espera capacitación<span className={styles.where}> en sitio</span>
+    </Pill>
+  );
+}
+
+/** Su estado y, si además se le pasó el plazo, también eso. */
+export const StatusCell = ({ row }: { row: AssignmentRow }) => (
+  <span className={styles.pills}>
+    <StatusPill status={row.status} />
+    {row.overdue && row.status !== "OVERDUE" ? (
+      <Pill tone="bad" icon={CalendarClock}>
+        Fuera de plazo
+      </Pill>
+    ) : null}
+  </span>
+);
+
 /** Plazo, o hasta cuándo vale si ya lo acreditó. */
-function DateCell({ row }: { row: AssignmentRow }) {
+export function DateCell({ row }: { row: AssignmentRow }) {
   if (row.status === "COMPLETED" || row.status === "EXPIRED") {
     return row.accreditedUntil ? (
       <span className={cx(styles.date, row.status === "EXPIRED" && styles.late)}>
@@ -102,16 +127,7 @@ export function AssignmentsTable({
       key: "status",
       title: "Estado",
       bare: true,
-      cell: (row) => (
-        <span className={styles.pills}>
-          <TrainingPill of={row.status} />
-          {row.overdue && row.status !== "OVERDUE" ? (
-            <Pill tone="bad" icon={CalendarClock}>
-              Fuera de plazo
-            </Pill>
-          ) : null}
-        </span>
-      )
+      cell: (row) => <StatusCell row={row} />
     },
     {
       key: "progress",

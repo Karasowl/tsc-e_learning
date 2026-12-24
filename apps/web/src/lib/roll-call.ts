@@ -127,8 +127,8 @@ async function sendAll() {
         retry = setTimeout(() => void sendMarks(), RETRY_MS);
         return;
       }
-      if (error.status === 400 && marks.length > 1) {
-        // Una persona que ya no se puede agregar no detiene a las demás.
+      if ((error.status === 400 || error.status === 403) && marks.length > 1) {
+        // Una persona que no se puede agregar no detiene a las demás.
         oneByOne.add(sessionId);
       } else {
         settle(sessionId, marks, (mark) => ({ ...mark, problem: error.message }));

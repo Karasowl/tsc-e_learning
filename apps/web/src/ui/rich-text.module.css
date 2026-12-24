@@ -167,6 +167,7 @@
   background: var(--line-strong);
 }
 .area {
+  position: relative;
   min-height: 260px;
   padding: 18px;
   cursor: text;
@@ -190,8 +191,14 @@
 .area video {
   pointer-events: none;
 }
+/* Una tabla ancha se recorre de lado y no se sale del editor. */
+.area table {
+  display: block;
+  overflow-x: auto;
+}
 .placeholder {
   position: absolute;
+  inset-inline: 18px;
   color: var(--text-faint);
   pointer-events: none;
 }

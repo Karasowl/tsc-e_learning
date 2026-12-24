@@ -1,8 +1,15 @@
 .field {
   display: grid;
+  /* Lo ancho de adentro se desliza en su lugar y no ensancha la pantalla. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   min-width: 0;
+}
+/* Al llegar a un campo por su error o con el teclado, que no lo tapen las barras ni el botón de guardar. */
+.field,
+.field :is(input, select, textarea) {
+  scroll-margin-block: calc(var(--top-bar) + var(--s-4)) calc(var(--bottom-bar) + var(--safe-bottom) + 100px);
 }
 .label {
   color: var(--text);
@@ -333,12 +340,20 @@ input.input::-webkit-inner-spin-button {
   text-overflow: ellipsis;
 }
 .tag button {
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   width: 32px;
   height: 32px;
   border-radius: 50%;
   color: var(--text-soft);
+}
+/* También se toca la orilla: 40 sin que se vea más grande. */
+.tag button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 .tag button:hover {
   color: var(--text-strong);

@@ -1,5 +1,6 @@
 .empty {
   display: grid;
+  align-content: center;
   justify-items: center;
   gap: var(--s-2);
   padding: var(--s-8) var(--s-5);

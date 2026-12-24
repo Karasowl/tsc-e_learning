@@ -114,6 +114,7 @@ export function useAssignmentActions(onDone?: () => void) {
         title: onlyCourse(rows) ? `¿Poner en pausa a ${whoText(rows)} en ${onlyCourse(rows)}?` : `¿Poner en pausa ${countText(rows)}?`,
         body: "Mientras esté en pausa no corre el plazo ni cuenta en el cumplimiento.",
         label: "Motivo",
+        hint: "Queda anotado para administración.",
         placeholder: "Vacaciones, incapacidad, cambio de servicio",
         confirm: "Poner en pausa",
         optional: true
@@ -179,11 +180,22 @@ export function useAssignmentActions(onDone?: () => void) {
   };
 }
 
-const DATE_TEXT = {
-  EXTEND: { title: "Cambiar la fecha límite", label: "Nueva fecha límite", save: "Cambiar fecha" },
-  RENEW: { title: "Pedir que lo renueve", label: "Fecha límite", save: "Pedir renovación" },
-  MARK_TRAINED: { title: "Capacitación en sitio", label: "¿Qué día la tomó?", save: "Registrar" }
-};
+const dateText = (action: Asking["action"], many: boolean) =>
+  ({
+    EXTEND: { title: "Cambiar la fecha límite", label: "Nueva fecha límite", hint: undefined, save: "Cambiar fecha" },
+    RENEW: {
+      title: many ? "Pedir que lo renueven" : "Pedir que lo renueve",
+      label: "Fecha límite",
+      hint: `Si la dejas vacía vale el plazo de costumbre del curso. ${many ? "Lo que ya acreditaron les" : "Lo que ya acreditó le"} sigue contando hasta que venza.`,
+      save: "Pedir renovación"
+    },
+    MARK_TRAINED: {
+      title: "Capacitación en sitio",
+      label: many ? "¿Qué día la tomaron?" : "¿Qué día la tomó?",
+      hint: many ? "Con esto se les abre el examen a quienes ya terminaron las clases." : "Con esto se le abre el examen si ya terminó las clases.",
+      save: "Registrar"
+    }
+  })[action];
 
 function DateDialog({
   asking,
@@ -200,7 +212,7 @@ function DateDialog({
   const [now] = useState(() => new Date().toISOString());
   const [date, setDate] = useState<IsoDate | null>(action === "MARK_TRAINED" ? now : null);
   const [missing, setMissing] = useState(false);
-  const text = DATE_TEXT[action];
+  const text = dateText(action, peopleIn(rows) > 1);
   return (
     <Dialog
       open
@@ -236,8 +248,7 @@ function DateDialog({
         edge={action === "MARK_TRAINED" ? "start" : "end"}
         optional={action === "RENEW"}
         {...(action === "MARK_TRAINED" ? { max: now } : { min: now })}
-        {...(action === "RENEW" ? { hint: "Si la dejas vacía vale el plazo de costumbre del curso. Lo que ya acreditó le sigue contando hasta que venza." } : {})}
-        {...(action === "MARK_TRAINED" ? { hint: "Con esto se le abre el examen si ya terminó las clases." } : {})}
+        hint={text.hint}
         {...(missing ? { error: "Escoge la fecha." } : {})}
       />
     </Dialog>

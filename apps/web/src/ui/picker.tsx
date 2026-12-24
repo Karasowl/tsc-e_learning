@@ -195,7 +195,7 @@ export function PeoplePicker({
 }: PickerProps<PersonOption> & { query?: Query; blocked?: (person: PersonOption) => string | null }) {
   return (
     <SearchPicker<PersonOption>
-      placeholder="Nombre o número de empleado"
+      placeholder="Nombre o número"
       noun={["persona", "personas"]}
       {...props}
       path="/people/options"
@@ -238,7 +238,7 @@ export function CoursePicker({
 }
 
 /** Servicios activos. */
-export function ServicePicker(props: PickerProps<ServiceRef>) {
+export function ServicePicker(props: PickerProps<ServiceRef> & { blocked?: (service: ServiceRef) => string | null }) {
   return (
     <SearchPicker<ServiceRef>
       placeholder="Buscar servicio o cliente"

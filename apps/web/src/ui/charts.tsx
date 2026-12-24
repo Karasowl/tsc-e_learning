@@ -166,7 +166,7 @@ export function TopicBars({ topics, passing = 80, max }: { topics: TopicScore[];
           detail={
             <span style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px" }}>
               <span>
-                {topic.correct} de {plural(topic.total, "acierto", "aciertos")}
+                {numberText(topic.correct)} de {plural(topic.total, "acierto", "aciertos")}
               </span>
               {topic.percent < passing ? (
                 <span className={styles.weak}>
@@ -457,7 +457,7 @@ export function ScoresChart({
   return (
     <ChartCard
       title={title}
-      lead={`Cada punto es un examen. El mínimo es ${percentText(passing)}.`}
+      lead={`Cada punto es un examen presentado. El mínimo es ${percentText(passing)}.`}
       table={{
         head: ["Examen", "Fecha", "Calificación"],
         rows: scores.map((score) => [score.courseTitle, dateShort(score.date), percentText(score.scorePercent)])

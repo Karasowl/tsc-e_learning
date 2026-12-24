@@ -241,7 +241,7 @@ export function BulkBar({
   children: ReactNode;
 }) {
   return count > 0 ? (
-    <div className={styles.bulk} role="region" aria-label="Acciones para lo seleccionado">
+    <div className={styles.bulk} role="region" aria-label="Acciones para lo seleccionado" data-pinned>
       <strong>{plural(count, ...noun)}</strong>
       {children}
       <IconButton icon={X} label="Quitar selección" onClick={onClear} />

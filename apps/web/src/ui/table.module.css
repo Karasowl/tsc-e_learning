@@ -196,6 +196,10 @@
     text-align: right;
     white-space: nowrap;
   }
+  /* Los botones traen su propia forma de partir el texto, que le gana a la del renglón. */
+  .table td.actions :is(a, button) {
+    text-wrap: nowrap;
+  }
   .table tr:has(td.pick) td.main,
   .table tr:has(td.menu) td.main,
   .table tr:has(td.menu):has(td.pick) td.main {
@@ -255,6 +259,9 @@
 .filters {
   display: grid;
   gap: var(--s-3);
+}
+.filters > button {
+  justify-self: start;
 }
 .filterRow {
   display: flex;

@@ -5,6 +5,7 @@
 import type { IsoDate } from "./contract";
 
 const ZONE = "America/Mexico_City";
+const DAY = 86_400_000;
 
 const make = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-MX", { timeZone: ZONE, ...options });
 
@@ -20,6 +21,7 @@ const PARTS = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
+  second: "2-digit",
   hourCycle: "h23"
 });
 
@@ -47,12 +49,12 @@ export function dayKey(value: IsoDate | Date): string {
 function stamp(value: IsoDate | Date): string {
   const parts = Object.fromEntries(PARTS.formatToParts(new Date(value)).map((part) => [part.type, part.value]));
   // Al teclear un año el campo pasa por 0002 y 0020. Sin los ceros deja de ser una fecha.
-  return `${parts.year?.padStart(4, "0")}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  return `${parts.year?.padStart(4, "0")}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
 /** Días de calendario que faltan. Cero es hoy, negativo ya pasó. */
 export function daysUntil(iso: IsoDate, now = new Date()): number {
-  return Math.round((Date.parse(dayKey(iso)) - Date.parse(dayKey(now))) / 86_400_000);
+  return Math.round((Date.parse(dayKey(iso)) - Date.parse(dayKey(now))) / DAY);
 }
 
 /** "hoy", "ayer", "hace 3 días", "3 mar" */
@@ -98,7 +100,7 @@ export function dueText(daysLeft: number, iso?: IsoDate | null): string {
 /** Para <input type="date">. */
 export const toDayField = (iso: IsoDate | null | undefined) => (iso ? dayKey(iso) : "");
 /** Para <input type="datetime-local">. */
-export const toMinuteField = (iso: IsoDate | null | undefined) => (iso ? stamp(iso) : "");
+export const toMinuteField = (iso: IsoDate | null | undefined) => (iso ? stamp(iso).slice(0, 16) : "");
 
 /** Un día del calendario de México como momento exacto: su primer o su último instante. */
 export function fromDayField(day: string, edge: "start" | "end" = "start"): IsoDate | null {
@@ -110,9 +112,10 @@ export function fromMinuteField(value: string, extraMs = 0): IsoDate | null {
   if (!value || Number.isNaN(asUtc)) {
     return null;
   }
-  // Se corrige con la diferencia de horario de ese día, que el navegador sí conoce.
-  const shown = Date.parse(`${stamp(new Date(asUtc))}Z`);
-  return new Date(asUtc + (asUtc - shown) + extraMs).toISOString();
+  // Se corrige con la diferencia de horario de ese día, que el navegador sí conoce. Va con segundos y sin días enteros
+  // porque al teclear el año se pasa por 0001 y 0002, y de otro modo la fecha brinca al día siguiente.
+  const behind = asUtc - Date.parse(`${stamp(new Date(asUtc))}Z`);
+  return new Date(asUtc + (((behind % DAY) + DAY) % DAY) + extraMs).toISOString();
 }
 
 // ---------------------------------------------------------------------------

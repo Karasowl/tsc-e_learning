@@ -25,7 +25,7 @@ export function SaveBar({
 }) {
   useDirtyGuard(dirty);
   return dirty ? (
-    <div className={styles.bar} role="region" aria-label="Cambios sin guardar">
+    <div className={styles.bar} role="region" aria-label="Cambios sin guardar" data-pinned>
       <span className={styles.text}>
         Tienes cambios sin guardar
         {problem ? <small role="alert">{problem.message}</small> : null}

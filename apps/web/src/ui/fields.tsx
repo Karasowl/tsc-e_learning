@@ -187,11 +187,17 @@ export function TextArea({
   const element = useRef<HTMLTextAreaElement>(null);
   // Crece con lo que se escribe, para no leer por una rendija.
   useEffect(() => {
-    const area = element.current;
-    if (area) {
-      area.style.height = "auto";
-      area.style.height = `${Math.min(area.scrollHeight + 2, 480)}px`;
-    }
+    const fit = () => {
+      const area = element.current;
+      if (area) {
+        area.style.height = "auto";
+        area.style.height = area.scrollHeight > 0 ? `${Math.min(area.scrollHeight + 2, 480)}px` : "auto";
+      }
+    };
+    fit();
+    // En una ventana que apenas se abre todavía no mide nada: se vuelve a medir ya a la vista.
+    const frame = element.current?.scrollHeight === 0 ? requestAnimationFrame(fit) : 0;
+    return () => cancelAnimationFrame(frame);
   }, [value]);
   return (
     <Field {...field}>
@@ -462,7 +468,7 @@ export function SearchField({
     return () => clearTimeout(timer);
   }, [text, wait]);
   return (
-    <span className={cx(styles.box, styles.withIcon, styles.withEnd, className)} role="search">
+    <span className={cx(styles.box, styles.withIcon, text && styles.withEnd, className)} role="search">
       <Search className={styles.leading} aria-hidden />
       <input
         className={styles.input}
@@ -608,7 +614,9 @@ export function TagsField({
   placeholder,
   max = 20,
   maxLength = 120,
+  separator = /[\n;]+/,
   check,
+  onPending,
   ...field
 }: Common & {
   value: string[];
@@ -616,26 +624,35 @@ export function TagsField({
   placeholder?: string;
   max?: number;
   maxLength?: number;
+  /** Con qué se separan varios pegados juntos. */
+  separator?: RegExp;
   /** Regresa qué está mal, o null. */
   check?: (text: string) => string | null;
+  /** Dice si quedó algo escrito sin agregar, para no guardar sin ello. */
+  onPending?: (pending: boolean) => void;
 }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const write = (next: string) => {
+    setText(next);
+    onPending?.(next.trim() !== "");
+  };
   const add = (raw: string) => {
     const items = raw
-      .split(/[\n;]+/)
+      .split(separator)
       .map((item) => item.trim())
       .filter(Boolean);
-    const wrong = items.map((item) => check?.(item) ?? null).find(Boolean) ?? null;
+    const next = [...new Set([...value, ...items])];
+    const wrong = items.map((item) => check?.(item) ?? null).find(Boolean) ?? (next.length > max ? `Son ${max} como máximo.` : null);
     setProblem(wrong);
     if (wrong || items.length === 0) {
       return;
     }
-    onChange([...new Set([...value, ...items])].slice(0, max));
-    setText("");
+    onChange(next);
+    write("");
   };
   return (
-    <Field {...field} error={field.error ?? problem ?? undefined}>
+    <Field {...field} error={problem ?? field.error}>
       {(wired) => (
         <>
           {value.length > 0 ? (
@@ -661,7 +678,7 @@ export function TagsField({
                 enterKeyHint="done"
                 autoComplete="off"
                 onChange={(event) => {
-                  setText(event.target.value);
+                  write(event.target.value);
                   setProblem(null);
                 }}
                 onKeyDown={(event) => {

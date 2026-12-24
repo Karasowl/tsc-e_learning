@@ -13,12 +13,15 @@ import { SelectField } from "@/ui";
 type Props = { value: string; onChange: (id: string) => void };
 const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "es");
 
+/** Un servicio en una lista para escoger, con su cliente. Hay clientes que se llaman igual que su servicio. */
+export const serviceOption = ({ id, name, client }: ServiceRow) => ({ value: id, label: client && client.name !== name ? `${name}, ${client.name}` : name });
+
 /** Los que esta persona puede ver. Con `clientId`, solo los de ese cliente. */
 export function ServiceFilter({ value, onChange, clientId }: Props & { clientId?: string }) {
   const { data = [] } = useApi<ServiceRow[]>("/services");
   const options = data
     .filter((service) => !clientId || service.client?.id === clientId)
-    .map((service) => ({ value: service.id, label: service.client ? `${service.name}, ${service.client.name}` : service.name }))
+    .map(serviceOption)
     .sort(byName);
   return <SelectField hideLabel label="Servicio" empty="Todos los servicios" value={value} onChange={onChange} options={options} />;
 }
@@ -41,5 +44,5 @@ export function CourseFilter({ value, onChange }: Props) {
 export function InstructorFilter({ value, onChange }: Props) {
   const { data = [] } = useApi<PersonOption[]>("/people/options", { role: "TEACHER", limit: 100 });
   const options = data.map((person) => ({ value: person.id, label: person.name })).sort(byName);
-  return <SelectField hideLabel label="Instructor" empty="Todos los instructores" value={value} onChange={onChange} options={options} />;
+  return <SelectField hideLabel label="Instructor" empty="Cualquier instructor" value={value} onChange={onChange} options={options} />;
 }
