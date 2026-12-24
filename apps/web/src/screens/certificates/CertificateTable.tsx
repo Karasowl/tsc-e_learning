@@ -3,6 +3,7 @@
 /** Las constancias en renglones: de quién es, de qué curso, hasta cuándo vale y en qué va su papel. */
 import type { CertificateRow } from "@/lib/contract";
 import { dateShort } from "@/lib/format";
+import { courseName } from "@/parts/course";
 import { DataTable, PersonLine, Pill } from "@/ui";
 import { CertificateState, validity } from "./CertificateState";
 import styles from "./certificates.module.css";
@@ -42,7 +43,7 @@ export function CertificateTable({
             const { text, late } = validity(row);
             return (
               <span className={styles.lines}>
-                {row.course.title}
+                {courseName(row.course.title)}
                 <small className={late ? styles.bad : undefined}>{row.status === "ISSUED" && !row.current ? "Ya tiene otra más nueva" : text}</small>
               </span>
             );

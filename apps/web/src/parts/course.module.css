@@ -128,3 +128,7 @@
     padding-inline: var(--s-4);
   }
 }
+
+.code {
+  white-space: nowrap;
+}

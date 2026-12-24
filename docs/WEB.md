@@ -81,7 +81,7 @@ export default function Services() {
 | De dónde | Qué hay |
 | --- | --- |
 | `@/ui` | `Page, PageHeader, Section, Card, Grid, Split, Stack, Row, Grow, List, ListItem, Facts, IconTile, Soft, Strong` para acomodar. `Loaded, Refreshing, Empty, ErrorState, Callout, Problem, Bones` para estados. `Button, IconButton, Buttons, Menu, Tabs, Segments`. `Dialog, confirmAction, askText, toast`. Campos: `TextField, TextArea, NumberField, PasswordField, SelectField, DateField, DateTimeField, SearchField, Check, Switch, Choice, Chips, TagsField, PeoplePicker, CoursePicker, ServicePicker, RichEditor`. `DataTable, Pager, BulkBar, Filters`. `Stats, Stat, Meter, StepsMeter, ComplianceMeter, TopicBars, ChartCard, MonthsChart, ScoresChart`. `VideoPlayer, Listen, SignaturePad, FileButton, FileDrop, ImageField, Qr, RichText`. Etiquetas: `TrainingPill, LightPill, CoursePill, ExamPill, AttemptPill, UserPill, SessionPill, ReinforcementPill, StagePill, SiteOrdersPill, EmailPill, CertificatePill, Pill`. `Avatar, PersonLine, Avatars`. |
-| `@/parts/course` | Portada, icono y tarjeta de un curso, su avance y su fecha en palabras. |
+| `@/parts/course` | Portada, icono y tarjeta de un curso, su nombre sin partir siglas (`courseName`), su avance y su fecha en palabras. |
 | `@/parts/question` | La pregunta de examen, `isAnswered`, y la respuesta calificada. |
 | `@/parts/lesson` | Lo de adentro de una clase. |
 | `@/parts/files` | Lista de documentos, botón de descargar y botón de compartir. |

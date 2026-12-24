@@ -14,7 +14,7 @@ import type { AssignmentRow, TrainingStatus } from "@/lib/contract";
 import { dateBrief, dateShort, daysUntil, dueText, percentText, scoreText } from "@/lib/format";
 import { can, useMe } from "@/lib/session";
 import { cx, DataTable, Meter, PersonLine, Pill, Soft, TRAINING, TrainingPill, type Column } from "@/ui";
-import { CourseIcon } from "./course";
+import { CourseIcon, courseName } from "./course";
 import styles from "./assignments.module.css";
 
 export { AssignDialog, refreshAssignments } from "./assign";
@@ -111,12 +111,12 @@ export function AssignmentsTable({
             bare: true,
             cell: (row: AssignmentRow) =>
               showPerson ? (
-                row.course.title
+                courseName(row.course.title)
               ) : (
                 <span className={styles.course}>
                   <CourseIcon kind={row.course.kind} />
                   <span>
-                    <strong>{row.course.title}</strong>
+                    <strong>{courseName(row.course.title)}</strong>
                     {row.cycle > 1 ? <small>{row.status === "COMPLETED" ? `Renovado ${row.cycle - 1 === 1 ? "una vez" : `${row.cycle - 1} veces`}` : "Renovación"}</small> : null}
                   </span>
                 </span>

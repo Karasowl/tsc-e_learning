@@ -3,8 +3,9 @@
 Dónde quedó la plataforma el 24 de diciembre de 2026, qué falta y qué le toca decidir a Ismael.
 Cuando esto se termine, este archivo se borra.
 
-- Rama: `claude/determined-pascal-v04wyo`, con su
-  [PR en borrador](https://github.com/Karasowl/tsc-e_learning/pull/1) hacia `redesign/dark-first-flows`.
+- Rama: `claude/bold-wozniak-eehztw`. Sale de `claude/determined-pascal-v04wyo`, la del
+  [PR en borrador](https://github.com/Karasowl/tsc-e_learning/pull/1) hacia `redesign/dark-first-flows`, que
+  todavía no trae lo último.
 - Qué hace la plataforma y sus reglas: [PRODUCTO.md](./PRODUCTO.md). Cómo está hecha la API:
   [API_RUNTIME.md](./API_RUNTIME.md). Cómo está hecha la web: [WEB.md](./WEB.md).
 
@@ -13,7 +14,7 @@ Cuando esto se termine, este archivo se borra.
 Las versiones de las piezas cambiaron, así que hay que instalar aunque ya exista `node_modules`.
 
 ```bash
-git fetch origin claude/determined-pascal-v04wyo && git checkout claude/determined-pascal-v04wyo
+git fetch origin claude/bold-wozniak-eehztw && git checkout claude/bold-wozniak-eehztw
 ```
 
 ```bash
@@ -46,35 +47,17 @@ evaluación de quien capacita y reporte para el cliente.
 
 ## Qué falta, en orden
 
-1. **Detalles por corregir** (la lista de abajo).
-2. **App instalada:** `e2e/instalada.spec.ts` ya corre con las pantallas reales. Faltan las capturas
-   (`screenshots`) del manifiesto y volver a medir el peso.
-3. **Una corrida completa** con el paquete cerrado: tipos, pruebas, compilación, navegador y las dos
+1. **Una corrida completa** con el paquete cerrado: tipos, pruebas, compilación, navegador y las dos
    imágenes de Docker.
-4. **Enseñarle a Ismael** capturas por rol en teléfono, tableta y computadora, y el PDF de una
+2. **Enseñarle a Ismael** capturas por rol en teléfono, tableta y computadora, y el PDF de una
    constancia y de un reporte.
-5. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
+3. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
 
-### Detalles por corregir
+Los 16 detalles que estaban anotados aquí ya están corregidos. El de la casilla para escoger de
+`parts/assign.tsx` no necesitó cambio: responde al toque todo su renglón, que mide 65 px de alto.
 
-| Dónde | Qué |
-| --- | --- |
-| `POST /me/growth/start` | Un curso que alguien adelanta por gusto baja su cumplimiento. No debe contar hasta que lo acredite. Se reconoce porque lo asignó la misma persona. Se cuenta en `countedEnrollments` de `lib/compliance.ts` y en `trainingFilter` de `lib/people.ts`. |
-| Vista previa de un examen | "Probar otra vez" abre el examen de verdad a quien lo tiene asignado. |
-| Previa del examen, `intro.module.css` | En el teléfono el botón fijo "Comenzar" tapa el recuadro de abajo. |
-| Intento de un colaborador | Varias respuestas salen unidas con comas. Van en renglones. |
-| Vista previa de un curso | Quien lo imparte y también lo lleva ve su propio avance. |
-| Editor de curso | No se puede quitar la portada ni cambiarle el nombre a un documento. |
-| Tableros | "Cursos con comentarios" abre todos los borradores y no solo los regresados. Una página o un estado inválido escrito en la dirección deja "No se pudo cargar". |
-| Nombres de los roles | La API dice "Instructor" y "Superadministrador", y la web "Instrucción" y "Superadministración". |
-| `parts/assign.tsx` | La casilla para escoger mide 24 px en el teléfono y debe medir 44. |
-| Constancias del colaborador | "C-TPAT" se parte en dos renglones. |
-| Constancias del personal | Quien imparte ve todas las constancias, pero el filtro de servicios solo le ofrece los suyos. |
-| Ajustes, correos | "No tiene correo" sale aunque el motivo sea otro. |
-| Anuncios | En la vista previa los enlaces salen como texto. La función que los arma está en `screens/account/Announcement.tsx` y va en `parts`. |
-| Avisos con Deshacer | Con dos a la vez, el más viejo quita también lo nuevo. |
-| Fotos en sitio | Una foto que no se ha mandado se pierde si se cierra la pantalla. |
-| Pruebas | A `e2e/pantallas.spec.ts` le faltan el examen, el resultado, el editor de examen y el intento. |
+La app instalada ya lleva sus capturas. Abrirla por primera vez baja entre 337 y 436 KB, ya con los datos
+y según la pantalla.
 
 ## Qué le toca decidir a Ismael
 

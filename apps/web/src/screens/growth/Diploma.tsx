@@ -2,7 +2,8 @@
 import type { CertificateCard } from "@/lib/contract";
 import { dateLong } from "@/lib/format";
 import { Link } from "@/lib/router";
-import { Corner, courseName } from "@/parts/certificate";
+import { Corner } from "@/parts/certificate";
+import { courseName } from "@/parts/course";
 import { Shield } from "@/shell/brand";
 import { CertificatePill } from "@/ui";
 import { RenewButton, useRenewable } from "./RenewButton";

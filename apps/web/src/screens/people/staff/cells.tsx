@@ -39,7 +39,11 @@ export const loginColumn: Column<StaffRow> = { key: "login", title: "Última vez
 
 export function LastLogin({ person }: { person: StaffRow }) {
   const me = useMe();
-  return <>{person.id === me.id ? "Ahora" : person.lastLoginAt ? agoText(person.lastLoginAt) : "Nunca"}</>;
+  if (person.id === me.id) {
+    return <>Ahora</>;
+  }
+  const text = person.lastLoginAt ? agoText(person.lastLoginAt) : "nunca";
+  return <>{text.charAt(0).toUpperCase() + text.slice(1)}</>;
 }
 
 /** Un dato y, abajo, el que lo acompaña. */

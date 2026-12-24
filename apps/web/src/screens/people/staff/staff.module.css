@@ -1,7 +1,11 @@
-/* "3 servicios" no se parte en dos renglones. */
 .pair {
   display: grid;
-  white-space: nowrap;
+}
+/* En la tabla, "3 servicios" no se parte en dos renglones. En la tarjeta del teléfono sí, para no encimarse. */
+@container (min-width: 760px) {
+  .pair {
+    white-space: nowrap;
+  }
 }
 
 .name {

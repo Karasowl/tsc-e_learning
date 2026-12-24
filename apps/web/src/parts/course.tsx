@@ -16,6 +16,19 @@ export const KIND_LABEL: Record<CourseKind, string> = { COURSE: "Curso", SITE_OR
 /** Curso o consignas, en un cuadro. Para el `start` de un renglón. */
 export const CourseIcon = ({ kind }: { kind: CourseKind }) => <IconTile icon={KIND_ICON[kind]} tone={kind === "SITE_ORDERS" ? "info" : "red"} />;
 
+/** Las siglas con guion, como C-TPAT, no se parten en dos renglones. Las más largas sí, para que quepan. */
+const CODE = /([A-Z0-9]{1,12}(?:-[A-Z0-9]{1,12})+)/;
+export const courseName = (title: string) =>
+  title.split(CODE).map((piece, index) =>
+    index % 2 === 1 && piece.length <= 12 ? (
+      <span key={index} className={styles.code}>
+        {piece}
+      </span>
+    ) : (
+      piece
+    )
+  );
+
 /** Portada. Si no tiene, o si no llega, sale su icono y no un hueco. Es adorno: el título va aparte. */
 export function CourseCover({
   of,

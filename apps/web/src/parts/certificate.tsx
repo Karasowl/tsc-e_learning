@@ -5,24 +5,12 @@ import type { CertificateCard } from "@/lib/contract";
 import { dateLong, hoursText, listText } from "@/lib/format";
 import { cx, Qr } from "@/ui";
 import { Shield } from "@/shell/brand";
+import { courseName } from "./course";
 import styles from "./certificate.module.css";
 
 export type FaceData = Pick<CertificateCard, "folio" | "personName" | "issuedAt" | "validUntil" | "hours" | "topics" | "signatories"> & {
   courseTitle: string;
 };
-
-/** Las siglas con guion, como C-TPAT, no se parten en dos renglones. Las más largas sí, para que quepan. */
-const CODE = /([A-Z0-9]{1,12}(?:-[A-Z0-9]{1,12})+)/;
-export const courseName = (title: string) =>
-  title.split(CODE).map((piece, index) =>
-    index % 2 === 1 && piece.length <= 12 ? (
-      <span key={index} className={styles.code}>
-        {piece}
-      </span>
-    ) : (
-      piece
-    )
-  );
 
 /**
  *   <CertificateFace of={{ ...certificate, courseTitle: certificate.course.title }} verifyUrl={certificate.verifyUrl} />

@@ -8,6 +8,7 @@ import { dateShort, daysUntil, listText, percentText, plural, scoreText } from "
 import { useMedia } from "@/lib/hooks";
 import { useQuery } from "@/lib/router";
 import { useMe } from "@/lib/session";
+import { courseName } from "@/parts/course";
 import { CourseFilter, ServiceFilter } from "@/parts/filters";
 import { weakTopics } from "@/parts/rows";
 import {
@@ -110,7 +111,7 @@ const who: Column<ReinforcementRow> = {
   main: true,
   cell: (row) => <PersonLine person={row.person} detail={[row.person.employeeCode, row.service?.name].filter(Boolean).join(" · ")} />
 };
-const course: Column<ReinforcementRow> = { key: "course", title: "Curso", full: true, bare: true, cell: (row) => row.course.title };
+const course: Column<ReinforcementRow> = { key: "course", title: "Curso", full: true, bare: true, cell: (row) => courseName(row.course.title) };
 
 function Pending({ page }: { page: PageOf<ReinforcementRow> }) {
   const me = useMe();
