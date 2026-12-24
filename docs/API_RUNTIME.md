@@ -1,163 +1,82 @@
-# API Runtime
+# Cómo trabaja la API
 
-This file tracks migrated runtime behavior, separate from extraction/import.
-For how production is operated (email/SMTP, storage, deploy, backups, runbook), see
-[OPERATIONS.md](./OPERATIONS.md).
+Las rutas, lo que reciben y lo que regresan están en `apps/api/src/contract.ts`, con el permiso que
+pide cada una. Aquí está lo que ese archivo no cuenta. Las reglas del negocio están en
+[PRODUCTO.md](./PRODUCTO.md) y la publicación en [PUBLICAR.md](./PUBLICAR.md).
 
-## Authentication
+## Carpetas
 
-- `POST /auth/login`
-  - Validates imported WordPress password hashes.
-  - Rehashes to the application password format after successful legacy login.
-  - Returns JWT with user roles.
+- `src/routes`: una ruta revisa quién pide, valida lo que llega y arma la respuesta.
+- `src/lib`: las reglas. Lo que calcula una cifra o un estado vive en un solo lugar: el estado de una
+  capacitación en `training-status.ts`, el cumplimiento en `compliance.ts`, a quién alcanza cada
+  persona en `scope.ts`.
+- `src/test`: enciende la API con una base desechable por archivo de pruebas.
+- `demo`: los datos de ejemplo, hechos con las propias rutas.
 
-All course, quiz, progress, and report routes require `Authorization: Bearer <token>`.
+## Sesión y permisos
 
-## Courses And Progress
+- La sesión es un token que dura lo que diga `JWT_EXPIRES_IN` y se renueva sola con el uso. En un
+  teléfono compartido dura un turno.
+- En cada petición se vuelve a leer de la base el estado de la cuenta, sus roles y sus permisos.
+  Suspender a alguien o quitarle un permiso surte efecto al momento.
+- Cambiar la contraseña cierra las demás sesiones.
+- Las contraseñas de la plataforma anterior siguen sirviendo y se guardan con el formato nuevo la
+  primera vez que la persona entra.
+- El permiso dice qué se puede hacer y `scope.ts` dice sobre quién.
+- Los intentos de entrar se cuentan por cuenta y por dirección de internet. Por eso importa
+  `TRUST_PROXY_HOPS`.
 
-- `GET /courses`
-  - Students see enrolled published courses.
-  - Teachers see their authored courses and any enrolled courses.
-  - Admins see non-archived courses.
-  - Returns teacher, thumbnail, counts, enrollment state, and progress percent.
+## Escribir en la base
 
-- `GET /courses/:courseRef`
-  - Accepts course id or slug.
-  - Returns modules, lessons, lesson assets, completion state, quizzes, timer settings, passing grade, attempt limit, feedback mode, random-order flag, and latest attempt summary.
+- `transaction()` de `lib/notify.ts` junta el cambio, los avisos y los correos en un solo paso, y se
+  repite sola si choca con otra petición. Lo de adentro usa el `tx` que recibe y no toca nada que
+  esté fuera de la base.
+- Para no estorbarse, las filas se apartan siempre en el mismo orden: primero la clase o el examen,
+  después la asignación y al final el intento.
+- Los avisos y los correos se guardan en la base y salen después. Si el correo falla, lo que hizo la
+  persona ya quedó.
 
-- `POST /lessons/:lessonId/complete`
-  - Marks the authenticated user's lesson complete.
-  - Updates course enrollment progress and marks enrollment completed when all lessons are complete.
+## Lo que hace sola
 
-## Quizzes
+`lib/jobs.ts` cierra y califica los exámenes que se quedaron sin tiempo, manda los avisos al teléfono
+y los correos, recuerda los plazos y borra subidas a medias. Todo corre dentro del mismo proceso, sin
+otro contenedor.
 
-- `POST /quizzes/attempts`
-  - Starts an authenticated attempt for `{ "quizId": "..." }`.
-  - Reuses an existing unexpired in-progress attempt.
-  - Enforces access and Tutor-style max attempt limits for students.
-  - Calculates `dueAt` from the quiz timer.
-  - Stores per-attempt question order so random quizzes do not reshuffle between page loads.
-  - Returns public question data without correct-answer flags.
+Al encender, `lib/startup.ts` revisa que la base tenga las tablas de esta versión, acomoda una sola vez
+lo que dejaron las versiones anteriores y nombra a la primera persona superadministradora.
 
-- `GET /quizzes/attempts/:attemptId`
-  - Returns attempt state, public questions in the stored order, and graded answers if available.
+Fuera de producción nunca sale un correo, aunque esté configurado.
 
-- `POST /quizzes/attempts/:attemptId/submit`
-  - Accepts answers shaped as:
+## Archivos
 
-```json
-{
-  "answers": [
-    { "questionId": "q1", "selectedOptionIds": ["option-id"] },
-    { "questionId": "q2", "text": "respuesta" }
-  ]
-}
+- Se guardan en `LOCAL_STORAGE_ROOT`. Los nuevos van en `archivos/` y los de antes conservan su ruta.
+- Las imágenes se ven sin sesión. Los documentos y los videos se piden con una dirección firmada que
+  caduca.
+- Los archivos grandes suben por tramos: si se corta la señal, siguen donde iban.
+
+## Constancias
+
+Todo lo que dice una constancia queda congelado al emitirla y se sella con `SEAL_SECRET`. El PDF, la
+pantalla y la comprobación pública leen esa copia, nunca los datos actuales de la persona o del curso.
+
+## Errores
+
+Todas las respuestas de error traen un texto en español listo para enseñarse, un código para que la
+web decida qué hacer y, si es de un formulario, qué campo corregir. Lo inesperado queda en el registro
+del servidor y a la persona se le dice que algo falló, sin detalles.
+
+## Pruebas
+
+```bash
+pnpm --filter @tsc-capacita/api test
 ```
 
-  - Grades the confirmed Tutor question types:
-    - true/false
-    - single choice
-    - multiple choice with exact answer set
-    - fill in the blank with normalized text
-  - Marks attempts `PASSED`, `FAILED`, or `EXPIRED`.
-  - Writes `QuizAnswer` rows.
-  - Creates **one** pending `NotificationLog` per result addressed to the **student + RH copy**
-    (`emitStudentNotification`): `sentTo` = the student's email plus the recipients of any enabled
-    `QUIZ_PASSED`/`QUIZ_FAILED` rules, deduplicated. The log is created **even when no rule exists**, so the
-    student always gets their result (parity with the WordPress per-attempt email). Same pattern for
-    `COURSE_COMPLETED` (see `routes/courses.ts`). `CERTIFICATE_ISSUED` still targets only rule recipients.
+Un archivo solo, desde `apps/api`:
 
-## Certificates
+```bash
+npx tsx --test src/routes/exams.test.ts
+```
 
-- `GET /certificates`
-  - Lists certificates visible to the authenticated user.
-  - Students see their own certificates.
-  - Teachers see certificates for their courses and their own certificates.
-  - Admins see all certificates.
-
-- `POST /certificates/issue`
-  - Issues or returns the existing certificate for `{ "courseId": "..." }`.
-  - Students must have a completed enrollment.
-  - Teachers/admins can issue for courses they control/administer.
-  - Creates folio, verification code, and pending `CERTIFICATE_ISSUED` notification logs when rules exist.
-
-- `GET /certificates/:certificateId/html`
-  - Returns a printable landscape HTML diploma compatible with the WordPress `diploma-detect.php` layout.
-  - Includes student name, course title, folio, verification code, and issue date.
-  - Uses `CERTIFICATE_BACKGROUND_URL` when configured. In production this points to the API's own
-    `GET /certificates/diploma-background.jpg` route (no WordPress dependency), whose signatures are embedded
-    in the image.
-  - Locally smoke-tested against imported certificates.
-
-- `GET /certificates/:certificateId/pdf`
-  - Returns a real, downloadable PDF generated server-side with `pdf-lib` (no headless browser, so it stays portable to any VPS and serverless).
-  - Same access control as the HTML route.
-  - Embeds the bundled `apps/api/assets/diploma-fondo-v4.jpg` background (cover-fit) and draws the title, student name (cursive Great Vibes font, OFL, bundled), legend, and folio/verification/date at the WordPress diploma positions. Long names/titles auto-shrink to fit.
-  - Background path is overridable with `CERTIFICATE_BACKGROUND_PATH`.
-
-- `GET /certificates/verify/:verificationCode`
-  - Public certificate verification endpoint.
-
-- `GET /certificates/diploma-background.jpg`
-  - Public route that serves the bundled diploma background (`apps/api/assets/diploma-fondo-v4.jpg`, or
-    `CERTIFICATE_BACKGROUND_PATH` if set). Lets the HTML diploma render its background from the API instead of
-    depending on the (retiring) WordPress site. Returns 404 if the file is missing.
-
-## Notifications
-
-- `GET /notifications/rules`
-  - Admin-only notification rule list.
-
-- `POST /notifications/rules`
-  - Admin-only rule creation for `QUIZ_PASSED`, `QUIZ_FAILED`, `COURSE_COMPLETED`, and `CERTIFICATE_ISSUED`.
-
-- `GET /notifications/logs`
-  - Admin-only recent log list.
-
-- `POST /notifications/process`
-  - Admin-only on-demand processing of pending logs through the configured SMTP provider.
-  - Pass/fail emails preserve the intent of the WordPress `course-completed.php` template: clear `APROBADO` or `REPROBADO` result and score context.
-
-- `POST /notifications/retry`
-  - Admin-only. Re-queues `FAILED` logs back to `PENDING` so the worker (or manual process) retries them after a transient SMTP outage. Returns `{ requeued }`.
-
-## Notifications Worker
-
-An in-process scheduled worker (`startNotificationWorker`) auto-delivers `PENDING` notification logs through SMTP. It is kept in-process (no Redis or extra container) so the backend stays portable to any VPS.
-
-- Runs only when SMTP is configured and `NOTIFICATIONS_WORKER_ENABLED` is not `false`.
-- Interval `NOTIFICATIONS_WORKER_INTERVAL_MS` (default 60000), batch `NOTIFICATIONS_WORKER_BATCH` (default 25).
-- Overlap-guarded (a slow batch never runs twice concurrently) and stopped on server close.
-- Disable it to deliver elsewhere (a separate process or external cron hitting `POST /notifications/process`) — both share the same `processPendingNotifications` function.
-- Verified end-to-end against a test SMTP account: a `PENDING` `QUIZ_PASSED` log was auto-sent and flipped to `SENT`.
-
-## Instructor Report
-
-- `GET /reports/students`
-  - Requires teacher or admin role.
-  - Optional query: `courseId`.
-  - Teachers see their published courses; admins see all published courses.
-  - Rebuilds the child-theme report status logic:
-    - `En Progreso`
-    - `No hay examen`
-    - `Pendiente`
-    - `Examen sin realizar`
-    - `Aprobado`
-    - `Reprobado`
-  - Returns row data and summary counts for the UI/export layer.
-  - Locally smoke-tested against the imported 148 enrollment rows.
-
-- `GET /reports/students/export.xlsx`
-  - Requires teacher or admin role; same `courseId` filter and access scope as `/reports/students`.
-  - Reuses the shared `buildStudentReport` logic (no duplicated status rules).
-  - Returns a real `.xlsx` (ExcelJS) with a `Reporte estudiantes` sheet and a `Resumen` sheet of status counts.
-  - The web report view also offers client-side PDF via a print-optimized HTML window (TSC-branded), mirroring the WordPress pdfMake approach.
-
-## Estado (2026-06-15)
-
-Producción **desplegada y operativa**: web en Vercel, API + Postgres + storage en el VPS (ver
-[OPERATIONS.md](./OPERATIONS.md)). Uploads migrados, SMTP de Hostinger funcionando (correo al estudiante + RH),
-catálogo limpio (5 cursos), diploma con su fondo servido por el API.
-
-Pendiente (tareas del usuario): origen OAuth de Google y **cutover de DNS** de `capacita` → Vercel. Opcionales
-2026: recuperar contraseña por email (ya viable con SMTP), drag&drop de autoría, ruteo por URL/deep-links.
+Cada archivo copia su propia base de una plantilla en el PostgreSQL de `DATABASE_URL`, y solo si está
+en esta máquina. Una prueba comprueba que todas las rutas del contrato existan y que las dos copias
+del contrato sean iguales.

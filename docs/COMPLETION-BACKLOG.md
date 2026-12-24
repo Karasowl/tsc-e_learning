@@ -1,5 +1,8 @@
 # TSC Capacita — Backlog de Completitud (cerebro del /loop)
 
+> **Histórico.** Cuenta cómo se llegó hasta aquí y ya no describe la plataforma. Lo vigente está en
+> [PRODUCTO.md](./PRODUCTO.md) y [API_RUNTIME.md](./API_RUNTIME.md).
+
 > Documento vivo. Es la **fuente de verdad** del loop autónomo que lleva la plataforma a
 > nivel "e-learning de seguridad 2026". Sobrevive a compactaciones de contexto: al retomar,
 > **leer este archivo primero**, ejecutar los siguientes items sin marcar, verificar, desplegar,

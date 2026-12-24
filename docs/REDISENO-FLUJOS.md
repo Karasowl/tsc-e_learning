@@ -1,5 +1,9 @@
 # Rediseño de Flujos — TSC Capacita LMS
 
+> **Decisiones de la primera versión.** El aspecto aprobado y lo que decidió Ismael en las secciones 8
+> a 11 siguen valiendo. Las pantallas, las rutas y las reglas de hoy están en
+> [PRODUCTO.md](./PRODUCTO.md), y donde las dos hablan de lo mismo manda aquella.
+
 > Roadmap unificado del rediseño "Centro de Operaciones" (dark-first).
 > Fuente: auditoría por pista (estudiante, instructor, admin, fundaciones) — intención de diseño, brechas clasificadas y plan por pista.
 > Diseño canónico vivo: Claude Design `projectId 019e274e-a7f3-722f-b2e9-10af532ee3ad` (resolver placeholders con DesignSync `get_file`).

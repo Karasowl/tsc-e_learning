@@ -1,5 +1,8 @@
 # Architecture
 
+> Cómo trabaja la API por dentro está en [API_RUNTIME.md](./API_RUNTIME.md) y cómo se publica en
+> [PUBLICAR.md](./PUBLICAR.md).
+
 ## Deployment Shape
 
 The backend is designed to be self-hostable on any VPS with Docker Compose. Vercel can be used for the frontend, but it is not required for the full product to run.

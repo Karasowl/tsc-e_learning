@@ -1,5 +1,8 @@
 # Migration Strategy
 
+> **Histórico.** Cuenta cómo se llegó hasta aquí y ya no describe la plataforma. Lo vigente está en
+> [PRODUCTO.md](./PRODUCTO.md) y [API_RUNTIME.md](./API_RUNTIME.md).
+
 ## Principle
 
 Migrate used behavior, not plugin possibility.

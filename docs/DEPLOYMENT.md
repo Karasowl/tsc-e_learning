@@ -1,5 +1,8 @@
 # Deployment
 
+> **Para publicar una versión se sigue [PUBLICAR.md](./PUBLICAR.md).** Lo de aquí describe la versión que
+> está en uso desde junio de 2026.
+
 > Para el **estado vivo** y el runbook diario (correos/SMTP, storage, respaldos, recetas), ver
 > [OPERATIONS.md](./OPERATIONS.md). Este archivo describe la forma del despliegue y el cutover.
 

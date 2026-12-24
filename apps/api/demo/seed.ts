@@ -5,7 +5,7 @@
  *   pnpm db:seed                 en una base vacía
  *   pnpm db:seed --desde-cero    borra lo que haya en la base local y empieza de nuevo
  *
- * Solo corre contra una base de esta máquina. Tarda alrededor de un minuto.
+ * Solo corre contra una base de esta máquina. Tarda un par de minutos.
  */
 import { rm } from "node:fs/promises";
 import { getPrisma } from "@tsc-capacita/db";

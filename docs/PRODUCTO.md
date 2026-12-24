@@ -54,6 +54,9 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
   quedar la plataforma sin ninguno.
 - El permiso dice qué se puede hacer. El alcance dice sobre quién: el instructor ve sus
   cursos y sus servicios, aunque tenga el mismo permiso que un administrador.
+- Quien responde por un servicio decide los cursos que pide y puede dar a su gente cualquier
+  curso publicado. A los demás, un instructor solo les da los suyos.
+- Nadie del personal se abre su propio examen, salvo administración.
 
 ## Reglas del examen
 
@@ -79,9 +82,10 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 - Estados de una asignación: sin empezar, en curso, espera capacitación en sitio, por
   reforzar, fuera de plazo, acreditado, vencida y en pausa.
 - Fuera de plazo no cierra el curso: la persona puede terminarlo y queda marcada.
-- En pausa cierra el curso, sin borrar nada.
+- En pausa cierra el curso, sin borrar nada y sin contar en el cumplimiento.
 - Entrar a un servicio asigna los cursos que ese servicio pide para su puesto. Salir pone en
-  pausa lo que no se ha acreditado.
+  pausa lo que no se ha acreditado, y volver lo retoma con los días que le quedaban.
+- Lo que una persona pone en pausa solo lo retoma otra persona.
 - Una persona puede trabajar en varios servicios. Está lista para uno cuando tiene al día todo
   lo que ese servicio le pide.
 - Si la constancia de un curso caduca, se puede renovar desde antes. La acreditación anterior
@@ -120,5 +124,5 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 
 - Se entra con correo, número de empleado o celular.
 - Al dar de alta se obtiene un enlace de un solo uso para mandarlo por WhatsApp.
-- En el teléfono compartido de una caseta se elige "Teléfono compartido", y la sesión dura un
-  turno.
+- En el teléfono compartido de una caseta se elige "Teléfono compartido". La sesión se cierra
+  sola a los 20 minutos sin uso y dura a lo más un turno.
