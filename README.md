@@ -86,7 +86,9 @@ trabajo.
 ## Documentos
 
 - [PRODUCTO.md](./docs/PRODUCTO.md): qué hace la plataforma y sus reglas. Es lo vigente.
+- [RETOMAR.md](./docs/RETOMAR.md): qué falta por terminar y qué queda por decidir.
 - [API_RUNTIME.md](./docs/API_RUNTIME.md): cómo trabaja la API por dentro.
+- [WEB.md](./docs/WEB.md): cómo está hecha la web y cómo se agrega una pantalla.
 - [PUBLICAR.md](./docs/PUBLICAR.md): cómo publicar una versión y cómo regresar.
 - [OPERATIONS.md](./docs/OPERATIONS.md): cómo se opera la que está en uso.
 - [PLAY_STORE.md](./docs/PLAY_STORE.md): cómo llevarla a la tienda de Android.
