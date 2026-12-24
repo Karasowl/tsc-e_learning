@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <title>Posición lateral de seguridad vista desde arriba: cabeza hacia atrás, mano bajo la mejilla y rodilla doblada al frente</title>
+  <!-- Contrastado con MedlinePlus y con St John Ambulance -->
+  <style>@import "letra.css"</style>
+  <rect width="1200" height="800" fill="#f4f2ec"/>
+  <rect x="28" y="28" width="1144" height="744" rx="24" fill="#dfe0dc"/>
+
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <!-- pierna de abajo, casi derecha -->
+    <path d="M1066 332H1122C1134 332 1140 340 1140 350L1132 452C1130 470 1108 472 1100 458L1074 400Z" fill="#121e23"/>
+    <path d="M700 356L872 390L1074 366" stroke-width="84"/>
+    <path d="M700 356L872 390L1074 366" stroke="#3a525d" stroke-width="72"/>
+
+    <!-- brazo de abajo, al frente y doblado, con la palma hacia arriba -->
+    <path d="M186 560L160 526" stroke-width="34"/>
+    <path d="M230 565L140 566" stroke-width="48"/>
+    <path d="M370 372L352 552L230 565" stroke-width="58"/>
+    <path d="M186 560L160 526" stroke="#aab2b3" stroke-width="22"/>
+    <path d="M230 565L140 566" stroke="#aab2b3" stroke-width="36"/>
+    <path d="M356 500L352 552L230 565" stroke="#aab2b3" stroke-width="46"/>
+    <path d="M370 372L356 520" stroke="#c6cac8" stroke-width="46" stroke-linecap="butt"/>
+    <path d="M330 518L382 522"/>
+
+    <!-- cuello y tronco -->
+    <path d="M292 262L352 258V360L304 348Z" fill="#aab2b3"/>
+    <path d="M338 270C376 246 440 242 506 252C552 260 596 262 640 264L634 424C580 420 540 416 500 410C434 404 372 398 340 352C332 330 330 294 338 270Z" fill="#e5e5e1"/>
+
+    <!-- cadera y pierna de arriba, doblada en ángulo recto -->
+    <path d="M868 566H926C938 566 944 574 944 584L938 686C936 704 914 706 906 692L872 630Z" fill="#121e23"/>
+    <path d="M640 262C700 256 752 286 754 334C755 356 746 374 740 390V548L882 556A40 40 0 0 1 878 636L690 632C656 630 636 606 635 574L632 426C626 370 630 312 640 262Z" fill="#5f727a"/>
+    <path d="M740 390C738 404 730 414 718 420"/>
+
+    <!-- brazo de arriba: la mano va debajo de la mejilla -->
+    <path d="M462 484L336 400L262 340" stroke-width="58"/>
+    <path d="M462 484L336 400L262 340" stroke="#c6cac8" stroke-width="46"/>
+    <path d="M390 320L462 484" stroke-width="80"/>
+    <path d="M390 320L462 484" stroke="#e5e5e1" stroke-width="68"/>
+
+    <!-- cabeza hacia atrás -->
+    <g transform="translate(236 280) rotate(24)">
+      <path d="M-66 -6C-66 -46 -36 -66 4 -66C44 -66 70 -44 70 -8C70 14 66 34 58 46L30 58L14 58L8 74L-6 60C-42 58 -66 34 -66 -6Z" fill="#c6cac8"/>
+      <path d="M-66 -6C-66 -46 -36 -66 4 -66C44 -66 70 -44 70 -8C70 -2 69 6 68 12C50 8 38 -4 34 -18C14 -14 -4 -22 -14 -36C-34 -20 -46 2 -48 34C-60 24 -66 10 -66 -6Z" fill="#3a525d"/>
+    </g>
+  </g>
+
+  <!-- letreros -->
+  <g stroke="#121e23" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M232 132V206"/>
+    <path d="M264 412L288 384"/>
+    <path d="M688 690V630"/>
+  </g>
+  <g fill="#f4f2ec" stroke="#121e23" stroke-width="6">
+    <circle cx="232" cy="222" r="11"/><circle cx="296" cy="372" r="11"/><circle cx="688" cy="612" r="11"/>
+  </g>
+  <g class="fuerte" fill="#121e23" font-size="42">
+    <text x="64" y="110">Cabeza hacia atrás</text>
+    <text x="52" y="436">Mano bajo</text><text x="52" y="486">la mejilla</text>
+    <text class="centro" x="640" y="740">Rodilla doblada al frente</text>
+  </g>
+</svg>

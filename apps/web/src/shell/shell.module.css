@@ -52,6 +52,11 @@
   height: 60px;
   margin-inline: auto;
 }
+@media (max-width: 400px) {
+  .topRow {
+    gap: 0;
+  }
+}
 .wideRow {
   max-width: 1440px;
 }
@@ -78,6 +83,12 @@
 .links svg {
   width: 18px;
   height: 18px;
+}
+/* En la tableta de pie caben los nombres, sin sus iconos. */
+@media (max-width: 899px) {
+  .links svg {
+    display: none;
+  }
 }
 .links a:hover,
 .links button:hover {
@@ -190,12 +201,17 @@
   border-radius: var(--r-pill);
   background: var(--red);
   color: #fff;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 19px;
   text-align: center;
 }
 .account {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -3px;
   border-radius: 50%;
 }
 .swap {
@@ -380,9 +396,20 @@
   border-radius: 0 3px 3px 0;
   background: var(--red-text);
 }
+/* Con ratón van más juntos: el menú completo cabe en una pantalla de 900. */
+@media (pointer: fine) {
+  .group {
+    gap: 1px;
+    margin-top: var(--s-3);
+  }
+  .group a {
+    min-height: 36px;
+    padding-block: 6px;
+  }
+}
 .sideFoot {
-  margin-top: auto;
-  padding: var(--s-6) 0 var(--s-4);
+  flex: none;
+  height: var(--s-3);
 }
 
 /* Todo lo que no cupo abajo */

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <title>Sello de alta seguridad tipo perno, con el número 0048217, puesto en la puerta de un remolque</title>
+  <style>@import "letra.css"</style>
+  <rect width="1200" height="800" fill="#dfe0dc"/>
+
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- puertas -->
+    <path d="M-10 -10H300V810H-10Z" fill="#d8dad7"/>
+    <path d="M338 -10H1210V810H338Z" fill="#f4f2ec"/>
+    <path d="M300 -10H338V810H300Z" fill="#21343d"/>
+    <path d="M319 0V800" stroke="#3a525d" stroke-width="8"/>
+    <g fill="#aab2b3" stroke-width="5">
+      <circle cx="262" cy="70" r="10"/><circle cx="262" cy="235" r="10"/><circle cx="262" cy="400" r="10"/><circle cx="262" cy="565" r="10"/><circle cx="262" cy="730" r="10"/>
+      <circle cx="1150" cy="70" r="10"/><circle cx="1150" cy="235" r="10"/><circle cx="1150" cy="400" r="10"/><circle cx="1150" cy="565" r="10"/><circle cx="1150" cy="730" r="10"/>
+    </g>
+
+    <!-- barra de cierre -->
+    <path d="M452 -10H516V810H452Z" fill="#aab2b3"/>
+    <path d="M492 -10H516V810H492Z" fill="#849296" stroke="none"/>
+    <path d="M452 -10H516V810H452Z" fill="none"/>
+    <g fill="#5f727a">
+      <path d="M420 70H548V142H420Z"/><path d="M420 650H548V722H420Z"/>
+    </g>
+    <g fill="#c6cac8" stroke-width="5"><circle cx="436" cy="106" r="7"/><circle cx="532" cy="106" r="7"/><circle cx="436" cy="686" r="7"/><circle cx="532" cy="686" r="7"/></g>
+
+    <!-- soporte fijo en la puerta -->
+    <path d="M690 230H1026Q1040 230 1040 244V418Q1040 432 1026 432H690Q676 432 676 418V244Q676 230 690 230Z" fill="#5f727a"/>
+    <g fill="#c6cac8" stroke-width="5"><circle cx="710" cy="264" r="12"/><circle cx="1006" cy="264" r="12"/><circle cx="710" cy="398" r="12"/><circle cx="1006" cy="398" r="12"/></g>
+
+    <!-- manija -->
+    <path d="M440 300H528V364H440Z" fill="#3a525d"/>
+    <path d="M528 304H858V360H528Z" fill="#c6cac8"/>
+    <path d="M528 342H858V360H528Z" fill="#aab2b3" stroke="none"/>
+    <path d="M528 304H858V360H528Z" fill="none"/>
+
+    <!-- perno que baja por el ojal de la manija -->
+    <path d="M836 356H880V480H836Z" fill="#f4f2ec"/>
+    <path d="M864 356H880V480H864Z" fill="#c6cac8" stroke="none"/>
+    <path d="M836 356H880V480H836Z" fill="none"/>
+    <path d="M778 304V366Q778 382 858 382Q938 382 938 366V304Z" fill="#aab2b3"/>
+    <ellipse cx="858" cy="304" rx="80" ry="20" fill="#c6cac8"/>
+    <ellipse cx="858" cy="304" rx="40" ry="10" fill="#121e23"/>
+    <path d="M836 196H880V304Q858 312 836 304Z" fill="#f4f2ec"/>
+    <path d="M864 196H880V304Q872 308 864 308Z" fill="#c6cac8" stroke="none"/>
+    <path d="M836 196H880V304Q858 312 836 304Z" fill="none"/>
+
+    <!-- cabeza y cuerpo del sello con su número -->
+    <path d="M790 194V166Q790 126 830 126H886Q926 126 926 166V194Q926 206 914 206H802Q790 206 790 194Z" fill="#a82431"/>
+    <path d="M708 480Q708 456 732 456H984Q1008 456 1008 480V704Q1008 744 968 744H748Q708 744 708 704Z" fill="#a82431"/>
+    <path d="M966 456H984Q1008 456 1008 480V704Q1008 744 968 744H930Q966 736 966 700Z" fill="#8a232e" stroke="none"/>
+    <path d="M708 480Q708 456 732 456H984Q1008 456 1008 480V704Q1008 744 968 744H748Q708 744 708 704Z" fill="none"/>
+    <path d="M708 516H1008V684H708Z" fill="#f4f2ec"/>
+  </g>
+  <text class="titulo centro" x="858" y="598" font-size="80" letter-spacing="2" fill="#121e23">0048217</text>
+  <rect x="832" y="618" width="52" height="50" rx="6" fill="#121e23"/>
+  <text class="titulo centro" x="858" y="658" font-size="43" fill="#f4f2ec">H</text>
+</svg>

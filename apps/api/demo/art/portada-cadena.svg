@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Tráiler con la caja sellada</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+  <path d="M0 614H1280V720H0Z" fill="#21343d"/>
+  <path d="M0 614H1280V622H0Z" fill="#3a525d"/>
+
+  <!-- chasis -->
+  <path d="M486 508H1040V534H486Z" fill="#5f727a"/>
+  <path d="M842 534H860V600H842ZM832 596H870V610H832Z" fill="#849296"/>
+  <path d="M470 534H486V584H470ZM452 578H504V592H452Z" fill="#849296"/>
+
+  <!-- caja -->
+  <rect x="456" y="178" width="566" height="334" rx="6" fill="#f4f2ec"/>
+  <path d="M510 194V494M566 194V494M622 194V494M678 194V494M734 194V494M790 194V494M846 194V494M902 194V494M958 194V494" stroke="#d8dad7" stroke-width="6"/>
+  <path d="M462 178H1016A6 6 0 0 1 1022 184V198H456V184A6 6 0 0 1 462 178Z" fill="#c6cac8"/>
+  <path d="M456 486H1022V506A6 6 0 0 1 1016 512H462A6 6 0 0 1 456 506Z" fill="#aab2b3"/>
+
+  <!-- carga cuidada -->
+  <path d="M668 236H810V350C810 404 772 432 739 452C706 432 668 404 668 350Z" fill="#21343d"/>
+  <path d="M702 340L730 370L780 306" fill="none" stroke="#f4f2ec" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- puerta con su sello -->
+  <rect x="440" y="190" width="18" height="312" rx="5" fill="#849296"/>
+  <path d="M432 236H458V252H432ZM432 440H458V456H432Z" fill="#c6cac8"/>
+  <rect x="430" y="330" width="34" height="62" rx="9" fill="#a82431"/>
+  <rect x="438" y="306" width="18" height="30" rx="6" fill="#c6cac8"/>
+
+  <!-- cabina -->
+  <rect x="1034" y="196" width="18" height="310" rx="8" fill="#849296"/>
+  <path d="M1056 530V262Q1056 232 1086 232H1154Q1178 232 1186 256L1218 356Q1226 380 1226 404V530Z" fill="#a82431"/>
+  <path d="M1056 452H1226V530H1056Z" fill="#8a232e"/>
+  <path d="M1100 270H1146Q1156 270 1160 280L1190 366H1100Z" fill="#21343d"/>
+  <path d="M1100 270H1122L1106 366H1100Z" fill="#3a525d"/>
+  <path d="M1084 250V452" stroke="#8a232e" stroke-width="6"/>
+  <rect x="1096" y="394" width="38" height="10" rx="5" fill="#f4f2ec"/>
+  <rect x="1200" y="428" width="30" height="34" rx="6" fill="#f4f2ec"/>
+  <rect x="1044" y="514" width="194" height="30" rx="8" fill="#aab2b3"/>
+
+  <!-- llantas -->
+  <g>
+    <g fill="#121e23" stroke="#5f727a" stroke-width="8">
+      <circle cx="560" cy="564" r="54"/><circle cx="682" cy="564" r="54"/><circle cx="960" cy="564" r="54"/><circle cx="1144" cy="564" r="54"/>
+    </g>
+    <g fill="#aab2b3"><circle cx="560" cy="564" r="24"/><circle cx="682" cy="564" r="24"/><circle cx="960" cy="564" r="24"/><circle cx="1144" cy="564" r="24"/></g>
+    <g fill="#21343d"><circle cx="560" cy="564" r="8"/><circle cx="682" cy="564" r="8"/><circle cx="960" cy="564" r="8"/><circle cx="1144" cy="564" r="8"/></g>
+  </g>
+</svg>

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<title>Cómo se revisa una credencial, en cuatro pasos</title>
+<!--
+  Video de la clase "Cómo revisar una credencial". Todo está en una sola línea de tiempo
+  que nace detenida en el segundo cero. build.mjs la recorre cuadro por cuadro con irA().
+  Para verla en el navegador, haz clic. Para ver un momento, abre la página con #12.5
+  Los cambios de escena son cortos a propósito: los fundidos largos son lo que más pesa.
+-->
+<link rel="stylesheet" href="letra.css">
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1280px; height: 720px; overflow: hidden; position: relative; background: #121e23; color: #f4f2ec; font-family: "Hanken Grotesk", system-ui, sans-serif }
+  body > * { position: absolute }
+  svg { display: block; overflow: visible }
+  .capa { left: 0; top: 0; width: 1280px; height: 720px }
+
+  .letrero { left: 64px; top: 104px; width: 500px }
+  .letrero b { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: #a82431; font: 700 64px "Saira Condensed" }
+  .letrero h1 { margin-top: 30px; font: 700 96px/0.96 "Saira Condensed" }
+  .letrero p { margin-top: 26px; font-size: 42px; line-height: 1.18; font-weight: 600; color: #c6cac8 }
+  .letrero.final { top: 170px }
+  .letrero.final h1 { margin-top: 0 }
+
+  .avance { left: 64px; top: 636px; display: flex; gap: 12px }
+  .avance i { width: 110px; height: 12px; border-radius: 6px; background: #3a525d; overflow: hidden }
+  .avance b { display: block; height: 100%; background: #f4f2ec; transform-origin: 0 0 }
+
+  .globo { left: 596px; top: 48px; padding: 24px 34px; border-radius: 24px; background: #f4f2ec; color: #121e23; font-size: 42px; line-height: 1.2; font-weight: 700; transform-origin: 170px 180px }
+  .globo::after { content: ""; position: absolute; left: 150px; bottom: -34px; border: 18px solid transparent; border-top-color: #f4f2ec; border-left-color: #f4f2ec }
+
+  .tarjeta { left: 0; top: 0; width: 1200px; height: 840px; transform-origin: 0 0 }
+
+  .hoy { left: 612px; top: 116px; display: flex; gap: 32px; align-items: center }
+  .hoja { width: 200px; border-radius: 18px; overflow: hidden; background: #f4f2ec; color: #121e23; text-align: center; font-family: "Saira Condensed"; font-weight: 700 }
+  .hoja span { display: block; background: #a82431; color: #f4f2ec; font-size: 50px; line-height: 68px }
+  .hoja strong { display: block; font-size: 150px; line-height: 152px }
+  .hoy p { font-size: 42px; font-weight: 600; color: #c6cac8 }
+  .hoy p strong { display: block; font: 700 72px/1.02 "Saira Condensed"; color: #f4f2ec }
+
+  .bien { display: flex; gap: 20px; align-items: center; width: max-content; padding: 10px 36px 10px 10px; border-radius: 52px; background: #121e23; font: 700 58px "Saira Condensed" }
+  .bien svg { width: 84px; height: 84px; flex: none }
+
+  .bitacora { left: 604px; top: 96px; width: 632px; height: 446px; border-radius: 14px; background: #f4f2ec; color: #21343d; overflow: hidden }
+  .bitacora header { display: flex; height: 70px; align-items: center; background: #3a525d; color: #f4f2ec; font-size: 36px; font-weight: 700 }
+  .bitacora header span { padding-left: 24px; width: 148px }
+  .bitacora svg { position: absolute; left: 0; top: 70px }
+  .mano { position: absolute; font-size: 41px; line-height: 1; white-space: nowrap }
+
+  .lista { left: 660px; top: 148px }
+  .lista .bien { margin-bottom: 10px; background: none; font-size: 66px }
+</style>
+</head>
+<body>
+
+<svg class="capa" viewBox="0 0 1280 720"><path d="M560 0H1280V720H380Z" fill="#182830"/></svg>
+
+<!-- 1. Pedirla -->
+<svg class="capa" id="gente" viewBox="0 0 1280 720">
+  <g transform="translate(776 390) scale(0.96)">
+    <path d="M-42 98L-118 128C-166 146 -188 176 -194 226L-206 430H206L194 226C188 176 166 146 118 128L42 98Z" fill="#3a525d"/>
+    <path d="M-138 262L-132 430M138 262L132 430M0 150V430" stroke="#21343d" stroke-width="7"/>
+    <path d="M-152 140L-86 113L-78 138L-144 166ZM152 140L86 113L78 138L144 166Z" fill="#5f727a"/>
+    <path d="M-34 50H34V104L0 146L-34 104Z" fill="#aab2b3"/>
+    <path d="M-40 94L0 146L-28 184L-74 114ZM40 94L0 146L28 184L74 114Z" fill="#5f727a"/>
+    <path d="M-108 212H-54V250C-54 270 -68 280 -81 288C-94 280 -108 270 -108 250Z" fill="#f4f2ec"/>
+    <rect x="-92" y="232" width="22" height="22" fill="#a82431"/>
+    <path d="M-68 8a11 18 0 1 1 22 0a11 18 0 1 1 -22 0M46 8a11 18 0 1 1 22 0a11 18 0 1 1 -22 0" fill="#c6cac8"/>
+    <path d="M-58 -40V10C-58 52 -34 86 0 86C34 86 58 52 58 10V-40Z" fill="#e5e5e1"/>
+    <path d="M-64 -20C-70 -88 -44 -116 0 -116C44 -116 70 -88 64 -20Z" fill="#3a525d"/>
+    <path d="M-66 -16C-62 -46 -32 -58 0 -58C32 -58 62 -46 66 -16C46 -30 22 -35 0 -35C-22 -35 -46 -30 -66 -16Z" fill="#849296"/>
+    <path d="M-13 -96H13V-80C13 -72 6 -68 0 -65C-6 -68 -13 -72 -13 -80Z" fill="#f4f2ec"/>
+  </g>
+</svg>
+<svg class="capa" id="visitante" viewBox="0 0 1280 720">
+  <g transform="translate(1090 372) scale(1.06)">
+    <path d="M-76 -20C-84 -92 -48 -124 0 -124C48 -124 84 -92 76 -20C74 22 84 62 74 104H-74C-84 62 -74 22 -76 -20Z" fill="#5f727a"/>
+    <path d="M-42 104L-112 132C-154 148 -174 178 -180 224L-196 430H196L180 224C174 178 154 148 112 132L42 104Z" fill="#d8dad7"/>
+    <path d="M-126 268L-120 430M126 268L120 430" stroke="#aab2b3" stroke-width="7"/>
+    <path d="M-32 52H32V112C32 134 18 150 0 150C-18 150 -32 134 -32 112Z" fill="#aab2b3"/>
+    <path d="M-54 -36V10C-54 50 -32 82 0 82C32 82 54 50 54 10V-36Z" fill="#e5e5e1"/>
+    <path d="M-66 6C-52 0 -30 -12 -10 -40C8 -20 40 -4 66 4V-60C50 -100 -50 -100 -66 -60Z" fill="#5f727a"/>
+    <path d="M88 142L60 430H26L62 128Z" fill="#849296"/>
+  </g>
+</svg>
+<div class="globo" id="globo">Buenos días. ¿Me<br>permite su credencial?</div>
+<svg class="capa" id="manga" viewBox="0 0 1280 720">
+  <g transform="translate(1046 588) rotate(34)" stroke="#5f727a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M126 -56H330V74H126Z" fill="#aab2b3"/>
+    <path d="M150 -56V74" fill="none"/>
+    <path d="M38 -30C58 -52 98 -56 128 -44V64C98 78 56 78 38 62Z" fill="#e5e5e1"/>
+    <path d="M92 -38C60 -46 20 -46 -30 -40" fill="none" stroke-width="32"/>
+    <path d="M92 -38C60 -46 20 -46 -30 -40" fill="none" stroke="#e5e5e1" stroke-width="22"/>
+  </g>
+</svg>
+
+<img class="tarjeta" id="tarjeta" src="../files/credencial.webp" alt="">
+
+<svg class="capa" id="pulgar" viewBox="0 0 1280 720">
+  <g transform="translate(1046 588) rotate(34)" stroke="#5f727a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M44 48H76A12 12 0 0 1 76 72H44A12 12 0 0 1 44 48ZM34 25H78A12 12 0 0 1 78 49H34A12 12 0 0 1 34 25ZM30 2H78A12 12 0 0 1 78 26H30A12 12 0 0 1 30 2Z" fill="#e5e5e1"/>
+    <path d="M98 -14C72 -28 44 -22 18 -17L-16 -13" fill="none" stroke-width="36"/>
+    <path d="M100 -13C72 -28 44 -22 18 -17L-16 -13" fill="none" stroke="#e5e5e1" stroke-width="26"/>
+  </g>
+</svg>
+
+<!-- 2. Comparar -->
+<svg class="capa" id="marco-foto" viewBox="0 0 1280 720"><path d="M612 236V176H672M848 176H908V236M908 482V542H848M672 542H612V482" fill="none" stroke="#a82431" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg class="capa" id="marco-cara" viewBox="0 0 1280 720"><path d="M976 278V218H1036M1144 218H1204V278M1204 432V492H1144M1036 492H976V432" fill="none" stroke="#a82431" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="bien" id="bien-2" style="left: 660px; top: 582px"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Es la misma persona</div>
+
+<!-- 3. Vigencia -->
+<div class="hoy" id="hoy"><div class="hoja"><span>JUNIO</span><strong>8</strong></div><p>Hoy es<strong>8 de junio</strong><strong>de 2027</strong></p></div>
+<svg class="capa" id="raya" viewBox="0 0 1280 720"><rect x="602" y="388" width="640" height="114" rx="20" fill="none" stroke="#a82431" stroke-width="12"/></svg>
+<div class="bien" id="bien-3" style="left: 612px; top: 552px"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Todavía sirve</div>
+
+<!-- 4. Registrar -->
+<div class="bitacora" id="bitacora">
+  <header><span>Hora</span><span>Novedad</span></header>
+  <svg width="632" height="376" viewBox="0 0 632 376">
+    <path d="M136 0V376" stroke="#3a525d" stroke-width="4"/>
+    <path d="M0 92H632M0 184H632" stroke="#aab2b3" stroke-width="4"/>
+    <path d="M28 48H104M164 34H520M164 62H400M28 140H104M164 126H560M164 154H350" stroke="#c6cac8" stroke-width="12" stroke-linecap="round"/>
+  </svg>
+  <div class="mano" id="linea-1" style="left: 20px; top: 284px">08:42</div>
+  <div class="mano" id="linea-2" style="left: 158px; top: 284px">Entra Laura Méndez Ríos.</div>
+  <div class="mano" id="linea-3" style="left: 158px; top: 352px">Visita al Ing. Torres.</div>
+</div>
+<svg class="capa" id="pluma" viewBox="0 0 1280 720">
+  <path d="M0 0L10 -34L34 -20Z" fill="#121e23"/>
+  <path d="M10 -34L38 -84L66 -68L34 -20Z" fill="#c6cac8"/>
+  <path d="M38 -84L118 -222Q132 -244 146 -236Q160 -228 148 -204L66 -68Z" fill="#a82431"/>
+  <path d="M66 -68L52 -76L134 -218Q142 -232 146 -236Q160 -228 148 -204Z" fill="#8a232e"/>
+</svg>
+<div class="bien" id="bien-4" style="left: 612px; top: 572px"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Quedó anotada</div>
+
+<!-- cierre -->
+<div class="lista">
+  <div class="bien cierre"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Pídela en la mano</div>
+  <div class="bien cierre"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Compara la foto</div>
+  <div class="bien cierre"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Revisa la vigencia</div>
+  <div class="bien cierre"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="42" fill="#f4f2ec"/><path d="M22 44L37 58L62 28" fill="none" stroke="#121e23" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>Regístrala</div>
+</div>
+
+<!-- letreros -->
+<div class="letrero" id="letrero-1"><b>1</b><h1>Pide la<br>credencial</h1><p>En la mano, no de lejos.</p></div>
+<div class="letrero" id="letrero-2"><b>2</b><h1>Compara<br>la foto</h1><p>¿Es la misma persona?</p></div>
+<div class="letrero" id="letrero-3"><b>3</b><h1>Revisa la<br>vigencia</h1><p>Que la fecha no haya pasado.</p></div>
+<div class="letrero" id="letrero-4"><b>4</b><h1>Regístrala en<br>la bitácora</h1><p>Hora, nombre y a quién visita.</p></div>
+<div class="letrero final" id="letrero-5"><h1>¿Algo no<br>coincide?</h1><p>No des el paso y avisa a tu jefe de turno.</p></div>
+<div class="avance"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+
+<script>
+const TOTAL = 22.5
+const CAMBIOS = [0, 4.7, 9.4, 14, 18.6]
+const $ = (id) => document.getElementById(id)
+
+/** Cada cuadro es [segundo, estilos]. Lo que falta al principio y al final se queda quieto. */
+function animar(pieza, cuadros, easing = 'cubic-bezier(0.3, 0, 0.2, 1)') {
+  const todos = [...cuadros]
+  if (todos[0][0] > 0) todos.unshift([0, todos[0][1]])
+  if (todos.at(-1)[0] < TOTAL) todos.push([TOTAL, todos.at(-1)[1]])
+  const animacion = pieza.animate(
+    todos.map(([segundo, estilos]) => ({ ...estilos, offset: segundo / TOTAL, easing })),
+    { duration: TOTAL * 1000, fill: 'both' }
+  )
+  animacion.pause()
+}
+
+/** Entra en un segundo y se va en otro. Sin `sale`, se queda hasta el final. */
+function mostrar(pieza, entra, sale, desde = 'translateY(28px)') {
+  const fuera = { opacity: 0, transform: desde }
+  const dentro = { opacity: 1, transform: 'none' }
+  animar(pieza, [
+    ...(entra > 0 ? [[entra, fuera], [entra + 0.32, dentro]] : [[0, dentro]]),
+    ...(sale ? [[sale, dentro], [sale + 0.16, { opacity: 0, transform: 'none' }]] : [])
+  ])
+}
+
+/** Enseña una parte de la credencial (x, y, ancho, alto y esquina en la lámina) en el lugar y tamaño pedidos. */
+function parte([x, y, ancho, alto, esquina], en, escala, extra = {}) {
+  return {
+    opacity: 1,
+    clipPath: `inset(${y}px ${1200 - x - ancho}px ${840 - y - alto}px ${x}px round ${esquina}px)`,
+    transform: `translate(${en[0] - x * escala}px, ${en[1] - y * escala}px) scale(${escala})`,
+    ...extra
+  }
+}
+const COMPLETA = [57, 117, 1086, 686, 32]
+const FOTO = [106, 334, 292, 356, 14]
+const VIGENCIA = [420, 671, 680, 114, 18]
+
+CAMBIOS.forEach((entra, i) => mostrar($(`letrero-${i + 1}`), entra, CAMBIOS[i + 1] && CAMBIOS[i + 1] - 0.16, 'translateX(-36px)'))
+document.querySelectorAll('.avance b').forEach((barra, i) => {
+  animar(barra, [[CAMBIOS[i], { transform: 'scaleX(0)' }], [CAMBIOS[i + 1] - 0.2, { transform: 'scaleX(1)' }]], 'linear')
+})
+
+// 1. La pide y se la entregan
+mostrar($('gente'), 0, 3.3)
+mostrar($('globo'), 0.6, 3.3, 'scale(0.7)')
+for (const pieza of [$('manga'), $('pulgar')]) {
+  animar(pieza, [
+    [2, { opacity: 1, transform: 'translateY(300px)' }],
+    [2.7, { opacity: 1, transform: 'none' }],
+    [3.4, { opacity: 1, transform: 'none' }],
+    [3.6, { opacity: 0, transform: 'translateY(90px)' }]
+  ])
+}
+
+// 2. La visitante se queda para compararla con su foto
+animar($('visitante'), [
+  [3.3, { opacity: 1, transform: 'none' }], [3.46, { opacity: 0, transform: 'none' }],
+  [5.4, { opacity: 0, transform: 'translateX(60px)' }], [5.7, { opacity: 1, transform: 'none' }],
+  [9.24, { opacity: 1, transform: 'none' }], [9.4, { opacity: 0, transform: 'none' }]
+])
+mostrar($('marco-foto'), 6.2, 9.24, 'scale(1.04)')
+mostrar($('marco-cara'), 6.8, 9.24, 'scale(1.04)')
+mostrar($('bien-2'), 7.7, 9.24)
+
+// La credencial va de la mano al centro, a la foto, a la vigencia y se guarda
+animar($('tarjeta'), [
+  [2, parte(COMPLETA, [812, 780], 0.22)],
+  [2.7, parte(COMPLETA, [812, 480], 0.22)],
+  [3.4, parte(COMPLETA, [812, 480], 0.22)],
+  [3.9, parte(COMPLETA, [612, 170], 0.576)],
+  [4.9, parte(COMPLETA, [612, 170], 0.576)],
+  [5.4, parte(FOTO, [620, 189], 0.95)],
+  [9.4, parte(FOTO, [620, 189], 0.95)],
+  [9.9, parte(COMPLETA, [612, 170], 0.576)],
+  [10.6, parte(COMPLETA, [612, 170], 0.576)],
+  [11.1, parte(VIGENCIA, [606, 392], 0.93)],
+  [13.84, parte(VIGENCIA, [606, 392], 0.93)],
+  [14, parte(VIGENCIA, [606, 392], 0.93, { opacity: 0 })]
+])
+
+// 3. La fecha de hoy contra la vigencia
+mostrar($('hoy'), 11.1, 13.84)
+mostrar($('raya'), 11.7, 13.84, 'scale(1.02)')
+mostrar($('bien-3'), 12.4, 13.84)
+
+// 4. Se escribe en la bitácora
+mostrar($('bitacora'), 14, 18.44)
+const renglones = [['linea-1', 14.7, 15.2], ['linea-2', 15.4, 16.5], ['linea-3', 16.7, 17.5]]
+const recorrido = []
+for (const [id, empieza, acaba] of renglones) {
+  const tapado = { clipPath: 'inset(-10px 100% -10px 0)' }
+  animar($(id), [[empieza, tapado], [acaba, { clipPath: 'inset(-10px 0% -10px 0)' }]], 'linear')
+  const { offsetLeft: x, offsetTop: y, offsetWidth: ancho } = $(id)
+  const trazos = 8
+  for (let i = 0; i <= trazos; i++) {
+    const sube = i % 2 ? -16 : 6
+    recorrido.push([empieza + ((acaba - empieza) * i) / trazos, { opacity: 1, transform: `translate(${604 + x + (ancho * i) / trazos}px, ${96 + y + 34 + sube}px)` }])
+  }
+}
+recorrido.unshift([14.3, { ...recorrido[0][1], opacity: 0 }])
+recorrido.push([17.7, { opacity: 0, transform: 'translate(1180px, 540px)' }])
+animar($('pluma'), recorrido, 'linear')
+mostrar($('bien-4'), 17.4, 18.44)
+
+// Cierre
+document.querySelectorAll('.cierre').forEach((renglon, i) => mostrar(renglon, 18.8 + i * 0.35))
+
+/** Pone toda la animación en un momento. Lo usa build.mjs para capturar cada cuadro. */
+function irA(segundo) {
+  document.getAnimations().forEach((animacion) => { animacion.currentTime = segundo * 1000 })
+}
+addEventListener('click', () => document.getAnimations().forEach((animacion) => animacion.play()))
+if (location.hash) irA(Number(location.hash.slice(1)))
+</script>
+</body>
+</html>

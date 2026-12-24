@@ -347,13 +347,13 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
   return (
     <ChartCard
       title={title}
-      lead="Cuántas personas acreditaron y cuántas reprobaron"
+      lead="Acreditaciones y exámenes reprobados de cada mes"
       legend={[
-        { label: "Acreditados", tone: "blue" },
+        { label: "Acreditaciones", tone: "blue" },
         { label: "Reprobados", tone: "coral" }
       ]}
       table={{
-        head: ["Mes", "Acreditados", "Reprobados", "Personas"],
+        head: ["Mes", "Acreditaciones", "Reprobados", "Personas"],
         rows: months.map((month) => [monthName(month.month, true), month.accredited, month.failed, month.people])
       }}
     >

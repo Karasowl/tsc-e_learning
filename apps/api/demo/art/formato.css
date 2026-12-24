@@ -1,0 +1,30 @@
+/* Lo que comparten los formatos para imprimir: hoja carta, fondo blanco y poca tinta. */
+@import "letra.css";
+
+@page { size: Letter; margin: 0 }
+* { box-sizing: border-box; margin: 0 }
+body { width: 8.5in; height: 11in; padding: 0.42in 0.55in 0.4in; display: flex; flex-direction: column; gap: 0.13in; color: #121e23; font: 400 10pt/1.25 "Hanken Grotesk", system-ui, sans-serif; -webkit-print-color-adjust: exact }
+
+header { display: flex; align-items: center; gap: 0.2in; padding-bottom: 0.11in; border-bottom: 2.5pt solid #121e23 }
+header img { height: 0.74in }
+h1 { font: 700 27pt/1 "Saira Condensed" }
+header p { margin-top: 3pt; color: #3a525d }
+
+/* Renglones para llenar a mano: el nombre del dato y su línea */
+.datos { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.09in 0.18in }
+.dato { display: flex; align-items: flex-end; gap: 5pt; height: 0.24in; font-weight: 600; white-space: nowrap }
+.dato::after { content: ""; flex: 1; border-bottom: 0.9pt solid #5f727a }
+
+h2 { font: 700 14pt/1 "Saira Condensed" }
+table { width: 100%; border-collapse: collapse; table-layout: fixed }
+th, td { border: 0.8pt solid #849296; padding: 0 6pt; text-align: left; vertical-align: middle }
+thead th { background: #e5e5e1; border-color: #5f727a; font-weight: 700 }
+.centro { text-align: center }
+
+.casilla { display: inline-block; width: 0.155in; height: 0.155in; border: 1.2pt solid #121e23; border-radius: 2pt; vertical-align: middle }
+.marcas { display: grid; gap: 0.055in 0.2in; margin-top: 0.07in; padding: 0; list-style: none }
+.marcas li { display: flex; align-items: center; gap: 6pt }
+
+.firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2in }
+.firma { border: 1pt solid #5f727a; border-radius: 4pt; padding: 0.09in 0.13in 0.11in }
+.firma .dato { height: 0.29in }

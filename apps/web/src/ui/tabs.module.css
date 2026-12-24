@@ -61,6 +61,7 @@
   background: var(--field);
 }
 .segments button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -71,6 +72,12 @@
   color: var(--text-soft);
   font-size: 0.9375rem;
   font-weight: 600;
+}
+/* También se toca la orilla: 44 de alto sin que se vea más grande. */
+.segments button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .segments button svg {
   width: 16px;

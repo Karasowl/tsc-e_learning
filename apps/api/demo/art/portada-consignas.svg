@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Tabla con las consignas del servicio palomeadas</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+
+  <g transform="translate(862 370) rotate(5) scale(0.95)">
+    <!-- tabla y hoja -->
+    <rect x="-246" y="-296" width="492" height="616" rx="26" fill="#3a525d"/>
+    <path d="M-246 288H246V294A26 26 0 0 1 220 320H-220A26 26 0 0 1 -246 294Z" fill="#21343d"/>
+    <rect x="-212" y="-246" width="424" height="530" rx="6" fill="#aab2b3"/>
+    <rect x="-212" y="-252" width="424" height="528" rx="6" fill="#f4f2ec"/>
+
+    <!-- broche -->
+    <path d="M-46 -296A46 46 0 0 1 46 -296Z" fill="#849296"/>
+    <circle cy="-306" r="14" fill="#182830"/>
+    <rect x="-118" y="-300" width="236" height="74" rx="14" fill="#c6cac8"/>
+    <path d="M-118 -248H118V-240A14 14 0 0 1 104 -226H-104A14 14 0 0 1 -118 -240Z" fill="#849296"/>
+
+    <!-- consignas -->
+    <g fill="#f4f2ec" stroke="#21343d" stroke-width="10">
+      <rect x="-172" y="-176" width="70" height="70" rx="10"/>
+      <rect x="-172" y="-66" width="70" height="70" rx="10"/>
+      <rect x="-172" y="44" width="70" height="70" rx="10"/>
+      <rect x="-172" y="154" width="70" height="70" rx="10"/>
+    </g>
+    <g fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-156 -142L-138 -122L-94 -176" stroke="#a82431"/>
+      <path d="M-156 -32L-138 -12L-94 -66" stroke="#a82431"/>
+      <path d="M-156 78L-138 98L-94 44" stroke="#a82431"/>
+    </g>
+    <g stroke-width="20" stroke-linecap="round">
+      <path d="M-54 -158H160M-54 -48H122M-54 62H160M-54 172H96" stroke="#21343d"/>
+      <path d="M-54 -122H92M-54 -12H64M-54 98H110M-54 208H136" stroke="#aab2b3"/>
+    </g>
+  </g>
+</svg>

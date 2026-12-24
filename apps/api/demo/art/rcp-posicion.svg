@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860">
+  <title>Posición para dar compresiones: manos al centro del pecho, brazos rectos y hombros arriba de las manos</title>
+  <!-- Contrastado con la lámina de RCP de la Secretaría de Salud (CONAPRA) y con MedlinePlus en inglés: "elbows locked" -->
+  <style>@import "letra.css"</style>
+  <defs>
+    <clipPath id="lupa"><circle cx="232" cy="232" r="196"/></clipPath>
+  </defs>
+  <rect width="1200" height="860" fill="#f4f2ec"/>
+  <rect y="794" width="1200" height="66" fill="#dfe0dc"/>
+
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- quien da las compresiones, hincado a un lado del pecho -->
+    <path d="M744 330L752 640" fill="none" stroke-width="60" transform="translate(20 4)"/>
+    <path d="M744 330L752 640" fill="none" stroke="#aab2b3" stroke-width="48" transform="translate(20 4)"/>
+    <path d="M534 566C540 520 580 500 622 512C664 526 676 570 668 620L650 790H556C552 710 528 640 534 566Z" fill="#182830"/>
+    <path d="M532 566C528 520 566 440 628 350C656 306 700 276 746 282C792 288 806 326 790 368C764 430 700 520 664 588C630 602 566 598 532 566Z" fill="#21343d"/>
+    <path d="M531 546C566 580 634 590 682 562L664 590C630 604 566 600 532 568Z" fill="#121e23"/>
+
+    <!-- cabeza inclinada, viendo al pecho -->
+    <path d="M750 296L806 258L836 298L792 344Z" fill="#aab2b3"/>
+    <g transform="translate(826 226) rotate(28)">
+      <path d="M-50 -18H48V18C48 52 26 70 0 70C-28 70 -50 48 -50 14Z" fill="#c6cac8"/>
+      <path d="M-56 -10C-64 -60 -34 -84 2 -84C38 -84 60 -60 56 -24L96 -10C102 -4 98 6 88 4L48 -2C16 -10 -26 -12 -56 -10Z" fill="#121e23"/>
+    </g>
+
+    <!-- brazo de enfrente, recto del hombro a la mano -->
+    <path d="M744 330L752 640" fill="none" stroke-width="66"/>
+    <path d="M744 330L752 640" fill="none" stroke="#c6cac8" stroke-width="54"/>
+    <path d="M744 332L748 456" fill="none" stroke-width="84"/>
+    <path d="M744 332L748 456" fill="none" stroke="#3a525d" stroke-width="72"/>
+  </g>
+
+  <!-- parche de la manga y línea del brazo -->
+  <path d="M714 362H752V388C752 402 742 410 733 415C724 410 714 402 714 388Z" fill="#f4f2ec"/>
+  <rect x="725" y="376" width="16" height="16" fill="#a82431"/>
+
+  <!-- persona en el piso -->
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M864 704H914V766H864Z" fill="#aab2b3"/>
+    <path d="M1018 734C1018 770 990 790 954 790C920 790 896 770 896 738C896 716 904 696 918 686L926 672L938 678C982 672 1018 698 1018 734Z" fill="#c6cac8"/>
+    <path d="M1018 738C1018 772 990 790 954 790C934 790 918 784 908 772C930 768 944 756 946 738C962 736 976 726 980 706L998 692C1010 702 1018 718 1018 738Z" fill="#3a525d"/>
+    <path d="M496 700C590 694 650 668 752 668C816 668 858 684 876 706C886 730 884 766 872 790H496Z" fill="#e5e5e1"/>
+    <path d="M132 738C210 716 290 704 360 702C410 700 460 698 510 700V790H132Z" fill="#5f727a"/>
+    <path d="M142 790H72C60 764 62 712 78 686C88 680 100 684 102 696L110 732L142 740Z" fill="#121e23"/>
+    <path d="M828 736L704 768" fill="none" stroke-width="58"/>
+    <path d="M704 768L584 774" fill="none" stroke-width="42"/>
+    <path d="M704 768L584 774" fill="none" stroke="#c6cac8" stroke-width="30"/>
+    <path d="M828 736L704 768" fill="none" stroke="#e5e5e1" stroke-width="46"/>
+  </g>
+
+  <!-- manos encimadas -->
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M720 652C720 640 730 636 744 636H806C824 636 836 642 836 652C836 662 826 668 812 668H740C728 668 720 664 720 652Z" fill="#aab2b3"/>
+    <path d="M718 622C718 608 730 604 746 604H782C806 604 830 616 836 630C838 638 830 642 820 640L786 638H740C726 638 718 634 718 622Z" fill="#c6cac8"/>
+  </g>
+
+  <!-- detalle visto desde arriba: el talón de la mano sobre la mitad baja del esternón -->
+  <circle cx="232" cy="232" r="196" fill="#dfe0dc"/>
+  <g clip-path="url(#lupa)" stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M188 10H276V90H188Z" fill="#aab2b3"/>
+    <path d="M56 460V172C56 124 88 106 130 96L186 82C206 114 258 114 278 82L334 96C376 106 408 124 408 172V460Z" fill="#f4f2ec"/>
+    <path d="M56 172C38 184 24 214 12 256L-20 420H56ZM408 172C426 184 440 214 452 256L484 420H408Z" fill="#c6cac8"/>
+    <path d="M232 122V430" stroke="#a82431" stroke-width="8" stroke-dasharray="2 17"/>
+    <path d="M10 194L206 206V254L10 272Z" fill="#c6cac8"/>
+    <g fill="#aab2b3">
+      <path d="M270 187H358A13 13 0 0 1 358 213H270ZM270 215H372A13 13 0 0 1 372 241H270ZM270 243H362A13 13 0 0 1 362 269H270Z"/>
+    </g>
+    <path d="M200 200C214 176 244 170 274 178L336 176A13 13 0 0 1 338 201L352 203A13 13 0 0 1 352 229L354 231A13 13 0 0 1 352 256L340 258A13 13 0 0 1 336 283L274 282C244 290 214 284 200 260Z" fill="#c6cac8"/>
+    <path d="M280 202H338M280 230H352M280 257H340" fill="none"/>
+  </g>
+  <circle cx="232" cy="232" r="196" fill="none" stroke="#121e23" stroke-width="8"/>
+
+  <!-- letreros -->
+  <g stroke="#121e23" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M640 160L728 290"/>
+    <path d="M876 520H798"/>
+  </g>
+  <g fill="#f4f2ec" stroke="#121e23" stroke-width="6">
+    <circle cx="736" cy="302" r="11"/><circle cx="786" cy="520" r="11"/>
+  </g>
+  <g class="fuerte" fill="#121e23" font-size="42">
+    <text x="474" y="92">Hombros arriba</text><text x="474" y="142">de las manos</text>
+    <text x="894" y="512">Brazos rectos,</text><text x="894" y="562">codos firmes</text>
+    <text class="centro" x="232" y="488">Manos al centro</text><text class="centro" x="232" y="538">del pecho</text>
+  </g>
+</svg>

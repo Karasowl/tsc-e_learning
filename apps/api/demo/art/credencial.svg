@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 840" width="1200" height="840">
+  <title>Credencial de visitante de ejemplo, con foto, nombre, empresa, a quién visita y vigencia</title>
+  <!-- La persona, la empresa y el folio son inventados. El video de esta misma clase usa esta lámina. -->
+  <style>@import "letra.css"</style>
+  <defs>
+    <clipPath id="tarjeta"><rect x="60" y="120" width="1080" height="680" rx="30"/></clipPath>
+    <clipPath id="foto"><rect x="108" y="336" width="288" height="352" rx="10"/></clipPath>
+  </defs>
+  <rect width="1200" height="840" fill="#f4f2ec"/>
+
+  <!-- cordón, por detrás -->
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round">
+    <path d="M404 -20H484L616 108H570Z" fill="#21343d"/>
+    <path d="M796 -20H716L584 108H630Z" fill="#3a525d"/>
+  </g>
+
+  <!-- tarjeta -->
+  <rect x="74" y="134" width="1080" height="680" rx="30" fill="#d8dad7"/>
+  <rect x="60" y="120" width="1080" height="680" rx="30" fill="#f4f2ec"/>
+  <g clip-path="url(#tarjeta)">
+    <path d="M60 120H1140V290H60Z" fill="#121e23"/>
+    <path d="M60 290H1140V304H60Z" fill="#a82431"/>
+  </g>
+  <rect x="60" y="120" width="1080" height="680" rx="30" fill="none" stroke="#121e23" stroke-width="6"/>
+  <rect x="534" y="144" width="132" height="24" rx="12" fill="#f4f2ec"/>
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round">
+    <path d="M578 92H622V146Q622 160 600 160Q578 160 578 146Z" fill="#aab2b3"/>
+    <rect x="562" y="76" width="76" height="34" rx="8" fill="#c6cac8"/>
+  </g>
+  <text class="titulo" x="104" y="268" font-size="112" letter-spacing="2" fill="#f4f2ec">VISITANTE</text>
+  <text class="medio fin" x="1094" y="262" font-size="38" fill="#c6cac8">Planta Ejemplo</text>
+
+  <!-- foto -->
+  <rect x="108" y="336" width="288" height="352" rx="10" fill="#c6cac8"/>
+  <g clip-path="url(#foto)">
+    <g transform="translate(252 524) scale(1.12)">
+      <path d="M-76 -20C-84 -92 -48 -124 0 -124C48 -124 84 -92 76 -20C74 22 84 62 74 104H-74C-84 62 -74 22 -76 -20Z" fill="#5f727a"/>
+      <path d="M-42 104L-92 124C-134 140 -146 170 -150 216H150C146 170 134 140 92 124L42 104Z" fill="#3a525d"/>
+      <path d="M-32 52H32V108C32 130 18 144 0 144C-18 144 -32 130 -32 108Z" fill="#aab2b3"/>
+      <path d="M-54 -36V10C-54 50 -32 82 0 82C32 82 54 50 54 10V-36Z" fill="#e5e5e1"/>
+      <path d="M-66 6C-52 0 -30 -12 -10 -40C8 -20 40 -4 66 4V-60C50 -100 -50 -100 -66 -60Z" fill="#5f727a"/>
+    </g>
+  </g>
+  <rect x="108" y="336" width="288" height="352" rx="10" fill="none" stroke="#121e23" stroke-width="6"/>
+  <text class="fuerte centro" x="252" y="758" font-size="42" fill="#121e23">Folio 0148</text>
+
+  <!-- datos -->
+  <g class="medio" font-size="34" fill="#5f727a">
+    <text x="444" y="370">Nombre</text>
+    <text x="444" y="482">Empresa</text>
+    <text x="444" y="594">Visita a</text>
+    <text x="444" y="706">Vigencia</text>
+  </g>
+  <g class="fuerte" font-size="50" fill="#121e23">
+    <text x="444" y="422">Laura Méndez Ríos</text>
+    <text x="444" y="534">Mantenimiento Ejemplo</text>
+    <text x="444" y="646">Ing. Torres, Almacén 2</text>
+    <text x="444" y="758">30 de junio de 2027</text>
+  </g>
+  <path d="M444 443H1092M444 555H1092M444 667H1092" stroke="#c6cac8" stroke-width="4"/>
+</svg>

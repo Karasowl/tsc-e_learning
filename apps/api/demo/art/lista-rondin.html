@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<title>Lista de rondín</title>
+<link rel="stylesheet" href="formato.css">
+<style>
+  .puntos th { height: 0.25in }
+  .puntos td { height: 0.263in }
+  .puntos .zona th { height: 0.225in; background: none; border-color: #849296; font: 700 12.5pt/1 "Saira Condensed" }
+  .puntos td:first-child { color: #3a525d; font-weight: 600; text-align: center; padding: 0 }
+  body { gap: 0.115in }
+  .nota { padding: 0.06in 0.13in; border-left: 4pt solid #a82431; background: #f4f2ec; font-weight: 600 }
+  .firma .dato { height: 0.24in }
+</style>
+</head>
+<body>
+<header>
+  <img src="../../assets/tsc-logo.png" alt="TSC">
+  <div>
+    <h1>Lista de rondín</h1>
+    <p>Marca cada punto cuando estés ahí, no al regresar.</p>
+  </div>
+</header>
+
+<section class="datos">
+  <div class="dato" style="grid-column: span 7">Servicio</div>
+  <div class="dato" style="grid-column: span 5">Fecha</div>
+  <div class="dato" style="grid-column: span 7">Elemento</div>
+  <div class="dato" style="grid-column: span 5">Rondín número</div>
+  <div class="dato" style="grid-column: span 6">Hora de salida</div>
+  <div class="dato" style="grid-column: span 6">Hora de regreso</div>
+</section>
+
+<section>
+  <h2>Antes de salir</h2>
+  <ul class="marcas" style="grid-template-columns: 1fr 1fr 1.25fr">
+    <li><i class="casilla"></i>Radio con pila y en su canal</li>
+    <li><i class="casilla"></i>Lámpara que prende bien</li>
+    <li><i class="casilla"></i>Leí las novedades del turno anterior</li>
+    <li><i class="casilla"></i>Llaves completas y contadas</li>
+    <li><i class="casilla"></i>Zapato cerrado y chaleco</li>
+    <li><i class="casilla"></i>Avisé por radio que salgo</li>
+  </ul>
+</section>
+
+<table class="puntos">
+  <colgroup><col style="width: 0.34in"><col style="width: 3.12in"><col style="width: 0.52in"><col style="width: 0.78in"><col></colgroup>
+  <thead><tr><th colspan="2">Punto</th><th class="centro">Bien</th><th class="centro">Novedad</th><th>Qué viste y a quién avisaste</th></tr></thead>
+  <tbody id="puntos"></tbody>
+</table>
+
+<section>
+  <h2>Al regresar</h2>
+  <ul class="marcas" style="grid-template-columns: 1fr 1.28fr 1.1fr">
+    <li><i class="casilla"></i>Avisé por radio que terminé</li>
+    <li><i class="casilla"></i>Anoté hora y novedades en la bitácora</li>
+    <li><i class="casilla"></i>Reporté lo que hay que arreglar</li>
+  </ul>
+</section>
+
+<p class="nota">Si ves una puerta forzada o a alguien que no conoces, no entres solo. Avisa por radio y espera apoyo.</p>
+
+<section class="firmas">
+  <div class="firma"><h2>Elemento</h2><div class="dato">Nombre</div><div class="dato">Firma</div></div>
+  <div class="firma"><h2>Jefe de turno</h2><div class="dato">Nombre</div><div class="dato">Firma</div></div>
+</section>
+
+<script>
+const ZONAS = {
+  'Barda y patios': [
+    'Barda o malla sin hoyos ni cortes',
+    'Nada recargado en la barda',
+    'Vehículos conocidos y sin gente adentro',
+    'Luces de afuera prendidas'
+  ],
+  'Puertas y ventanas': [
+    'Puertas cerradas y chapas sin golpes',
+    'Portones y cortinas con su candado',
+    'Ventanas cerradas y vidrios completos'
+  ],
+  'Adentro': [
+    'Salidas de emergencia libres y sin candado',
+    'Extintores a la vista y con la aguja en verde',
+    'Lámparas sin fundir',
+    'Sin olor a gas ni a quemado',
+    'Sin fugas de agua',
+    'Tableros cerrados y sin zumbidos'
+  ],
+  'Otros puntos de tu consigna': ['', '', '']
+}
+let numero = 0
+document.getElementById('puntos').innerHTML = Object.entries(ZONAS).map(([zona, puntos]) =>
+  `<tr class="zona"><th colspan="5">${zona}</th></tr>` + puntos.map((punto) =>
+    `<tr><td>${++numero}</td><td>${punto}</td><td class="centro"><i class="casilla"></i></td><td class="centro"><i class="casilla"></i></td><td></td></tr>`
+  ).join('')
+).join('')
+</script>
+</body>
+</html>

@@ -15,26 +15,14 @@
  *     });
  *   }
  */
-import { execFile } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
-import { PrismaClient, type Permission, type Prisma, type QuestionType, type Role } from "@prisma/client";
+import type { Permission, Prisma, PrismaClient, QuestionType, Role } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
-
-const run = promisify(execFile);
-const DB_PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../packages/db");
-const LOCAL_DATABASE = "postgresql://tsc_capacita:tsc_capacita_dev@localhost:5433/tsc_capacita";
-
-function withDatabase(url: string, name: string): string {
-  const next = new URL(url);
-  next.pathname = `/${name}`;
-  return next.toString();
-}
+import { LOCAL_DATABASE, adminClient, copyDatabase, isLocal, tablesTemplate, withDatabase } from "./database.js";
 
 export type TestUser = { id: string; displayName: string; token: string };
 
@@ -45,13 +33,12 @@ export type TestApp = Awaited<ReturnType<typeof createApp>>;
 /** Levanta la API con una base nueva. Devuelve null, y deja una prueba saltada, si no hay base. */
 export async function startApp(): Promise<TestApp | null> {
   const source = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || LOCAL_DATABASE;
-  const host = new URL(source).hostname;
-  if (!["localhost", "127.0.0.1", "::1"].includes(host)) {
+  if (!isLocal(source)) {
     test("pruebas con base de datos", { skip: "DATABASE_URL no apunta a esta máquina" }, () => {});
     return null;
   }
 
-  const admin = new PrismaClient({ datasourceUrl: `${withDatabase(source, "postgres")}?connection_limit=1`, log: [] });
+  const admin = adminClient(source);
   try {
     await admin.$queryRaw`SELECT 1`;
   } catch {
@@ -60,58 +47,10 @@ export async function startApp(): Promise<TestApp | null> {
     return null;
   }
 
-  const template = await ensureTemplate(admin, source);
+  const template = await tablesTemplate(admin, source);
   const name = `tsc_t_${randomBytes(6).toString("hex")}`;
-  await createDatabase(admin, name, template);
+  await copyDatabase(admin, name, template);
   return createApp(admin, withDatabase(source, name), name);
-}
-
-async function databaseExists(admin: PrismaClient, name: string): Promise<boolean> {
-  const rows = await admin.$queryRaw<unknown[]>`SELECT 1 FROM pg_database WHERE datname = ${name}`;
-  return rows.length > 0;
-}
-
-/** Una plantilla por versión del esquema. La arma el primero que llega y los demás esperan. */
-async function ensureTemplate(admin: PrismaClient, source: string): Promise<string> {
-  const schema = await readFile(path.join(DB_PACKAGE, "prisma/schema.prisma"));
-  const name = `tsc_tpl_${createHash("sha256").update(schema).digest("hex").slice(0, 12)}`;
-
-  await admin.$executeRaw`SELECT pg_advisory_lock(734501)`;
-  try {
-    if (!(await databaseExists(admin, name))) {
-      const building = `${name}_armando`;
-      await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${building}"`);
-      await admin.$executeRawUnsafe(`CREATE DATABASE "${building}"`);
-      await run("npx", ["prisma", "db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
-        cwd: DB_PACKAGE,
-        env: { ...process.env, DATABASE_URL: withDatabase(source, building) }
-      });
-      await admin.$executeRawUnsafe(`ALTER DATABASE "${building}" RENAME TO "${name}"`);
-      const old = await admin.$queryRaw<Array<{ datname: string }>>`
-        SELECT datname FROM pg_database WHERE datname LIKE 'tsc_tpl_%' AND datname <> ${name}`;
-      for (const { datname } of old) {
-        await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${datname}"`).catch(() => undefined);
-      }
-    }
-  } finally {
-    await admin.$executeRaw`SELECT pg_advisory_unlock(734501)`;
-  }
-  return name;
-}
-
-async function createDatabase(admin: PrismaClient, name: string, template: string) {
-  // Copiar la plantilla falla si otro archivo la está copiando en ese instante.
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await admin.$executeRawUnsafe(`CREATE DATABASE "${name}" TEMPLATE "${template}"`);
-      return;
-    } catch (error) {
-      if (attempt >= 40) {
-        throw error;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 50 + attempt * 10));
-    }
-  }
 }
 
 async function createApp(admin: PrismaClient, url: string, name: string) {

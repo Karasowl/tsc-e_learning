@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1140" width="1200" height="1140">
+  <title>Clases de fuego: A sólidos comunes, B líquidos inflamables, C equipo eléctrico, D metales, K aceites de cocina</title>
+  <!-- Contrastado con la guía de la STPS para la NOM-002-STPS-2010 -->
+  <style>@import "letra.css"</style>
+  <defs>
+    <path id="fuego" d="M-62 0C-78 -34 -66 -62 -50 -84C-48 -68 -44 -60 -36 -56C-36 -96 -20 -124 0 -150C6 -112 26 -92 32 -66C38 -78 42 -88 42 -100C62 -78 76 -38 60 0Z" fill="#a82431"/>
+    <g id="renglon">
+      <rect width="1144" height="204" rx="20" fill="#dfe0dc"/>
+      <path d="M20 0H190V204H20Q0 204 0 184V20Q0 0 20 0Z" fill="#121e23"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1140" fill="#f4f2ec"/>
+
+  <use href="#renglon" x="28" y="28"/>
+  <use href="#renglon" x="28" y="248"/>
+  <use href="#renglon" x="28" y="468"/>
+  <use href="#renglon" x="28" y="688"/>
+  <use href="#renglon" x="28" y="908"/>
+
+  <g class="titulo centro" font-size="170" fill="#f4f2ec">
+    <text x="123" y="190">A</text><text x="123" y="410">B</text><text x="123" y="630">C</text><text x="123" y="850">D</text><text x="123" y="1070">K</text>
+  </g>
+
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- A: leña -->
+    <g transform="translate(345 28)">
+      <use href="#fuego" transform="translate(0 164) scale(0.94)"/>
+      <path d="M-84 178L70 124" fill="none" stroke-width="42"/><path d="M-84 178L70 124" fill="none" stroke="#5f727a" stroke-width="30"/>
+      <path d="M84 178L-70 124" fill="none" stroke-width="42"/><path d="M84 178L-70 124" fill="none" stroke="#849296" stroke-width="30"/>
+      <circle cx="84" cy="178" r="7" fill="#d8dad7" stroke-width="5"/>
+    </g>
+    <!-- B: bidón -->
+    <g transform="translate(345 248)">
+      <use href="#fuego" transform="translate(56 184) scale(0.74)"/>
+      <path d="M-84 184V78L-56 50H-6L18 74V184Z" fill="#849296"/>
+      <path d="M-52 50V30H-22V50" fill="#5f727a"/>
+      <path d="M-62 78H-10" fill="none" stroke-width="12"/>
+      <path d="M-33 98C-48 120 -56 130 -56 142A23 23 0 0 0 -10 142C-10 130 -18 120 -33 98Z" fill="#f4f2ec" stroke-width="5"/>
+    </g>
+    <!-- C: tablero -->
+    <g transform="translate(345 468)">
+      <use href="#fuego" transform="translate(50 184) scale(0.9)"/>
+      <rect x="-86" y="26" width="116" height="142" rx="8" fill="#849296"/>
+      <path d="M-28 168V184" stroke-width="14"/>
+      <rect x="-70" y="42" width="84" height="110" rx="4" fill="#f4f2ec" stroke-width="5"/>
+      <path d="M-20 54L-52 102H-32L-40 142L-4 90H-26Z" fill="#121e23" stroke-width="4"/>
+    </g>
+    <!-- D: pieza y rebaba de metal -->
+    <g transform="translate(345 688)">
+      <use href="#fuego" transform="translate(0 150) scale(0.86)"/>
+      <path d="M-92 184L-70 140H-6L16 184Z" fill="#849296"/>
+      <path d="M-10 184L12 140H70L92 184Z" fill="#aab2b3"/>
+      <path d="M-58 140L-38 104H36L58 140Z" fill="#c6cac8"/>
+    </g>
+    <!-- K: sartén -->
+    <g transform="translate(345 908)">
+      <use href="#fuego" transform="translate(-22 128) scale(0.8)"/>
+      <path d="M50 138L112 118" fill="none" stroke-width="26"/><path d="M50 138L112 118" fill="none" stroke="#5f727a" stroke-width="14"/>
+      <path d="M-96 126H54C54 158 34 180 4 180H-46C-76 180 -96 158 -96 126Z" fill="#849296"/>
+      <path d="M-104 126H62" fill="none" stroke-width="12"/>
+    </g>
+  </g>
+
+  <g class="titulo" font-size="68" fill="#121e23">
+    <text x="486" y="120">Sólidos comunes</text>
+    <text x="486" y="340">Líquidos inflamables</text>
+    <text x="486" y="560">Equipo eléctrico</text>
+    <text x="486" y="780">Metales</text>
+    <text x="486" y="1000">Aceites de cocina</text>
+  </g>
+  <g class="medio" font-size="40" fill="#3a525d">
+    <text x="486" y="180">Madera, papel, cartón y tela</text>
+    <text x="486" y="400">Gasolina, pintura y solventes</text>
+    <text x="486" y="620">Tableros y motores conectados</text>
+    <text x="486" y="840">Magnesio, titanio y sodio</text>
+    <text x="486" y="1060">Aceite y grasa para freír</text>
+  </g>
+</svg>
