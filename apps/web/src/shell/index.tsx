@@ -39,7 +39,7 @@ export function LearnerShell({ me, children }: { me: Me; children: ReactNode }) 
       <SkipLink />
       <header className={styles.top}>
         <div className={styles.topRow}>
-          <Link href="/inicio" aria-label="Capacita: ir al inicio">
+          <Link href="/inicio" aria-label="Capacita: ir al inicio" className={styles.topBrand}>
             <Brand />
           </Link>
           <nav className={styles.links} aria-label="Principal">
@@ -180,7 +180,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className={styles.public}>
       <header>
-        <Link href="/" aria-label="Capacita: ir a la entrada">
+        <Link href="/" aria-label="Capacita: ir a la entrada" className={styles.topBrand}>
           <Brand />
         </Link>
       </header>

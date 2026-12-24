@@ -63,6 +63,11 @@
 .topRow > :first-child {
   margin-right: auto;
 }
+.topBrand {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
 .links {
   display: none;
   gap: 2px;

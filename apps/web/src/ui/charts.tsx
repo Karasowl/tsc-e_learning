@@ -359,9 +359,9 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
     >
       <div ref={element} className={styles.plot} style={{ height: HEIGHT }} onPointerLeave={() => setActive(null)}>
         {width > 0 ? (
-          <svg width={width} height={HEIGHT} role="img" aria-label={`${title}. Usa la tabla para ver los números.`}>
+          <svg width={width} height={HEIGHT} role="group" aria-label={title}>
             {ticks.map((tick) => (
-              <g key={tick}>
+              <g key={tick} aria-hidden>
                 <line className={styles.gridline} x1={PAD.left} x2={width - PAD.right} y1={yOf(tick)} y2={yOf(tick)} />
                 <text x={PAD.left - 8} y={yOf(tick) + 4} textAnchor="end">
                   {numberText(tick)}
@@ -371,7 +371,7 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
             {months.map((month, index) => {
               const center = PAD.left + band * (index + 0.5);
               return (
-                <g key={month.month} className={cx(styles.bar, active !== null && active !== index && styles.dim)}>
+                <g key={month.month} aria-hidden className={cx(styles.bar, active !== null && active !== index && styles.dim)}>
                   {month.accredited > 0 ? (
                     <path d={barPath(center - bar - 1, yOf(month.accredited), bar, yOf(0) - yOf(month.accredited))} fill="var(--chart-1)" />
                   ) : null}
@@ -394,8 +394,9 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
                 y={PAD.top}
                 width={band}
                 height={plotHeight + PAD.bottom}
+                role="img"
                 tabIndex={0}
-                aria-label={`${monthName(month.month, true)}: ${month.accredited} acreditados, ${month.failed} reprobados`}
+                aria-label={`${monthName(month.month, true)}: ${month.accredited} acreditaciones, ${month.failed} exámenes reprobados`}
                 onPointerEnter={() => setActive(index)}
                 onFocus={() => setActive(index)}
                 onBlur={() => setActive(null)}
@@ -408,7 +409,7 @@ export function MonthsChart({ months, title = "Exámenes por mes" }: { months: M
             <strong>{monthName(current.month, true)}</strong>
             <div style={fill("blue")}>
               <i className={styles.key} />
-              Acreditados <b>{current.accredited}</b>
+              Acreditaciones <b>{current.accredited}</b>
             </div>
             <div style={fill("coral")}>
               <i className={styles.key} />
