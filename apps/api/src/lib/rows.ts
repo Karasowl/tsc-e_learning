@@ -118,8 +118,12 @@ export async function serviceRows(where: Prisma.ServiceWhereInput, now: Date): P
   });
 }
 
-/** Cada cliente con lo que suman sus servicios activos. */
-export async function clientRows(where: Prisma.ClientWhereInput, now: Date): Promise<ClientRow[]> {
+/** Cada cliente con lo que suman sus servicios activos. `services` recorta cuáles se cuentan. */
+export async function clientRows(
+  where: Prisma.ClientWhereInput,
+  now: Date,
+  services: Prisma.ServiceWhereInput = {}
+): Promise<ClientRow[]> {
   const clients = await getPrisma().client.findMany({
     where,
     orderBy: [{ status: "asc" }, { name: "asc" }, { id: "asc" }],
@@ -135,15 +139,15 @@ export async function clientRows(where: Prisma.ClientWhereInput, now: Date): Pro
     }
   });
   const [stats, settings] = await Promise.all([
-    serviceStats({ status: "ACTIVE", clientId: { in: clients.map((client) => client.id) } }, now),
+    serviceStats({ AND: [{ status: "ACTIVE", clientId: { in: clients.map((client) => client.id) } }, services] }, now),
     getSettings()
   ]);
   return clients.map(({ reports, ...client }) => {
-    const services = [...stats.values()].filter((service) => service.clientId === client.id);
-    const total = mergeServices(services);
+    const mine = [...stats.values()].filter((service) => service.clientId === client.id);
+    const total = mergeServices(mine);
     return {
       ...client,
-      services: services.length,
+      services: mine.length,
       people: total.people,
       compliance: toCompliance(total, settings.light),
       lastReportAt: isoOrNull(reports[0]?.createdAt)

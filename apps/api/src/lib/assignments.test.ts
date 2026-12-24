@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startApp } from "../test/harness.js";
-import { applyAssignments, registerTraining, renewEnrollment, syncCourse, syncPeople, syncService } from "./assignments.js";
+import {
+  applyAssignments,
+  pauseEnrollments,
+  registerTraining,
+  renewEnrollment,
+  syncCourse,
+  syncPeople,
+  syncService
+} from "./assignments.js";
 import { refreshProgress } from "./completion.js";
 import { transaction } from "./notify.js";
 import { openReinforcement, releaseReinforcement } from "./reinforcement.js";
@@ -78,6 +86,40 @@ if (app) {
     assert.equal(enrollment.trainedById, trainer.id);
   });
 
+  test("una capacitación registrada tarde no deja un plazo vencido, y la firma quien la dio", async () => {
+    const [waiting, fresh, lapsed] = [await app.user(), await app.user(), await app.user()];
+    const [admin, trainer] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"] })];
+    const course = await app.course({ requiresSession: true, defaultDueDays: 7 });
+    const trainedAt = new Date(now.getTime() - 20 * DAY);
+    const longAgo = new Date(now.getTime() - 400 * DAY);
+    await app.enroll(waiting.id, course.id, { dueDays: 7 });
+    // Su acreditación venció: tomó la capacitación otra vez y empieza una vuelta nueva.
+    await app.enroll(lapsed.id, course.id, {
+      status: "COMPLETED",
+      completedAt: longAgo,
+      accreditedAt: longAgo,
+      accreditedUntil: new Date(now.getTime() - 35 * DAY)
+    });
+
+    await transaction((tx) =>
+      registerTraining(tx, { userIds: [waiting.id], courseId: course.id, trainedAt, trainedById: trainer.id, now })
+    );
+    await transaction((tx) =>
+      applyAssignments(
+        tx,
+        [fresh, lapsed].map((person) => ({ userId: person.id, courseId: course.id, trainedById: trainer.id })),
+        { assignedById: admin.id, trainedAt, now }
+      )
+    );
+    for (const person of [waiting, fresh, lapsed]) {
+      const enrollment = await enrollmentOf(person.id, course.id);
+      assert.equal(enrollment.expiresAt?.toISOString(), endOfLocalDay(now, 7).toISOString());
+      assert.deepEqual([enrollment.trainedAt?.toISOString(), enrollment.trainedById], [trainedAt.toISOString(), trainer.id]);
+    }
+    assert.equal((await enrollmentOf(fresh.id, course.id)).assignedById, admin.id);
+    assert.equal((await enrollmentOf(lapsed.id, course.id)).cycle, 2);
+  });
+
   test("entrar a un servicio asigna sus cursos según el puesto y salir pone en pausa lo que falta", async () => {
     const person = await app.user();
     const [everyone, leaders, forAll] = [await app.course(), await app.course(), await app.course({ audience: "EVERYONE" })];
@@ -101,6 +143,85 @@ if (app) {
     await transaction((tx) => syncPeople(tx, { userIds: [person.id], actorId: null, now }));
     assert.equal((await enrollmentOf(person.id, everyone.id)).status, "SUSPENDED");
     assert.equal((await enrollmentOf(person.id, forAll.id)).status, "ACTIVE");
+  });
+
+  test("retomar no le quita lo terminado a quien ya acreditó, y a quien ya se capacitó le da un plazo desde hoy", async () => {
+    const person = await app.user();
+    const ago = (days: number) => new Date(now.getTime() - days * DAY);
+    const [valid, expired] = [await app.course(), await app.course()];
+    const [trained, registering] = [
+      await app.course({ requiresSession: true, defaultDueDays: 15 }),
+      await app.course({ requiresSession: true, defaultDueDays: 15 })
+    ];
+    const done = { status: "SUSPENDED", completedAt: ago(400), progressPercent: 100, scorePercent: 90 } as const;
+    await app.enroll(person.id, valid.id, done);
+    await app.enroll(person.id, expired.id, { ...done, accreditedAt: ago(400), accreditedUntil: ago(30) });
+    await app.enroll(person.id, trained.id, { status: "SUSPENDED", trainedAt: ago(90) });
+    await app.enroll(person.id, registering.id, { status: "SUSPENDED" });
+
+    const assign = (courseIds: string[], trainedAt: Date | null) =>
+      transaction((tx) =>
+        applyAssignments(tx, courseIds.map((courseId) => ({ userId: person.id, courseId })), { assignedById: null, trainedAt, now })
+      );
+    const result = await assign([valid.id, expired.id, trained.id], null);
+    assert.deepEqual([result.resumed, result.renewed], [2, 1]);
+    const kept = await enrollmentOf(person.id, valid.id);
+    assert.deepEqual([kept.status, Number(kept.progressPercent), Number(kept.scorePercent)], ["COMPLETED", 100, 90]);
+    assert.equal((await enrollmentOf(person.id, expired.id)).cycle, 2);
+    const inFifteenDays = endOfLocalDay(now, 15).toISOString();
+    assert.equal((await enrollmentOf(person.id, trained.id)).expiresAt?.toISOString(), inFifteenDays);
+
+    await assign([registering.id], ago(2));
+    const registered = await enrollmentOf(person.id, registering.id);
+    assert.equal(registered.trainedAt?.toISOString(), ago(2).toISOString());
+    assert.equal(registered.expiresAt?.toISOString(), endOfLocalDay(ago(2), 15).toISOString());
+  });
+
+  test("volver a un servicio retoma lo que se pausó al salir, y lo que se pausó a mano espera a que alguien lo pida", async () => {
+    const person = await app.user();
+    const [left, stopped] = [await app.course(), await app.course()];
+    const service = await app.service({ courseIds: [left.id, stopped.id] });
+    const sync = () => transaction((tx) => syncPeople(tx, { userIds: [person.id], actorId: null, now }));
+    const states = async () => {
+      const [one, two] = [await enrollmentOf(person.id, left.id), await enrollmentOf(person.id, stopped.id)];
+      return [one.status, one.pauseReason, two.status, two.pauseReason];
+    };
+
+    const first = await prisma.serviceAssignment.create({ data: { userId: person.id, serviceId: service.id } });
+    await sync();
+    const { id } = await enrollmentOf(person.id, stopped.id);
+    await transaction((tx) => pauseEnrollments(tx, { enrollmentIds: [id], reason: "MANUAL", now }));
+    await prisma.serviceAssignment.update({ where: { id: first.id }, data: { endedAt: now } });
+    await sync();
+    assert.deepEqual(await states(), ["SUSPENDED", "LEFT_SERVICE", "SUSPENDED", "MANUAL"]);
+
+    await prisma.serviceAssignment.create({ data: { userId: person.id, serviceId: service.id } });
+    await sync();
+    assert.deepEqual(await states(), ["ACTIVE", null, "SUSPENDED", "MANUAL"]);
+
+    await transaction((tx) => applyAssignments(tx, [{ userId: person.id, courseId: stopped.id }], { assignedById: null, now }));
+    assert.deepEqual(await states(), ["ACTIVE", null, "ACTIVE", null]);
+  });
+
+  test("lo que se pausó a mano sigue en pausa, y lo que se retoma tras dejar un servicio no se vuelve a pausar", async () => {
+    const person = await app.user();
+    const course = await app.course();
+    const service = await app.service({ courseIds: [course.id] });
+    const { id } = await prisma.serviceAssignment.create({ data: { userId: person.id, serviceId: service.id } });
+    const sync = () => transaction((tx) => syncPeople(tx, { userIds: [person.id], actorId: null, now }));
+    const status = async () => (await enrollmentOf(person.id, course.id)).status;
+
+    await sync();
+    await prisma.enrollment.updateMany({ where: { userId: person.id }, data: { status: "SUSPENDED", pauseReason: "MANUAL" } });
+    await sync();
+    assert.equal(await status(), "SUSPENDED");
+
+    // Al irse deja de ser del servicio. Quien se lo asigne después lo hace por su cuenta.
+    await prisma.serviceAssignment.update({ where: { id }, data: { endedAt: now } });
+    await sync();
+    await transaction((tx) => applyAssignments(tx, [{ userId: person.id, courseId: course.id }], { assignedById: null, now }));
+    await sync();
+    assert.equal(await status(), "ACTIVE");
   });
 
   test("al publicar un curso para todos lo recibe toda cuenta de colaborador, no las dadas de baja", async () => {
@@ -178,6 +299,28 @@ if (app) {
     assert.equal(await prisma.lessonProgress.count({ where: { userId: person.id, completedAt: { not: null } } }), 0);
     const [cycle] = await prisma.enrollmentCycle.findMany({ where: { userId: person.id } });
     assert.deepEqual([cycle!.cycle, Number(cycle!.scorePercent)], [1, 95]);
+  });
+
+  test("si varias personas asignan a la vez un curso vencido, empieza una sola vuelta nueva", async () => {
+    const person = await app.user();
+    const course = await app.course();
+    const old = new Date(now.getTime() - 400 * DAY);
+    await app.enroll(person.id, course.id, {
+      status: "COMPLETED",
+      progressPercent: 100,
+      completedAt: old,
+      accreditedAt: old,
+      accreditedUntil: new Date(now.getTime() - DAY)
+    });
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        transaction((tx) => applyAssignments(tx, [{ userId: person.id, courseId: course.id }], { assignedById: null, now }))
+      )
+    );
+    assert.equal(results.reduce((total, item) => total + item.renewed, 0), 1);
+    assert.equal(results.reduce((total, item) => total + item.already, 0), 5);
+    assert.equal((await enrollmentOf(person.id, course.id)).cycle, 2);
+    assert.equal(await prisma.notification.count({ where: { userId: person.id } }), 1);
   });
 
   test("un refuerzo le toca al responsable del servicio y se libera una sola vez", async () => {

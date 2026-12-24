@@ -76,7 +76,7 @@ function DateCell({ row }: { row: AssignmentRow }) {
     );
   }
   if (!row.dueAt || row.status === "SUSPENDED") {
-    return <Soft>{row.status === "SUSPENDED" ? "En pausa" : "Sin fecha límite"}</Soft>;
+    return <Soft>{row.status === "SUSPENDED" ? (row.pauseText ?? "En pausa") : "Sin fecha límite"}</Soft>;
   }
   const days = daysUntil(row.dueAt);
   return <span className={cx(days < 0 ? styles.late : days <= 3 && styles.soon)}>{days < -14 ? `Venció el ${dateBrief(row.dueAt)}` : dueText(days, row.dueAt)}</span>;

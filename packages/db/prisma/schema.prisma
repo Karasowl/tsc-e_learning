@@ -91,6 +91,14 @@ enum EnrollmentStatus {
   EXPIRED
 }
 
+// Por qué está en pausa una asignación. Lo que alguien pausó a mano solo lo retoma una
+// persona. Lo demás se retoma solo cuando vuelve a hacer falta.
+enum PauseReason {
+  MANUAL
+  LEFT_SERVICE
+  COURSE_ARCHIVED
+}
+
 enum AnnouncementScope {
   GLOBAL
   COURSE
@@ -482,6 +490,8 @@ model Enrollment {
   userId               String
   courseId             String
   status               EnrollmentStatus @default(ACTIVE)
+  // Solo con status SUSPENDED. Vacío en las pausas de antes de llevar esta cuenta.
+  pauseReason          PauseReason?
   progressPercent      Decimal          @default(0) @db.Decimal(5, 2)
   enrolledAt           DateTime         @default(now())
   completedAt          DateTime?
@@ -1267,6 +1277,7 @@ model Notification {
   @@index([userId, readAt])
   @@index([userId, createdAt])
   @@index([pushedAt, pushAt])
+  @@index([linkType, linkId])
 }
 
 model FeatureEvidence {

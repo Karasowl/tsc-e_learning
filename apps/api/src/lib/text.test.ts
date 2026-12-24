@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listText, normalizePhone, percentText, plural, whatsappUrl } from "./text.js";
+import { listText, normalizePhone, percentText, plural, sentence, whatsappUrl } from "./text.js";
+import { formatDateTime } from "./time.js";
 
 test("cuenta y enumera como se habla", () => {
   assert.equal(plural(1, "persona", "personas"), "1 persona");
   assert.equal(plural(0, "persona", "personas"), "0 personas");
   assert.equal(listText(["Bitácora", "Rondines"]), "Bitácora y Rondines");
   assert.equal(listText(["A", "B", "C", "D"], 2), "A, B y 2 más");
+});
+
+test("una frase que acaba en una hora no lleva dos puntos finales", () => {
+  assert.equal(sentence(`Es el ${formatDateTime(new Date("2026-12-24T23:30:00Z"))}`), "Es el 24 de diciembre a las 5:30 p.m.");
+  assert.equal(sentence("Es en la caseta 1"), "Es en la caseta 1.");
 });
 
 test("un porcentaje nunca se redondea a favor", () => {

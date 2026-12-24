@@ -4,7 +4,10 @@
  */
 import { createHmac, randomInt } from "node:crypto";
 import type { Certificate } from "@prisma/client";
+import type { TemplateBody } from "../contract.js";
+import { readTemplate } from "./certificate-template.js";
 import { getConfig } from "./config.js";
+import { COURSE_SECTIONS } from "./course-templates.js";
 import { LEDGER_SOURCE, XP_CERTIFICATE_ISSUED, ledgerSourceId, totalXp } from "./gamification.js";
 import type { Db } from "./notify.js";
 import { addLocalMonths, endOfLocalDay, localDayKey } from "./time.js";
@@ -20,8 +23,10 @@ export type CertificateSnapshot = {
   topics: string[];
   scorePercent: number | null;
   instructorName: string | null;
-  /** Firma primero quien capacitó y después los demás, tres cuando mucho. */
+  /** Firma primero quien capacitó y después los firmantes activos, que son tres cuando mucho. */
   signatories: Array<{ name: string; jobTitle: string; signatureAssetId: string | null }>;
+  /** Texto y fondo con los que salió. Cambiar la plantilla no cambia lo que ya se entregó. */
+  template: TemplateBody;
   /** Emitida antes de guardar estos datos. Se imprime con el fondo de entonces, que ya trae las firmas. */
   legacy?: true;
 };
@@ -43,6 +48,7 @@ export function readSnapshot(value: unknown): CertificateSnapshot | null {
     scorePercent: record.scorePercent ?? null,
     instructorName: record.instructorName ?? null,
     signatories: Array.isArray(record.signatories) ? record.signatories : [],
+    template: readTemplate(record.template),
     ...(record.legacy === true ? { legacy: true as const } : {})
   };
 }
@@ -114,7 +120,9 @@ export async function buildSnapshot(tx: Db, input: { userId: string; courseId: s
         certificateHours: true,
         teacherId: true,
         modules: { select: { title: true }, orderBy: { position: "asc" } },
-        lessons: { select: { title: true, durationSec: true }, orderBy: { position: "asc" } }
+        // La posición de una clase se cuenta dentro de su módulo.
+        lessons: { select: { title: true, durationSec: true }, orderBy: [{ module: { position: "asc" } }, { position: "asc" }] },
+        templateLinks: { select: { template: { select: { body: true } } }, take: 1 }
       }
     }),
     tx.enrollment.findUnique({
@@ -144,8 +152,10 @@ export async function buildSnapshot(tx: Db, input: { userId: string; courseId: s
     ...signatories.filter((item) => item.name !== trainer?.displayName)
   ];
 
-  // Con uno o dos módulos, los nombres de las clases dicen más que los de los módulos.
-  const titles = course.modules.length > 2 ? course.modules : course.lessons;
+  // Con uno o dos módulos, los nombres de las clases dicen más que los de los módulos. Los de
+  // costumbre no cuentan: "Desarrollo" no le dice a nadie qué aprendió la persona.
+  const modules = course.modules.filter((module) => !COURSE_SECTIONS.includes(module.title));
+  const titles = modules.length > 2 ? modules : course.lessons;
   return {
     format: 1,
     personName: person.displayName,
@@ -157,13 +167,34 @@ export async function buildSnapshot(tx: Db, input: { userId: string; courseId: s
       course.durationSec,
       course.lessons.reduce((sum, lesson) => sum + (lesson.durationSec ?? 0), 0)
     ),
-    topics: titles.map((item) => item.title).slice(0, 8),
+    // Los que no quepan en el papel se resumen al dibujarlo, y al comprobarla salen todos.
+    topics: titles.map((item) => item.title).slice(0, 40),
     scorePercent: enrollment?.scorePercent == null ? null : Number(enrollment.scorePercent),
     instructorName: trainer?.displayName ?? null,
-    signatories: signs
-      .slice(0, 3)
-      .map(({ name, jobTitle, signatureAssetId }) => ({ name, jobTitle, signatureAssetId }))
+    signatories: signs.map(({ name, jobTitle, signatureAssetId }) => ({ name, jobTitle, signatureAssetId })),
+    template: readTemplate(course.templateLinks[0]?.template.body)
   };
+}
+
+/**
+ * Vuelta con la que está acreditada: la de ahora si ya la terminó, aunque después haya quedado
+ * en pausa. Mientras renueva es la anterior: si se tomara la que lleva a medias, al terminarla
+ * ya habría una constancia y nunca saldría la nueva.
+ */
+async function accreditedCycle(
+  tx: Db,
+  input: { userId: string; courseId: string },
+  enrollment: { status: string; cycle: number; completedAt: Date | null }
+): Promise<number> {
+  if (enrollment.status === "COMPLETED" || enrollment.completedAt !== null) {
+    return enrollment.cycle;
+  }
+  const last = await tx.enrollmentCycle.findFirst({
+    where: { userId: input.userId, courseId: input.courseId, completedAt: { not: null } },
+    orderBy: { cycle: "desc" },
+    select: { cycle: true }
+  });
+  return last?.cycle ?? enrollment.cycle;
 }
 
 export type IssueResult =
@@ -172,7 +203,7 @@ export type IssueResult =
   | { outcome: "REVOKED_BEFORE"; certificate: Certificate };
 
 /**
- * Emite la constancia de la vuelta en la que va la persona. Hay que llamarla dentro de
+ * Emite la constancia de la vuelta que la persona acreditó. Hay que llamarla dentro de
  * una transacción. No comprueba si acreditó: eso lo decide quien llama.
  *
  * `issuedById` vacío es la emisión automática, que no sustituye a una revocada. La que
@@ -187,9 +218,9 @@ export async function issueCertificate(
 
   const enrollment = await tx.enrollment.findUnique({
     where: { userId_courseId: { userId: input.userId, courseId: input.courseId } },
-    select: { cycle: true, accreditedAt: true, accreditedUntil: true }
+    select: { status: true, cycle: true, completedAt: true, accreditedAt: true, accreditedUntil: true }
   });
-  const cycle = enrollment?.cycle ?? 1;
+  const cycle = enrollment ? await accreditedCycle(tx, input, enrollment) : 1;
   const existing = await tx.certificate.findFirst({
     where: { userId: input.userId, courseId: input.courseId, cycle },
     orderBy: [{ status: "asc" }, { issuedAt: "desc" }]

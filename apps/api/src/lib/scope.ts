@@ -9,10 +9,11 @@
  *
  * Cada función devuelve un filtro de Prisma que se combina con AND en la consulta.
  */
-import type { Prisma } from "@prisma/client";
+import type { CourseStatus, Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import { can, isAdmin, isStaff, type AuthContext } from "./auth.js";
 import { forbidden, notFound } from "./http.js";
+import type { Db } from "./notify.js";
 
 /** Ve y edita todos los cursos. */
 export function seesAllCourses(auth: AuthContext) {
@@ -78,20 +79,55 @@ export function reinforcementScope(auth: AuthContext): Prisma.ReinforcementWhere
   };
 }
 
-/** Puede cambiar el contenido de este curso. */
-export function canEditCourse(auth: AuthContext, course: { teacherId: string | null }): boolean {
-  if (!isStaff(auth)) {
-    return false;
+type EditedCourse = { teacherId: string | null; status: CourseStatus };
+
+/** Le toca a esta persona, esté publicado o no. */
+function ownsCourse(auth: AuthContext, course: EditedCourse): boolean {
+  return isStaff(auth) && (can(auth, "COURSES_ALL") || (can(auth, "COURSES_CREATE") && course.teacherId === auth.userId));
+}
+
+/**
+ * Puede cambiar el contenido de este curso. Lo que se cambia en uno publicado lo ven los
+ * colaboradores en el momento, así que pide poder publicar: si no, bastaría con esperar a
+ * que lo aprobaran para meterle cosas que nadie revisó.
+ */
+export function canEditCourse(auth: AuthContext, course: EditedCourse): boolean {
+  return ownsCourse(auth, course) && (course.status !== "PUBLISHED" || can(auth, "COURSES_PUBLISH"));
+}
+
+/** Lanza 403 si no puede cambiar el contenido de este curso, y dice qué puede hacer. */
+export function assertEditable(auth: AuthContext, course: EditedCourse): void {
+  if (canEditCourse(auth, course)) {
+    return;
   }
-  if (can(auth, "COURSES_ALL")) {
-    return true;
+  if (ownsCourse(auth, course)) {
+    throw forbidden(
+      "Este curso ya está publicado y los cambios los verían todos. Pide que lo regresen a borrador, o duplícalo y manda la copia a revisión."
+    );
   }
-  return can(auth, "COURSES_CREATE") && course.teacherId === auth.userId;
+  throw course.teacherId === auth.userId ? forbidden() : forbidden("Este curso es de otra persona.");
 }
 
 /** Puede ver el curso por dentro y sus resultados, aunque no lo edite. */
 export function canSeeCourseResults(auth: AuthContext, course: { teacherId: string | null }): boolean {
   return isStaff(auth) && (seesAllCourses(auth) || course.teacherId === auth.userId);
+}
+
+/**
+ * A quién le puede dar estos cursos: los que imparte, a cualquiera. Los de los demás, a la
+ * gente de sus servicios. Así un supervisor capacita a su gente con todo lo que tiene TSC.
+ */
+export async function assertCanGive(client: Db, auth: AuthContext, courses: Array<{ teacherId: string | null }>, userIds: string[]): Promise<void> {
+  if (seesAllCourses(auth) || courses.every((course) => course.teacherId === auth.userId)) {
+    return;
+  }
+  const people = new Set(userIds);
+  const mine = await client.user.count({
+    where: { id: { in: [...people] }, serviceAssignments: { some: { endedAt: null, service: serviceScope(auth) } } }
+  });
+  if (mine < people.size) {
+    throw forbidden("Un curso que imparte otra persona solo se lo puedes dar a la gente de tus servicios.");
+  }
 }
 
 /** Lanza 404 si la persona no existe o está fuera del alcance de quien pregunta. */
@@ -115,11 +151,9 @@ export async function assertServiceInScope(auth: AuthContext, serviceId: string)
 
 /** Curso que puede editar, o error. */
 export async function assertCanEditCourse(auth: AuthContext, courseId: string): Promise<void> {
-  const course = await getPrisma().course.findUnique({ where: { id: courseId }, select: { teacherId: true } });
+  const course = await getPrisma().course.findUnique({ where: { id: courseId }, select: { teacherId: true, status: true } });
   if (!course) {
     throw notFound("No encontramos ese curso.");
   }
-  if (!canEditCourse(auth, course)) {
-    throw forbidden("Este curso es de otra persona.");
-  }
+  assertEditable(auth, course);
 }

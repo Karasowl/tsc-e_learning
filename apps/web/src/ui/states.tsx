@@ -148,7 +148,7 @@ export function Problem({ of, action }: { of: ApiProblem | null | undefined; act
 /** Renglones grises mientras carga. */
 export function Bones({ rows = 4, height = 72 }: { rows?: number; height?: number }) {
   return (
-    <div className={styles.bones} role="status">
+    <div className={styles.bones} role="status" aria-busy="true">
       <span className="sr-only">Cargando</span>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className={styles.bone} style={{ height }} />

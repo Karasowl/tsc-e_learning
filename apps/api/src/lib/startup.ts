@@ -52,6 +52,11 @@ const STEPS: Array<{ name: string; run: (tx: Db) => Promise<number> }> = [
 
 export async function prepareData(log?: Pick<FastifyBaseLogger, "info" | "warn" | "error">): Promise<void> {
   const prisma = getPrisma();
+  try {
+    await spanishOrder(log);
+  } catch (error) {
+    log?.error({ err: error }, "No se pudo poner el orden alfabético en español");
+  }
   for (const step of STEPS) {
     try {
       const changed = await prisma.$transaction(
@@ -100,6 +105,38 @@ async function syncBadges(): Promise<void> {
   }
 }
 
+/** Las listas salen ordenadas por estos nombres. */
+const NAMES = [
+  { table: "User", column: "displayName" },
+  { table: "Course", column: "title" },
+  { table: "Service", column: "name" },
+  { table: "Client", column: "name" },
+  { table: "JobProfile", column: "name" }
+];
+
+/** Orden alfabético en español. El de la base pone Álvaro después de Zoe, y ana después de Zoe también. */
+async function spanishOrder(log?: Pick<FastifyBaseLogger, "info" | "warn">): Promise<void> {
+  const prisma = getPrisma();
+  const available = await prisma.$queryRaw<unknown[]>`SELECT 1 FROM pg_collation WHERE collname = 'es-x-icu'`;
+  if (available.length === 0) {
+    log?.warn("La base de datos no trae el orden alfabético en español. Los nombres con acento salen al final de las listas.");
+    return;
+  }
+  const sorted = await prisma.$queryRaw<Array<{ table: string; column: string }>>`
+    SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns
+    WHERE table_schema = current_schema() AND collation_name = 'es-x-icu'`;
+  const missing = NAMES.filter((name) => !sorted.some((item) => item.table === name.table && item.column === name.column));
+  if (missing.length === 0) {
+    return;
+  }
+  for (const { table, column } of missing) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ALTER COLUMN "${column}" TYPE text COLLATE "es-x-icu"`);
+  }
+  // Las conexiones que ya estaban abiertas recuerdan la columna como era y fallarían. Las siguientes son nuevas.
+  await prisma.$disconnect();
+  log?.info({ changed: missing.length }, "Las listas quedaron en orden alfabético en español");
+}
+
 /** Sin nadie con ese rol no hay quien nombre administradores. Se toma el correo de SUPERADMIN_EMAIL. */
 async function ensureSuperadmin(log?: Pick<FastifyBaseLogger, "info" | "warn">): Promise<void> {
   const prisma = getPrisma();
@@ -119,7 +156,7 @@ async function ensureSuperadmin(log?: Pick<FastifyBaseLogger, "info" | "warn">):
   await prisma.auditEvent.create({
     data: {
       actorId: null,
-      action: "ROLE_ASSIGNED",
+      action: "USER_ROLE_GRANTED",
       summary: "Quedó como superadministrador al encender la plataforma",
       targetType: "USER",
       targetId: person.id

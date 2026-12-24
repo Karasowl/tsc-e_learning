@@ -5,6 +5,7 @@
  */
 import { getPrisma } from "@tsc-capacita/db";
 import type { GradingQuestionType } from "./grading.js";
+import { withoutTags } from "./rich-text.js";
 import {
   buildRulesSnapshot,
   parseRulesSnapshot,
@@ -56,31 +57,37 @@ export async function reviewAttempt(attemptId: string): Promise<ReviewedQuestion
           .filter((question) => question.archivedAt === null || answers.has(question.id))
           .map((question) => ({ ...question, points: Number(question.points) }))
       }).questions;
-  const sourceIds = new Map(
-    live.flatMap((question) => question.options.map((option) => [option.sourceId ?? option.id, option.id] as const))
-  );
+  const sourceIds = importedOptionIds(live);
 
   return questions.map((question) => {
     const answer = answers.get(question.id);
-    const given = readGiven(answer?.response, question, sourceIds);
-    const text = describeGiven(question, given);
-    const stored = (answer?.response as { isCorrect?: unknown } | null | undefined)?.isCorrect;
+    const text = describeGiven(question, readGiven(answer?.response, sourceIds));
     return {
       id: question.id,
       type: question.type,
-      prompt: question.prompt ?? "",
+      prompt: withoutTags(question.prompt ?? ""),
       topic: question.topic,
-      correct: typeof stored === "boolean" ? stored : Number(answer?.score ?? 0) > 0,
+      correct: answer !== undefined && wasCorrect(answer),
       answered: text !== "",
       given: text || "Sin contestar",
       expected: describeExpected(question),
-      explanation: question.explanation
+      explanation: question.explanation && withoutTags(question.explanation)
     };
   });
 }
 
+/** Qué opción es cada número con que la nombraba la plataforma anterior. */
+export const importedOptionIds = (questions: Array<{ options: Array<{ id: string; sourceId: string | null }> }>): Map<string, string> =>
+  new Map(questions.flatMap((question) => question.options.map((option) => [option.sourceId ?? option.id, option.id] as const)));
+
+/** Como se calificó aquel día, aunque la pregunta haya cambiado. */
+export function wasCorrect(answer: { response: unknown; score: unknown }): boolean {
+  const stored = (answer.response as { isCorrect?: unknown } | null)?.isCorrect;
+  return typeof stored === "boolean" ? stored : Number(answer.score ?? 0) > 0;
+}
+
 /** Lo que contestó. Entiende también la forma en que lo guardaba la plataforma anterior. */
-function readGiven(response: unknown, question: RulesSnapshotQuestion, sourceIds: Map<string, string>): Given {
+export function readGiven(response: unknown, sourceIds: Map<string, string>): Given {
   if (!response || typeof response !== "object") {
     return EMPTY;
   }
@@ -94,7 +101,7 @@ function readGiven(response: unknown, question: RulesSnapshotQuestion, sourceIds
   }
   const matches = Array.isArray(record.matches) ? record.matches : [];
   return {
-    selectedOptionIds: strings(record.selectedOptionIds).filter((id) => question.options.some((option) => option.id === id)),
+    selectedOptionIds: strings(record.selectedOptionIds),
     text: typeof record.text === "string" && record.text.trim() ? record.text.trim() : null,
     texts: strings(record.texts),
     matches: matches.flatMap((item) => {
@@ -116,7 +123,7 @@ function legacyValues(raw: string): string[] {
 }
 
 const isTextType = (type: GradingQuestionType) => type === "SHORT_TEXT" || type === "FILL_IN_THE_BLANK" || type === "OPEN_ENDED";
-const shown = (option: RulesSnapshotOption) => option.label.trim() || option.value;
+const shown = (option: RulesSnapshotOption) => withoutTags(option.label.trim() || option.value);
 const sorted = (question: RulesSnapshotQuestion) => [...question.options].sort((a, b) => a.position - b.position);
 const steps = (labels: string[]) => labels.map((label, index) => `${index + 1}. ${label}`).join(", ");
 
@@ -149,7 +156,7 @@ function describeExpected(question: RulesSnapshotQuestion): string {
     case "FILL_IN_THE_BLANK":
     case "OPEN_ENDED": {
       const accepted = options.filter((option) => option.isCorrect);
-      return (accepted.length > 0 ? accepted : options).map((option) => option.value.trim() || option.label).join(", ");
+      return (accepted.length > 0 ? accepted : options).map((option) => withoutTags(option.value.trim() || option.label)).join(", ");
     }
     default:
       return options

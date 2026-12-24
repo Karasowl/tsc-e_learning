@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startApp } from "../test/harness.js";
-import { accreditationsExpiring, coursesAssigned, deadlineSoon, deadlinesMissed, examGraded, sessionChanged } from "./events.js";
+import { accreditationsExpiring, certificateRevoked, coursesAssigned, deadlineSoon, deadlinesMissed, examGraded, sessionChanged } from "./events.js";
 
 const app = await startApp();
 if (app) {
@@ -13,6 +13,8 @@ if (app) {
   test("a quien le asignan varios cursos le llega un solo aviso, y a TSC un solo correo", async () => {
     await prisma.notificationRule.create({ data: { eventType: "COURSE_ASSIGNED", recipients: ["rh@pruebas.local"], subject: "" } });
     const people = await Promise.all([app.user(), app.user(), app.user()]);
+    // Todavía no puede entrar: su correo es el del enlace para activar la cuenta.
+    await prisma.user.update({ where: { id: people[2]!.id }, data: { status: "INVITED" } });
     const courses = await Promise.all([app.course({ title: "Bitácora" }), app.course({ title: "Rondines" })]);
     await coursesAssigned(prisma, {
       userIds: people.map((person) => person.id),
@@ -26,6 +28,7 @@ if (app) {
     assert.equal(staff.length, 1);
     // Cada correo va dirigido a una sola persona.
     const mails = await prisma.notificationLog.findMany();
+    assert.equal(mails.length, 3);
     assert.ok(mails.every((mail) => mail.sentTo.length === 1));
   });
 
@@ -80,11 +83,30 @@ if (app) {
     assert.match((await noticesOf(ana.id))[2]!.title, /por vencer/);
   });
 
+  test("a quien le revocan una constancia se le dice cuál y por qué", async () => {
+    const guard = await app.user();
+    await certificateRevoked(prisma, {
+      userId: guard.id,
+      courseTitle: "Control de accesos",
+      reason: "El nombre está mal escrito",
+      certificate: { id: "constancia-1", folio: "TSC-20261223-7KQ4MX" },
+      now
+    });
+    const [notice] = await noticesOf(guard.id);
+    assert.match(notice!.title, /Control de accesos ya no vale/);
+    assert.match(notice!.body!, /TSC-20261223-7KQ4MX.*El nombre está mal escrito\.$/);
+    assert.equal(notice!.href, "/constancias/constancia-1");
+  });
+
   test("un cambio de fecha en la capacitación le llega a cada quien", async () => {
     const guard = await app.user();
     await sessionChanged(prisma, { change: "CANCELLED", userIds: [guard.id], title: "Uso de extintor", startsAt: now, place: "Caseta 1", now });
     const [notice] = await noticesOf(guard.id);
     assert.match(notice!.title, /Uso de extintor/);
     assert.equal(notice!.href, "/inicio");
+    // Sin lugar, la frase acaba en la hora y no lleva dos puntos.
+    await sessionChanged(prisma, { change: "MOVED", userIds: [guard.id], title: "Uso de extintor", startsAt: now, place: null, now });
+    const moved = (await noticesOf(guard.id)).find((item) => item.title.startsWith("Cambió"));
+    assert.match(moved!.body!, /^Ahora es el .+ [ap]\.m\.$/);
   });
 }

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startApp } from "../test/harness.js";
+import { renewEnrollment } from "./assignments.js";
+import { DEFAULT_TEMPLATE } from "./certificate-template.js";
 import { certificateHours, certificateSeal, issueCertificate, newFolio, readSnapshot } from "./issue-certificate.js";
 import { certificateCards, certificateSelect } from "./views.js";
 
@@ -27,11 +29,15 @@ if (app) {
     assert.equal(await prisma.achievementEvent.count({ where: { userId: person.id } }), 1);
   });
 
-  test("lo que dice queda congelado aunque después cambien el nombre, el curso o quien firma", async () => {
+  test("lo que dice queda congelado aunque después cambien el nombre, el curso, la plantilla o quien firma", async () => {
     const teacher = await app.user({ name: "Luz Mora", roles: ["TEACHER"], jobTitle: "Instructora" });
     const director = await prisma.signatory.create({ data: { name: "Raúl Vega", jobTitle: "Capital Humano" } });
     const person = await app.user({ name: "Ana Peña", employeeCode: "TSC-7" });
     const course = await app.course({ title: "Control de accesos", teacherId: teacher.id, certificateHours: 2, certificateValidityMonths: 12 });
+    const design = { title: "Diplomado", legend: "Por concluir {{curso}}", backgroundAssetId: "fondo-1" };
+    const template = await prisma.certificateTemplate.create({
+      data: { name: "Diplomados", body: design, courseLinks: { create: { courseId: course.id } } }
+    });
     await app.enroll(person.id, course.id, { status: "COMPLETED", scorePercent: 93.33 });
     const now = new Date("2026-12-23T18:00:00Z");
     const result = await issue(person.id, course.id, null, now);
@@ -40,6 +46,7 @@ if (app) {
     await prisma.user.update({ where: { id: person.id }, data: { displayName: "Otro nombre" } });
     await prisma.course.update({ where: { id: course.id }, data: { title: "Otro curso" } });
     await prisma.signatory.delete({ where: { id: director.id } });
+    await prisma.certificateTemplate.delete({ where: { id: template.id } });
 
     const stored = await prisma.certificate.findUniqueOrThrow({ where: { id: certificate.id } });
     const snapshot = readSnapshot(stored.snapshot)!;
@@ -56,11 +63,51 @@ if (app) {
       signatories: [
         { name: "Luz Mora", jobTitle: "Instructora", signatureAssetId: null },
         { name: "Raúl Vega", jobTitle: "Capital Humano", signatureAssetId: null }
-      ]
+      ],
+      template: design
     });
     assert.equal(stored.validUntil?.toISOString(), "2027-12-24T05:59:59.999Z");
     assert.equal(certificateSeal({ ...stored, snapshot }), stored.seal);
     assert.notEqual(certificateSeal({ ...stored, snapshot: { ...snapshot, personName: "Ana Pena" } }), stored.seal);
+  });
+
+  test("salen todos los temas en su orden y todas las firmas: quien capacitó y los tres firmantes", async () => {
+    const teacher = await app.user({ name: "Luz Mora", roles: ["TEACHER"] });
+    await prisma.signatory.createMany({
+      data: ["Uno", "Dos", "Tres"].map((name, position) => ({ name, jobTitle: "Dirección", position }))
+    });
+    const person = await app.user();
+    const course = await app.course({ teacherId: teacher.id, lessons: 6 });
+    const second = await prisma.courseModule.create({ data: { courseId: course.id, title: "Módulo 2", position: 2 } });
+    await prisma.lesson.createMany({
+      data: [1, 2, 3, 4].map((position) => ({ courseId: course.id, moduleId: second.id, title: `Práctica ${position}`, slug: `practica-${position}`, position }))
+    });
+    const { certificate } = await issue(person.id, course.id, null);
+    const snapshot = readSnapshot(certificate.snapshot)!;
+    assert.deepEqual(snapshot.topics, [
+      ...[1, 2, 3, 4, 5, 6].map((position) => `Clase ${position}`),
+      ...[1, 2, 3, 4].map((position) => `Práctica ${position}`)
+    ]);
+    assert.deepEqual(snapshot.signatories.map((item) => item.name), ["Luz Mora", "Uno", "Dos", "Tres"]);
+    assert.deepEqual(snapshot.template, DEFAULT_TEMPLATE);
+  });
+
+  test("emitir mientras renueva certifica la vuelta que acreditó, y la nueva sale al terminar", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const person = await app.user();
+    const course = await app.course();
+    const enrollment = await app.enroll(person.id, course.id, { status: "COMPLETED", completedAt: new Date(), accreditedAt: new Date() });
+    await prisma.$transaction((tx) =>
+      renewEnrollment(tx, { enrollmentId: enrollment.id, reason: "Está por vencer", closedById: admin.id, now: new Date() })
+    );
+    assert.equal((await issue(person.id, course.id, admin.id)).certificate.cycle, 1);
+    assert.equal((await issue(person.id, course.id, admin.id)).outcome, "ALREADY");
+    await prisma.enrollment.update({ where: { id: enrollment.id }, data: { status: "COMPLETED", completedAt: new Date() } });
+    const renewed = await issue(person.id, course.id, null);
+    assert.deepEqual([renewed.outcome, renewed.certificate.cycle], ["ISSUED", 2]);
+    // Una pausa de después no le quita la vuelta que ya terminó.
+    await prisma.enrollment.update({ where: { id: enrollment.id }, data: { status: "SUSPENDED" } });
+    assert.equal((await issue(person.id, course.id, admin.id)).certificate.cycle, 2);
   });
 
   test("una revocada no vuelve sola, y al emitir otra la vieja se queda revocada", async () => {

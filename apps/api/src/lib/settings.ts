@@ -78,17 +78,35 @@ export function resolveSettings(rows: Array<{ key: string; value: unknown }>): O
 }
 
 const CACHE_MS = 15_000;
+/** Más vieja que esto, la copia ya no se usa sin volver a leer. */
+const STALE_MS = 60_000;
 let cached: { value: OrgSettings; at: number } | null = null;
 
-export async function getSettings(): Promise<OrgSettings> {
-  if (cached && Date.now() - cached.at < CACHE_MS) {
-    return cached.value;
-  }
+async function readSettings(): Promise<OrgSettings> {
   const rows = await getPrisma().orgSetting.findMany();
   cached = { value: resolveSettings(rows), at: Date.now() };
   return cached.value;
 }
 
+/**
+ * Los avisos los piden con una transacción abierta. Si al vencer la copia todas esperaran
+ * otra conexión para leerlos, nadie soltaría la suya y fallarían todas. Por eso una copia
+ * de hace poco se usa tal cual mientras una sola petición la renueva por detrás.
+ */
+export async function getSettings(): Promise<OrgSettings> {
+  const age = cached ? Date.now() - cached.at : Infinity;
+  if (!cached || age >= STALE_MS) {
+    return readSettings();
+  }
+  if (age >= CACHE_MS) {
+    cached = { ...cached, at: Date.now() };
+    // Si no se pudo, lo intenta otra vez quien los pida después.
+    readSettings().catch(() => undefined);
+  }
+  return cached.value;
+}
+
+/** Para las pruebas que cambian los ajustes directo en la base. */
 export function forgetSettings() {
   cached = null;
 }
@@ -100,8 +118,7 @@ export async function saveSettings<K extends SettingsSection>(
 ): Promise<OrgSettings> {
   const data = { value: value as unknown as Prisma.InputJsonValue, updatedById };
   await getPrisma().orgSetting.upsert({ where: { key: section }, create: { key: section, ...data }, update: data });
-  forgetSettings();
-  return getSettings();
+  return readSettings();
 }
 
 export type TrafficLight = "GREEN" | "YELLOW" | "RED" | "NONE";

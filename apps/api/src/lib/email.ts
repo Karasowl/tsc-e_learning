@@ -25,6 +25,8 @@ export async function sendEmail(message: EmailMessage): Promise<string | null> {
     auth: { user: smtp.user, pass: smtp.password },
     pool: true,
     maxConnections: 2,
+    // Sin tope, si el servidor corta la llamada sin saludar se vuelve a marcar para siempre.
+    maxRequeues: 1,
     // Un servidor de correo que no contesta no puede dejar esperando a la persona.
     connectionTimeout: 8_000,
     greetingTimeout: 8_000,

@@ -170,44 +170,56 @@ export function Listen({ text, label = "Escuchar" }: { text: string; label?: str
 // Firma con el dedo
 // ---------------------------------------------------------------------------
 
+type Stroke = Array<[number, number]>;
+
+/** El recuadro se guarda dibujado de nuevo a este ancho, para que la firma salga nítida en papel aunque la pantalla sea chica. */
+const SIGNATURE_WIDTH = 1600;
+/** Lo mínimo que tiene que ocupar el trazo de ese ancho. */
+const SIGNATURE_MIN = 320;
+
+/** Los puntos vienen de 0 a 1, así que el mismo trazo se puede dibujar de cualquier tamaño. */
+function paint(target: HTMLCanvasElement, strokes: Stroke[], lineWidth: number) {
+  const pen = target.getContext("2d");
+  if (!pen) {
+    return;
+  }
+  pen.clearRect(0, 0, target.width, target.height);
+  pen.lineWidth = lineWidth;
+  pen.lineCap = "round";
+  pen.lineJoin = "round";
+  pen.strokeStyle = "#14213d";
+  for (const stroke of strokes) {
+    const [first, ...rest] = stroke.map(([x, y]) => [x * target.width, y * target.height] as const);
+    if (!first) {
+      continue;
+    }
+    pen.beginPath();
+    pen.moveTo(...first);
+    if (rest.length === 0) {
+      pen.lineTo(first[0] + 0.1, first[1]);
+    }
+    // Curvas entre los puntos medios: el trazo sale suave aunque el teléfono mida pocos puntos.
+    rest.forEach((point, index) => {
+      const before = index === 0 ? first : (rest[index - 1] ?? first);
+      pen.quadraticCurveTo(before[0], before[1], (before[0] + point[0]) / 2, (before[1] + point[1]) / 2);
+    });
+    const last = rest.at(-1);
+    if (last) {
+      pen.lineTo(...last);
+    }
+    pen.stroke();
+  }
+}
+
 /** Se firma con el dedo o el ratón. Regresa la imagen recortada, con fondo transparente. */
 export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { onSave: (image: Blob) => void; busy?: boolean; saveLabel?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const strokes = useRef<Array<Array<[number, number]>>>([]);
+  const strokes = useRef<Stroke[]>([]);
   const [empty, setEmpty] = useState(true);
 
   const draw = useCallback(() => {
-    const element = canvas.current;
-    const pen = element?.getContext("2d");
-    if (!element || !pen) {
-      return;
-    }
-    pen.clearRect(0, 0, element.width, element.height);
-    pen.lineWidth = 2.6 * window.devicePixelRatio;
-    pen.lineCap = "round";
-    pen.lineJoin = "round";
-    pen.strokeStyle = "#14213d";
-    for (const stroke of strokes.current) {
-      const points = stroke.map(([x, y]) => [x * element.width, y * element.height] as const);
-      const [first, ...rest] = points;
-      if (!first) {
-        continue;
-      }
-      pen.beginPath();
-      pen.moveTo(...first);
-      if (rest.length === 0) {
-        pen.lineTo(first[0] + 0.1, first[1]);
-      }
-      // Curvas entre los puntos medios: el trazo sale suave aunque el teléfono mida pocos puntos.
-      rest.forEach((point, index) => {
-        const before = index === 0 ? first : (rest[index - 1] ?? first);
-        pen.quadraticCurveTo(before[0], before[1], (before[0] + point[0]) / 2, (before[1] + point[1]) / 2);
-      });
-      const last = rest.at(-1);
-      if (last) {
-        pen.lineTo(...last);
-      }
-      pen.stroke();
+    if (canvas.current) {
+      paint(canvas.current, strokes.current, 2.6 * window.devicePixelRatio);
     }
   }, []);
 
@@ -230,9 +242,17 @@ export function SignaturePad({ onSave, busy, saveLabel = "Guardar firma" }: { on
     return [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
   };
   const save = () => {
-    const trimmed = canvas.current && trim(canvas.current);
-    if (!trimmed || trimmed.width < 40) {
-      toast.info("Firma con un trazo más completo.");
+    const { clientWidth, clientHeight } = canvas.current ?? { clientWidth: 0, clientHeight: 0 };
+    if (clientWidth === 0) {
+      return;
+    }
+    const full = document.createElement("canvas");
+    full.width = SIGNATURE_WIDTH;
+    full.height = Math.round((SIGNATURE_WIDTH * clientHeight) / clientWidth);
+    paint(full, strokes.current, (2.6 * SIGNATURE_WIDTH) / clientWidth);
+    const trimmed = trim(full);
+    if (!trimmed || trimmed.width < SIGNATURE_MIN) {
+      toast.info("Tu firma quedó muy chica. Bórrala y firma más grande.");
       return;
     }
     trimmed.toBlob((image) => image && onSave(image), "image/png");

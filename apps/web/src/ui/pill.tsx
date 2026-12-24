@@ -77,7 +77,6 @@ export const Badge = ({ count, label }: { count: number; label?: string }) =>
 
 const pill =
   <K extends string>(looks: Record<K, Look>) =>
-  // eslint-disable-next-line react/display-name
   ({ of }: { of: K }) => {
     const { label, tone, icon } = looks[of];
     return (

@@ -29,7 +29,7 @@ import { readSnapshot } from "./issue-certificate.js";
 import { normalizePassingPercent } from "./rules-snapshot.js";
 import { daysUntil } from "./time.js";
 import { readTopics } from "./topics.js";
-import { isAccredited, isOverdue, trainingFactsSelect, trainingStatus } from "./training-status.js";
+import { isAccredited, isOverdue, PAUSE_TEXT, trainingFactsSelect, trainingStatus } from "./training-status.js";
 
 export const iso = (date: Date): string => date.toISOString();
 export const isoOrNull = (date: Date | null | undefined): string | null => date?.toISOString() ?? null;
@@ -139,6 +139,7 @@ export const assignmentSelect = {
   lastScorePercent: true,
   scorePercent: true,
   cycle: true,
+  pauseReason: true,
   serviceId: true,
   user: { select: { ...personSelect, ...activeServicesSelect, employeeCode: true } },
   course: { select: { ...courseSelect, requiresSession: true } }
@@ -164,7 +165,8 @@ export function assignmentRow(row: AssignmentData, now: Date): AssignmentRow {
     completedAt: isoOrNull(row.completedAt),
     accreditedUntil: isoOrNull(row.accreditedUntil),
     cycle: row.cycle,
-    lastActivityAt: isoOrNull(row.lastActivityAt)
+    lastActivityAt: isoOrNull(row.lastActivityAt),
+    pauseText: row.pauseReason && PAUSE_TEXT[row.pauseReason]
   };
 }
 

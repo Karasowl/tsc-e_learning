@@ -120,6 +120,8 @@ export async function buildServer(
         ? false
         : { level: config.nodeEnv === "production" ? "info" : "debug", serializers: { req: loggedRequest } },
     bodyLimit: 2 * 1024 * 1024,
+    // Quien comprueba una constancia puede pegar la dirección completa en vez del código.
+    routerOptions: { maxParamLength: 300 },
     // Sin esto, detrás del servidor intermedio toda la empresa parece una sola persona.
     trustProxy: config.trustProxyHops > 0 ? config.trustProxyHops : false
   });

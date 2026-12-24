@@ -7,9 +7,9 @@ import { buildServer } from "./server.js";
 const config = readConfig();
 const server = await buildServer(config);
 
-const jobs = startJobs(server.log);
+let jobs: ReturnType<typeof startJobs> | undefined;
 server.addHook("onClose", async () => {
-  await jobs.stop();
+  await jobs?.stop();
   await getPrisma().$disconnect();
 });
 
@@ -26,6 +26,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 
 try {
   await prepareData(server.log);
+  jobs = startJobs(server.log);
   await server.listen({ host: "0.0.0.0", port: config.apiPort });
 } catch (error) {
   server.log.error(error);

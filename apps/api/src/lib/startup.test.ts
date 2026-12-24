@@ -118,6 +118,22 @@ if (app) {
     assert.equal((await prisma.achievement.findUniqueOrThrow({ where: { slug: "racha-7" } })).title, "Siete días seguidos");
   });
 
+  test("las listas de nombres salen en orden alfabético en español", async () => {
+    for (const name of ["Zoe Abarca", "Álvaro Ríos", "ñando Peña", "Nora Díaz", "Olga Mena", "ana Sáenz"]) {
+      await app.user({ name });
+    }
+    await prepareData();
+    await prepareData();
+    const people = await prisma.user.findMany({
+      where: { displayName: { in: ["Zoe Abarca", "Álvaro Ríos", "ñando Peña", "Nora Díaz", "Olga Mena", "ana Sáenz"] } },
+      orderBy: { displayName: "asc" }
+    });
+    assert.deepEqual(
+      people.map((person) => person.displayName),
+      ["Álvaro Ríos", "ana Sáenz", "Nora Díaz", "ñando Peña", "Olga Mena", "Zoe Abarca"]
+    );
+  });
+
   test("nombra a la primera persona superadministradora solo si no hay ninguna", async () => {
     const boss = await app.user({ roles: ["ADMIN"], email: "direccion@pruebas.local" });
     const other = await app.user({ roles: ["ADMIN"], email: "otra@pruebas.local" });

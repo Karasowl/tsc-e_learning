@@ -537,6 +537,8 @@ export type AssignmentRow = {
   /** 1 la primera vez, 2 al renovar... */
   cycle: number;
   lastActivityAt: IsoDate | null;
+  /** Por qué está en pausa, en una frase. */
+  pauseText: string | null;
 };
 export type AssignmentsPage = Page<AssignmentRow> & { counts: Record<TrainingStatus, number> };
 
@@ -1632,7 +1634,7 @@ export type EmailLogRow = {
   eventLabel: string;
   subject: string;
   to: string[];
-  /** SKIPPED: la persona no tiene correo. */
+  /** SKIPPED: no se mandó porque no tiene correo, lo apagó o su cuenta está de baja. `problem` dice cuál. */
   status: "PENDING" | "SENT" | "FAILED" | "SKIPPED";
   date: IsoDate;
   attempts: number;

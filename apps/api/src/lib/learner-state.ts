@@ -8,7 +8,7 @@ import type { ExamCard, ExamState } from "../contract.js";
 import { computeCourseLock, computeExamLocked, type CourseLock } from "./gating.js";
 import type { Db } from "./notify.js";
 import { normalizePassingPercent } from "./rules-snapshot.js";
-import { percentText } from "./text.js";
+import { percentText, sentence } from "./text.js";
 import { formatDateTime } from "./time.js";
 import { attemptStatus, numberOrNull } from "./views.js";
 
@@ -23,7 +23,8 @@ export async function courseLocks(
   input: { userId: string; courseIds: string[] }
 ): Promise<Map<string, CourseLock>> {
   const prerequisites = await client.coursePrerequisite.findMany({
-    where: { courseId: { in: input.courseIds } },
+    // Uno archivado ya nadie lo puede tomar: pedirlo dejaría a la gente atorada.
+    where: { courseId: { in: input.courseIds }, requires: { status: { not: "ARCHIVED" } } },
     orderBy: { createdAt: "asc" },
     select: { courseId: true, requiresId: true, requires: { select: { title: true } } }
   });
@@ -112,7 +113,7 @@ export function examState(facts: ExamFacts): { state: ExamState; stateText: stri
     return say(
       "REINFORCEMENT",
       facts.pending.scheduledFor
-        ? `Cerrado hasta tu refuerzo, programado para el ${formatDateTime(facts.pending.scheduledFor)}.`
+        ? sentence(`Cerrado hasta tu refuerzo, programado para el ${formatDateTime(facts.pending.scheduledFor)}`)
         : "Cerrado hasta que te refuercen los temas que fallaste. Tu supervisor te va a buscar.",
       0
     );
@@ -228,9 +229,10 @@ export async function examCards(
           lessonsTotal: quiz.course._count.lessons,
           lessonsDone: lessons.filter((item) => item.lesson.courseId === quiz.courseId).length,
           questions,
-          timed: quiz.timeLimitSec !== null,
+          // En los exámenes importados, cero quiere decir sin límite.
+          timed: Boolean(quiz.timeLimitSec),
           lockOnFail: quiz.lockOnFail,
-          maxAttempts: quiz.maxAttempts,
+          maxAttempts: quiz.maxAttempts || null,
           used: mine.length,
           open: open !== null,
           passedWith: passed.length > 0 ? Math.max(...passed) : null,
@@ -244,7 +246,7 @@ export async function examCards(
       title: quiz.title,
       ...status,
       questions,
-      minutes: quiz.timeLimitSec === null ? null : quiz.timeLimitSec / 60,
+      minutes: quiz.timeLimitSec ? quiz.timeLimitSec / 60 : null,
       passingPercent,
       attemptsUsed: mine.length,
       bestScore: scores.length > 0 ? Math.max(...scores) : null,

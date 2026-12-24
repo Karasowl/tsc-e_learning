@@ -1,4 +1,169 @@
-/** Correos automáticos y su registro. Contrato, sección 12. */
-import type { FastifyInstance } from "fastify";
+/** A quién de TSC le llega copia de cada correo automático, y cuáles salieron. */
+import { NotificationEventType, type NotificationLog, type NotificationRule, type Prisma } from "@prisma/client";
+import { getPrisma } from "@tsc-capacita/db";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { EmailLogRow, EmailRule, Ok, Page } from "../contract.js";
+import { logAdminAction, type AuditActionName } from "../lib/audit.js";
+import { authorizeAdmin, type AuthContext } from "../lib/auth.js";
+import { emailProblem, retryEmail } from "../lib/email-queue.js";
+import { EMAIL_EVENT_LABELS, emailText, payloadOf } from "../lib/email-texts.js";
+import { emailEnabled } from "../lib/email.js";
+import { conflict, idParams, notFound, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { transaction } from "../lib/notify.js";
+import { listText } from "../lib/text.js";
+import { iso } from "../lib/views.js";
 
-export async function registerEmailRoutes(_server: FastifyInstance) {}
+const EMAIL_STATUS = ["PENDING", "SENT", "FAILED", "SKIPPED"] as const;
+
+const ruleInput = z.object({
+  event: z.enum(NotificationEventType),
+  recipients: z
+    .array(z.string().trim().toLowerCase().max(160).pipe(z.email()))
+    .min(1, "Escribe al menos un correo.")
+    .max(20, "Son 20 correos como máximo.")
+    .transform((emails) => [...new Set(emails)]),
+  enabled: z.boolean()
+});
+type RuleInput = z.output<typeof ruleInput>;
+
+const logQuery = pageQuery.extend({ status: z.enum(EMAIL_STATUS).optional() });
+
+const emailRule = (row: NotificationRule): EmailRule => ({
+  id: row.id,
+  event: row.eventType,
+  eventLabel: EMAIL_EVENT_LABELS[row.eventType],
+  recipients: row.recipients,
+  enabled: row.enabled
+});
+
+const ruleData = ({ event, recipients, enabled }: RuleInput) => ({
+  eventType: event,
+  recipients,
+  enabled,
+  subject: EMAIL_EVENT_LABELS[event]
+});
+
+const logSelect = {
+  id: true,
+  eventType: true,
+  userId: true,
+  courseId: true,
+  payload: true,
+  sentTo: true,
+  status: true,
+  attempts: true,
+  createdAt: true
+} satisfies Prisma.NotificationLogSelect;
+
+function emailLogRow(log: Pick<NotificationLog, keyof typeof logSelect>): EmailLogRow {
+  const { audience } = payloadOf(log.payload);
+  return {
+    id: log.id,
+    event: log.eventType,
+    eventLabel: EMAIL_EVENT_LABELS[log.eventType],
+    subject: emailText(log, audience === "STAFF" || !log.userId ? "STAFF" : "PERSON").subject,
+    to: log.sentTo,
+    status: EMAIL_STATUS.find((status) => status === log.status) ?? "PENDING",
+    date: iso(log.createdAt),
+    attempts: log.attempts,
+    problem: emailProblem(log)
+  };
+}
+
+/** "Examen reprobado a rh@ejemplo.com y gerencia@ejemplo.com, encendida". */
+const ruleText = (rule: NotificationRule) =>
+  `${EMAIL_EVENT_LABELS[rule.eventType]} a ${listText(rule.recipients)}, ${rule.enabled ? "encendida" : "apagada"}`;
+
+const note = (request: FastifyRequest, auth: AuthContext, action: AuditActionName, rule: NotificationRule, summary: string) =>
+  logAdminAction({ actorId: auth.userId, action, summary, targetType: "email-rule", targetId: rule.id, logger: request.log });
+
+export async function registerEmailRoutes(server: FastifyInstance) {
+  server.get("/email-rules", async (request): Promise<EmailRule[]> => {
+    await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const rows = await getPrisma().notificationRule.findMany({ orderBy: [{ eventType: "asc" }, { createdAt: "asc" }, { id: "asc" }] });
+    return rows.map(emailRule);
+  });
+
+  server.post("/email-rules", async (request, reply): Promise<EmailRule> => {
+    const auth = await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const data = ruleData(parse(ruleInput, request.body));
+    const { rule, isNew } = await transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('reglas-de-correo', 0))`;
+      // Un doble toque no deja dos reglas iguales.
+      const same = await tx.notificationRule.findFirst({
+        where: { eventType: data.eventType, enabled: data.enabled, recipients: { equals: data.recipients } }
+      });
+      return same ? { rule: same, isNew: false } : { rule: await tx.notificationRule.create({ data }), isNew: true };
+    });
+    if (isNew) {
+      await note(request, auth, "NOTIFICATION_RULE_CREATED", rule, `Creó la regla de correo: ${ruleText(rule)}.`);
+    }
+    reply.code(201);
+    return emailRule(rule);
+  });
+
+  server.put("/email-rules/:id", async (request): Promise<EmailRule> => {
+    const auth = await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const { id } = parse(idParams, request.params);
+    const data = ruleData(parse(ruleInput, request.body));
+    const before = await getPrisma().notificationRule.findUnique({ where: { id } });
+    if (!before) {
+      throw notFound("Esa regla de correo ya no existe.");
+    }
+    const rule = await getPrisma().notificationRule.update({ where: { id }, data });
+    if (ruleText(before) !== ruleText(rule)) {
+      await note(request, auth, "NOTIFICATION_RULE_UPDATED", rule, `Cambió una regla de correo. Antes: ${ruleText(before)}. Ahora: ${ruleText(rule)}.`);
+    }
+    return emailRule(rule);
+  });
+
+  server.delete("/email-rules/:id", async (request): Promise<Ok> => {
+    const auth = await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const { id } = parse(idParams, request.params);
+    const rule = await getPrisma().notificationRule.findUnique({ where: { id } });
+    if (rule && (await getPrisma().notificationRule.deleteMany({ where: { id } })).count > 0) {
+      await note(request, auth, "NOTIFICATION_RULE_DELETED", rule, `Borró la regla de correo: ${ruleText(rule)}.`);
+    }
+    return { ok: true };
+  });
+
+  server.get("/email-log", async (request): Promise<Page<EmailLogRow>> => {
+    await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const { status, ...query } = parse(logQuery, request.query);
+    const where = status ? { status } : {};
+    const [rows, total] = await Promise.all([
+      getPrisma().notificationLog.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...pageArgs(query),
+        select: logSelect
+      }),
+      getPrisma().notificationLog.count({ where })
+    ]);
+    return pageResult(rows.map(emailLogRow), total, query);
+  });
+
+  server.post("/email-log/:id/retry", async (request): Promise<EmailLogRow> => {
+    await authorizeAdmin(request, "ANNOUNCEMENTS_PUBLISH");
+    const { id } = parse(idParams, request.params);
+    const log = await getPrisma().notificationLog.findUnique({ where: { id }, select: logSelect });
+    if (!log) {
+      throw notFound("No encontramos ese correo.");
+    }
+    if (!emailEnabled()) {
+      throw conflict("La plataforma todavía no puede mandar correos. Avisa a soporte.", "EMAIL_OFF");
+    }
+    const result = await retryEmail(id, new Date());
+    if (!result) {
+      return emailLogRow(await getPrisma().notificationLog.findUniqueOrThrow({ where: { id }, select: logSelect }));
+    }
+    if (result.failure) {
+      request.log.error({ err: result.failure }, "El servicio de correo no aceptó un reintento");
+    }
+    if (result.log.status === "SKIPPED") {
+      throw conflict(`${emailProblem(result.log)} Mientras siga así no hay a quién mandárselo.`, "NO_RECIPIENT");
+    }
+    return emailLogRow(result.log);
+  });
+}

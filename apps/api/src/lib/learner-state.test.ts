@@ -49,6 +49,10 @@ test("cada estado del examen dice por qué y cuántos intentos quedan", () => {
   assert.equal(state({ lockOnFail: true, used: 9 }).attemptsLeft, 1);
   assert.equal(state({ lockOnFail: true, used: 1, pending: { scheduledFor: null } }).state, "REINFORCEMENT");
   assert.equal(state({ lockOnFail: true, used: 1, pending: { scheduledFor: null } }).attemptsLeft, 0);
+  assert.equal(
+    state({ lockOnFail: true, used: 1, pending: { scheduledFor: new Date("2026-12-24T23:30:00Z") } }).stateText,
+    "Cerrado hasta tu refuerzo, programado para el 24 de diciembre a las 5:30 p.m."
+  );
 
   // Lo que ya empezó se puede terminar aunque pausen el curso o lo retiren.
   assert.equal(state({ open: true, coursePublished: false, enrollment: { status: "SUSPENDED", trainedAt: null } }).state, "IN_PROGRESS");
@@ -90,6 +94,15 @@ if (app) {
     const preview = (await examCards(app.prisma, { userId: guard.id, courseIds: [course.id], preview: true })).get(course.id)!;
     assert.equal(preview.length, 2);
     assert.ok(preview.every((item) => item.state === "READY"));
+  });
+
+  test("en un examen importado, cero intentos y cero minutos quieren decir sin límite", async () => {
+    const guard = await app.user();
+    const course = await app.course({ lessons: 0 });
+    const quiz = await app.quiz(course.id, { maxAttempts: 0, timeLimitSec: 0 });
+    await app.enroll(guard.id, course.id);
+    const card = await examCard(app.prisma, { userId: guard.id, quizId: quiz.id });
+    assert.deepEqual([card?.state, card?.attemptsLeft, card?.minutes], ["READY", null, null]);
   });
 
   test("un curso que pide otro se abre al acreditarlo y no se vuelve a cerrar si vence", async () => {

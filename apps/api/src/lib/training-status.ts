@@ -3,7 +3,7 @@
  * filtrarlo en la base: la función y su `where` tienen que decir siempre lo mismo
  * (training-status.test.ts lo comprueba contra la base).
  */
-import type { EnrollmentStatus, Prisma } from "@prisma/client";
+import type { EnrollmentStatus, PauseReason, Prisma } from "@prisma/client";
 
 export const TRAINING_STATUSES = [
   "NOT_STARTED",
@@ -37,6 +37,12 @@ export const TRAINING_STATUS_LABEL: Record<TrainingStatus, string> = {
   COMPLETED: "Acreditado",
   EXPIRED: "Vencida",
   SUSPENDED: "En pausa"
+};
+
+export const PAUSE_TEXT: Record<PauseReason, string> = {
+  MANUAL: "Alguien de TSC lo puso en pausa.",
+  LEFT_SERVICE: "Ya no trabaja en el servicio que lo pedía.",
+  COURSE_ARCHIVED: "El curso está archivado."
 };
 
 export type TrainingFacts = {

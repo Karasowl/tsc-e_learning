@@ -6,6 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { ChecklistItem } from "../contract.js";
+import { hasGuide } from "./course-templates.js";
 import { countGaps, type GradingQuestionType } from "./grading.js";
 import type { Db } from "./notify.js";
 import { isEmptyHtml } from "./rich-text.js";
@@ -130,9 +131,12 @@ type LessonContent = {
   _count: { assets: number };
 };
 
-/** Una clase sin texto, video ni documentos. */
+/** Una clase sin texto, video ni documentos, o que todavía trae la guía de qué escribir. */
 export function isEmptyLesson(lesson: LessonContent): boolean {
-  return !lesson.videoUrl && !lesson.videoEmbed && !lesson.videoAssetId && lesson._count.assets === 0 && isEmptyHtml(lesson.body);
+  return (
+    hasGuide(lesson.body) ||
+    (!lesson.videoUrl && !lesson.videoEmbed && !lesson.videoAssetId && lesson._count.assets === 0 && isEmptyHtml(lesson.body))
+  );
 }
 
 /** Lista de pendientes de cada curso. Lo que falta va primero y lo obligatorio antes que lo recomendado. */
@@ -153,7 +157,11 @@ export async function courseChecklists(courseIds: string[], client: Db = getPris
       );
       const empty = course.lessons.filter(isEmptyLesson);
       for (const lesson of empty) {
-        add(`lesson:${lesson.id}`, false, true, `lesson:${lesson.id}`, `La clase "${lesson.title}" está vacía`);
+        const target = `lesson:${lesson.id}`;
+        const label = hasGuide(lesson.body)
+          ? `Escribe la clase "${lesson.title}": todavía trae texto de la guía`
+          : `La clase "${lesson.title}" está vacía`;
+        add(target, false, true, target, label);
       }
       if (course.lessons.length > 0 && empty.length === 0) {
         add("lessons", true, true, "structure", "Todas las clases tienen contenido");

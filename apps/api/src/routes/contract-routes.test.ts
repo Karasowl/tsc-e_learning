@@ -116,9 +116,10 @@ if (app) {
   });
 
   test("el superadministrador entra a todo", async () => {
-    const boss = await app.user({ roles: ["SUPERADMIN"] });
     const locked: string[] = [];
     for (const route of routes) {
+      // Uno nuevo cada vez: cerrar las demás sesiones deja sin valor la que se usó.
+      const boss = await app.user({ roles: ["SUPERADMIN"] });
       const { statusCode } = await call(route, boss);
       if (statusCode === 401 || statusCode === 403 || statusCode >= 500) {
         locked.push(`${key(route)} respondió ${statusCode}`);

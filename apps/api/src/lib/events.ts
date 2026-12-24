@@ -9,7 +9,7 @@
  */
 import type { NotificationEventType, Prisma } from "@prisma/client";
 import { notify, readNoticePrefs, staffToNotify, type Db } from "./notify.js";
-import { listText, percentText, plural } from "./text.js";
+import { listText, percentText, plural, sentence } from "./text.js";
 import { formatDateTime, formatLongDate } from "./time.js";
 
 export type TopicScore = { topic: string; correct: number; total: number; percent: number };
@@ -22,7 +22,11 @@ async function queuePersonEmails(
   input: { eventType: NotificationEventType; userIds: string[]; courseId: string | null; payload: EmailPayload }
 ): Promise<void> {
   const people = await client.user.findMany({
-    where: { id: { in: input.userIds }, status: { not: "DISABLED" } },
+    where: {
+      id: { in: input.userIds },
+      // Quien no ha activado su cuenta ya recibió su enlace, y con él llega a sus cursos.
+      status: input.eventType === "COURSE_ASSIGNED" ? "ACTIVE" : { not: "DISABLED" }
+    },
     select: { id: true, email: true, displayName: true, notificationPrefs: true }
   });
   await client.notificationLog.createMany({
@@ -335,6 +339,22 @@ export async function certificateIssued(
   });
 }
 
+/** Le revocaron una constancia. Se le dice por qué, para que no se entere cuando un cliente la compruebe. */
+export async function certificateRevoked(
+  client: Db,
+  input: { userId: string; courseTitle: string; reason: string; certificate: { id: string; folio: string }; now: Date }
+): Promise<void> {
+  await notify(client, {
+    userIds: [input.userId],
+    kind: "CERTIFICATE",
+    title: `Tu constancia de ${input.courseTitle} ya no vale`,
+    body: `Se revocó la del folio ${input.certificate.folio}. Motivo: ${sentence(input.reason)}`,
+    href: `/constancias/${input.certificate.id}`,
+    push: true,
+    now: input.now
+  });
+}
+
 /** Lo reforzaron y se le abrió otro intento. */
 export async function examReleased(
   client: Db,
@@ -383,7 +403,7 @@ export async function deadlineSoon(client: Db, input: { items: DeadlineItem[]; d
     });
   }
   await staffDigest(client, {
-    items: input.items,
+    items: input.items.map((item) => ({ ...item, date: item.dueAt })),
     eventType: "DEADLINE_SOON",
     now: input.now
   });
@@ -412,7 +432,7 @@ export async function deadlinesMissed(client: Db, input: { items: DeadlineItem[]
     });
   }
   await staffDigest(client, {
-    items: input.items,
+    items: input.items.map((item) => ({ ...item, date: item.dueAt })),
     eventType: "DEADLINE_MISSED",
     notice: {
       kind: "DEADLINE",
@@ -446,7 +466,7 @@ export async function accreditationsExpiring(
     });
   }
   await staffDigest(client, {
-    items: input.items,
+    items: input.items.map((item) => ({ ...item, date: item.validUntil })),
     eventType: "CERTIFICATE_EXPIRING",
     notice: {
       kind: "CERTIFICATE",
@@ -474,9 +494,9 @@ export async function sessionChanged(
     userIds: input.userIds,
     kind: "SESSION",
     ...{
-      SCHEDULED: { title: `Tienes capacitación: ${input.title}`, body: `Es el ${when}.` },
-      MOVED: { title: `Cambió tu capacitación: ${input.title}`, body: `Ahora es el ${when}.` },
-      CANCELLED: { title: `Se canceló: ${input.title}`, body: `Ya no será el ${when}. Te avisaremos la nueva fecha.` }
+      SCHEDULED: { title: `Tienes capacitación: ${input.title}`, body: sentence(`Es el ${when}`) },
+      MOVED: { title: `Cambió tu capacitación: ${input.title}`, body: sentence(`Ahora es el ${when}`) },
+      CANCELLED: { title: `Se canceló: ${input.title}`, body: `${sentence(`Ya no será el ${when}`)} Te avisaremos la nueva fecha.` }
     }[input.change],
     href: "/inicio",
     push: true,
@@ -491,7 +511,7 @@ export async function sessionChanged(
 async function staffDigest(
   client: Db,
   input: {
-    items: Array<{ userId: string; courseId: string; courseTitle: string }>;
+    items: Array<{ userId: string; courseId: string; courseTitle: string; date: Date }>;
     eventType: NotificationEventType;
     notice?: { kind: "DEADLINE" | "CERTIFICATE"; title: (people: number) => string; href: string };
     now: Date;
@@ -540,7 +560,8 @@ async function staffDigest(
     payload: {
       items: input.items.slice(0, 100).map((item) => ({
         personName: nameOf.get(item.userId) ?? "Un colaborador",
-        courseTitle: item.courseTitle
+        courseTitle: item.courseTitle,
+        date: item.date.toISOString()
       })),
       peopleCount: people.length
     }

@@ -93,6 +93,9 @@ export function plainText(html: string | null | undefined): string {
     .trim();
 }
 
+/** Lo que se escribe sin formato, como una pregunta. Lo importado a veces trae etiquetas, y se verían. */
+export const withoutTags = (text: string): string => (looksLikeHtml(text) ? plainText(text) : text);
+
 /** Recorta sin partir palabras. */
 export function excerpt(html: string | null | undefined, max = 160): string {
   const text = plainText(html);

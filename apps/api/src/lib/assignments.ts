@@ -5,12 +5,13 @@
  *  - Quien ya lo acreditó y sigue vigente, se queda igual.
  *  - Quien lo acreditó y ya venció, empieza una vuelta nueva.
  *  - Quien lo tiene abierto, lo conserva con su avance y su plazo.
- *  - Quien lo tenía en pausa, lo retoma donde iba.
+ *  - Quien lo tenía en pausa, lo retoma donde iba. Si la pausa la puso alguien a mano, solo
+ *    cuando otra persona se lo asigna: ponerlo al día por su servicio o su puesto la respeta.
  *
  * Plazo: el que se indique, si no el del servicio, si no el del curso. En los cursos
  * con capacitación en sitio empieza a correr cuando se registra que la tomó.
  */
-import type { Prisma } from "@prisma/client";
+import type { PauseReason, Prisma } from "@prisma/client";
 import { refreshProgress } from "./completion.js";
 import { courseAppliesTo } from "./compliance.js";
 import { coursesAssigned, trainingRegistered } from "./events.js";
@@ -28,6 +29,8 @@ export type AssignmentRequest = {
   dueAt?: Date | undefined;
   /** Servicio que lo pide. */
   serviceId?: string | null | undefined;
+  /** Quién le dio la capacitación en sitio, que es quien firma la constancia. Sin indicar: quien asigna. */
+  trainedById?: string | undefined;
 };
 
 export type AssignmentResult = {
@@ -43,6 +46,15 @@ export type AssignmentResult = {
   unpublished: string[];
 };
 
+/**
+ * Último día para acreditar, contado desde que tomó la capacitación. Si se registró tan tarde
+ * que ese día ya pasó, se cuenta desde hoy: nadie recibe un plazo vencido.
+ */
+function deadline(from: Date, dueDays: number, now: Date): Date {
+  const date = endOfLocalDay(from, dueDays);
+  return date < now ? endOfLocalDay(now, dueDays) : date;
+}
+
 function dueDates(
   course: { requiresSession: boolean; defaultDueDays: number | null },
   request: Pick<AssignmentRequest, "dueDays" | "dueAt">,
@@ -57,13 +69,20 @@ function dueDates(
     return { dueDays: null, expiresAt: null };
   }
   const waiting = course.requiresSession && trainedAt === null;
-  return { dueDays, expiresAt: waiting ? null : endOfLocalDay(trainedAt ?? now, dueDays) };
+  return { dueDays, expiresAt: waiting ? null : deadline(trainedAt ?? now, dueDays, now) };
 }
 
 export async function applyAssignments(
   tx: Db,
   requests: AssignmentRequest[],
-  options: { assignedById: string | null; trainedAt?: Date | null; notify?: boolean; now: Date }
+  options: {
+    assignedById: string | null;
+    trainedAt?: Date | null;
+    notify?: boolean;
+    /** Nadie lo está pidiendo a propósito: le toca por su servicio, su puesto o por ser para todos. */
+    automatic?: boolean;
+    now: Date;
+  }
 ): Promise<AssignmentResult> {
   const { now } = options;
   const trainedAt = options.trainedAt ?? null;
@@ -77,13 +96,24 @@ export async function applyAssignments(
 
   const courseIds = [...new Set(requests.map((request) => request.courseId))];
   const userIds = [...new Set(requests.map((request) => request.userId))];
-  const [courses, enrollments] = await Promise.all([
+  const readEnrollments = () => tx.enrollment.findMany({ where: { courseId: { in: courseIds }, userId: { in: userIds } } });
+  const [courses, before] = await Promise.all([
     tx.course.findMany({
       where: { id: { in: courseIds } },
       select: { id: true, title: true, status: true, requiresSession: true, defaultDueDays: true }
     }),
-    tx.enrollment.findMany({ where: { courseId: { in: courseIds }, userId: { in: userIds } } })
+    readEnrollments()
   ]);
+  // Lo que se retoma o se renueva se aparta y se vuelve a leer: si dos personas asignan lo mismo
+  // a la vez, la segunda lo encuentra abierto y no empieza otra vuelta.
+  let enrollments = before;
+  const changing = before.filter((item) => item.status === "SUSPENDED" || (item.status === "COMPLETED" && !isAccredited(item, now)));
+  if (changing.length > 0) {
+    const ids = changing.map((item) => item.id);
+    // Siempre en el mismo orden, para que dos operaciones se esperen en lugar de trabarse.
+    await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+    enrollments = await readEnrollments();
+  }
   const courseById = new Map(courses.map((course) => [course.id, course]));
   const existing = new Map(enrollments.map((item) => [`${item.userId}:${item.courseId}`, item]));
   result.unpublished = courses.filter((course) => course.status !== "PUBLISHED").map((course) => course.title);
@@ -98,7 +128,12 @@ export async function applyAssignments(
       continue;
     }
     const current = existing.get(key);
-    const due = dueDates(course, request, trainedAt, now);
+    // Lo terminó, aunque después alguien lo haya puesto en pausa.
+    const finished =
+      current !== undefined && (current.status === "COMPLETED" || (current.status === "SUSPENDED" && current.completedAt !== null));
+    // Quien ya tomó la capacitación de esta vuelta no la vuelve a esperar: su plazo corre desde hoy.
+    const due = dueDates(course, request, trainedAt ?? (current?.trainedAt && !finished ? now : null), now);
+    const trainedById = request.trainedById ?? options.assignedById;
 
     if (!current) {
       toCreate.push({
@@ -107,30 +142,41 @@ export async function applyAssignments(
         enrolledAt: now,
         ...due,
         trainedAt,
-        trainedById: trainedAt ? options.assignedById : null,
+        trainedById: trainedAt ? trainedById : null,
         assignedById: options.assignedById,
         serviceId: request.serviceId ?? null
       });
       result.created += 1;
-    } else if (current.status === "SUSPENDED") {
+    } else if (current.status === "SUSPENDED" && current.pauseReason === "MANUAL" && options.automatic) {
+      result.already += 1;
+      continue;
+    } else if (current.status === "SUSPENDED" && !finished) {
       await tx.enrollment.update({
         where: { id: current.id },
         data: {
           status: "ACTIVE",
-          ...dueDates(course, request, trainedAt ?? current.trainedAt, now),
+          pauseReason: null,
+          ...due,
+          ...(trainedAt ? { trainedAt, trainedById } : {}),
           assignedById: options.assignedById,
           serviceId: request.serviceId ?? current.serviceId
         }
       });
       toRefresh.push(request);
       result.resumed += 1;
-    } else if (current.status === "COMPLETED" && !isAccredited(current, now)) {
+    } else if (current.status === "SUSPENDED" && isAccredited({ ...current, status: "COMPLETED" }, now)) {
+      // Ya lo había acreditado y sigue vigente: lo recupera sin volver a empezar.
+      await tx.enrollment.update({ where: { id: current.id }, data: { status: "COMPLETED", pauseReason: null } });
+      result.resumed += 1;
+      continue;
+    } else if (finished && !isAccredited(current, now)) {
       await renewEnrollment(tx, {
         enrollmentId: current.id,
         reason: "Venció y se volvió a asignar",
         closedById: options.assignedById,
         dueDays: request.dueDays,
         dueAt: request.dueAt,
+        training: trainedAt ? { trainedAt, trainedById } : undefined,
         now
       });
       result.renewed += 1;
@@ -158,8 +204,8 @@ export async function applyAssignments(
       where: { userId: { in: userIds }, completedAt: { not: null }, lesson: { courseId: { in: courseIds } } },
       select: { userId: true, lesson: { select: { courseId: true } } }
     });
-    const before = new Set(seen.map((item) => `${item.userId}:${item.lesson.courseId}`));
-    toRefresh.push(...toCreate.filter((item) => before.has(`${item.userId}:${item.courseId}`)));
+    const started = new Set(seen.map((item) => `${item.userId}:${item.lesson.courseId}`));
+    toRefresh.push(...toCreate.filter((item) => started.has(`${item.userId}:${item.courseId}`)));
   }
   for (const { userId, courseId } of toRefresh) {
     await refreshProgress(tx, { userId, courseId, now, activity: false });
@@ -193,6 +239,8 @@ export async function renewEnrollment(
     closedById: string | null;
     dueDays?: number | null | undefined;
     dueAt?: Date | undefined;
+    /** Ya tomó la capacitación en sitio de la vuelta nueva. */
+    training?: { trainedAt: Date; trainedById: string | null } | undefined;
     now: Date;
   }
 ): Promise<void> {
@@ -232,16 +280,17 @@ export async function renewEnrollment(
     data: {
       cycle: current.cycle + 1,
       status: "ACTIVE",
+      pauseReason: null,
       progressPercent: 0,
       enrolledAt: input.now,
       completedAt: null,
       lastScorePercent: null,
       lastActivityAt: null,
-      trainedAt: null,
-      trainedById: null,
+      trainedAt: input.training?.trainedAt ?? null,
+      trainedById: input.training?.trainedById ?? null,
       // Acreditaciones de antes de llevar esta cuenta: se anota la fecha en que terminó.
       accreditedAt: current.accreditedAt ?? current.completedAt,
-      ...dueDates(current.course, input, null, input.now)
+      ...dueDates(current.course, input, input.training?.trainedAt ?? null, input.now)
     }
   });
 }
@@ -258,7 +307,7 @@ export async function registerTraining(
   for (const enrollment of enrollments) {
     const starts = enrollment.course.requiresSession && enrollment.trainedAt === null;
     const expiresAt =
-      starts && enrollment.dueDays !== null ? endOfLocalDay(input.trainedAt, enrollment.dueDays) : enrollment.expiresAt;
+      starts && enrollment.dueDays !== null ? deadline(input.trainedAt, enrollment.dueDays, input.now) : enrollment.expiresAt;
     await tx.enrollment.update({
       where: { id: enrollment.id },
       data: { trainedAt: input.trainedAt, trainedById: input.trainedById, expiresAt }
@@ -282,7 +331,10 @@ export async function registerTraining(
 }
 
 /** Pone en pausa: deja de contar en los números y de recordarse. Lo acreditado no se toca. */
-export async function pauseEnrollments(tx: Db, input: { enrollmentIds: string[]; now: Date }): Promise<number> {
+export async function pauseEnrollments(
+  tx: Db,
+  input: { enrollmentIds: string[]; reason: PauseReason; now: Date }
+): Promise<number> {
   const open = await tx.enrollment.findMany({
     where: { id: { in: input.enrollmentIds }, status: { in: ["ACTIVE", "EXPIRED"] } },
     select: { id: true, userId: true, courseId: true }
@@ -292,7 +344,7 @@ export async function pauseEnrollments(tx: Db, input: { enrollmentIds: string[];
   }
   const { count } = await tx.enrollment.updateMany({
     where: { id: { in: open.map((item) => item.id) } },
-    data: { status: "SUSPENDED" }
+    data: { status: "SUSPENDED", pauseReason: input.reason }
   });
   return count;
 }
@@ -358,17 +410,23 @@ export async function syncPeople(
   input: { userIds: string[]; actorId: string | null; now: Date }
 ): Promise<AssignmentResult> {
   const required = await requiredCourses(tx, input.userIds);
-  const result = await applyAssignments(tx, [...required.values()].flat(), { assignedById: input.actorId, now: input.now });
+  const result = await applyAssignments(tx, [...required.values()].flat(), {
+    assignedById: input.actorId,
+    automatic: true,
+    now: input.now
+  });
 
   const fromServices = await tx.enrollment.findMany({
-    where: { userId: { in: input.userIds }, serviceId: { not: null }, status: { in: ["ACTIVE", "EXPIRED"] } },
+    where: { userId: { in: input.userIds }, serviceId: { not: null } },
     select: { id: true, userId: true, courseId: true }
   });
-  const orphans = fromServices.filter(
-    (enrollment) => !required.get(enrollment.userId)?.some((request) => request.courseId === enrollment.courseId)
-  );
+  const orphans = fromServices
+    .filter((enrollment) => !required.get(enrollment.userId)?.some((request) => request.courseId === enrollment.courseId))
+    .map((enrollment) => enrollment.id);
   if (orphans.length > 0) {
-    await pauseEnrollments(tx, { enrollmentIds: orphans.map((item) => item.id), now: input.now });
+    await pauseEnrollments(tx, { enrollmentIds: orphans, reason: "LEFT_SERVICE", now: input.now });
+    // Dejan de ser del servicio. Si alguien las retoma o las renueva después, no se vuelven a pausar solas.
+    await tx.enrollment.updateMany({ where: { id: { in: orphans } }, data: { serviceId: null } });
   }
   return result;
 }
@@ -409,5 +467,5 @@ export async function syncCourse(
   });
   const required = await requiredCourses(tx, people.map((person) => person.id));
   const requests = [...required.values()].flat().filter((request) => request.courseId === input.courseId);
-  return applyAssignments(tx, requests, { assignedById: input.actorId, now: input.now });
+  return applyAssignments(tx, requests, { assignedById: input.actorId, automatic: true, now: input.now });
 }

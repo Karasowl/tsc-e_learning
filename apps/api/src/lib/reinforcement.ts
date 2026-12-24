@@ -5,6 +5,7 @@
  * en la vuelta actual. Al liberarlo se abre un intento más.
  */
 import { examReleased, type TopicScore } from "./events.js";
+import { holdEnrollment } from "./hold-enrollment.js";
 import { staffToNotify, type Db } from "./notify.js";
 
 export const REINFORCEMENT_METHODS = {
@@ -65,6 +66,12 @@ export async function releaseReinforcement(
   tx: Db,
   input: { id: string; method: ReinforcementMethod; notes: string | null; resolvedById: string; now: Date }
 ): Promise<boolean> {
+  const { userId, courseId, course, quiz } = await tx.reinforcement.findUniqueOrThrow({
+    where: { id: input.id },
+    select: { userId: true, courseId: true, quiz: { select: { title: true } }, course: { select: { title: true } } }
+  });
+  // Primero la asignación, como al pausar o renovar. Al revés, cada quien esperaría a lo que el otro ya apartó.
+  await holdEnrollment(tx, userId, courseId);
   const { count } = await tx.reinforcement.updateMany({
     where: { id: input.id, status: "PENDING" },
     data: {
@@ -78,18 +85,8 @@ export async function releaseReinforcement(
   if (count === 0) {
     return false;
   }
-  const item = await tx.reinforcement.findUniqueOrThrow({
-    where: { id: input.id },
-    include: { quiz: { select: { title: true } }, course: { select: { title: true } } }
-  });
-  await updateFlag(tx, item.userId, item.courseId);
-  await examReleased(tx, {
-    userId: item.userId,
-    courseId: item.courseId,
-    courseTitle: item.course.title,
-    quizTitle: item.quiz.title,
-    now: input.now
-  });
+  await updateFlag(tx, userId, courseId);
+  await examReleased(tx, { userId, courseId, courseTitle: course.title, quizTitle: quiz.title, now: input.now });
   return true;
 }
 

@@ -10,6 +10,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { getPrisma } from "@tsc-capacita/db";
 import type { TrafficLight } from "../contract.js";
+import { soundPng } from "./image-bytes.js";
 import { readFromStorage } from "./storage.js";
 
 const ASSETS = resolve(dirname(fileURLToPath(import.meta.url)), "../../assets");
@@ -41,10 +42,16 @@ const FONT_FILES = {
 } as const;
 export type FontName = keyof typeof FONT_FILES;
 
+/** En la letra de los folios el espacio es lo último del archivo, y al medirlo se leía de más. Estos ceros lo evitan. */
+const PADDING = Buffer.alloc(16);
+
 export async function embedFonts<Name extends FontName>(doc: PDFDocument, names: Name[]): Promise<Record<Name, PDFFont>> {
   doc.registerFontkit(fontkit);
   const fonts = await Promise.all(
-    names.map(async (name) => doc.embedFont(await bundled(`fonts/${FONT_FILES[name]}`), { subset: true, features: { liga: false } }))
+    names.map(async (name) => {
+      const bytes = Buffer.concat([await bundled(`fonts/${FONT_FILES[name]}`), PADDING]);
+      return doc.embedFont(bytes, { subset: true, features: { liga: false } });
+    })
   );
   return Object.fromEntries(names.map((name, index) => [name, fonts[index]!])) as Record<Name, PDFFont>;
 }
@@ -122,10 +129,14 @@ export function wrapText(font: PDFFont, text: string, size: number, maxWidth: nu
 // Imágenes
 // ---------------------------------------------------------------------------
 
-/** PNG o JPG. Null si es de otro tipo o está dañada: el documento sale sin ella. */
+/** PNG o JPG. Null si es de otro tipo, está dañada o es desmedida: el documento sale sin ella. */
 export async function embedImage(doc: PDFDocument, bytes: Uint8Array): Promise<PDFImage | null> {
   try {
-    return bytes[0] === 0x89 && bytes[1] === 0x50 ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    if (bytes[0] !== 0x89 || bytes[1] !== 0x50) {
+      return await doc.embedJpg(bytes);
+    }
+    const png = await soundPng(bytes);
+    return png && (await doc.embedPng(png));
   } catch {
     return null;
   }

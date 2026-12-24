@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { AssignmentAction, AssignmentRow, AssignmentsPage, TrainingStatus } from "../contract.js";
+import { syncPeople } from "../lib/assignments.js";
+import { transaction } from "../lib/notify.js";
+import { endOfLocalDay, localDayKey } from "../lib/time.js";
+import { startApp, type TestUser } from "../test/harness.js";
+
+const app = await startApp();
+const DAY = 86_400_000;
+const daysFromNow = (days: number) => new Date(Date.now() + days * DAY);
+
+if (app) {
+  const { prisma } = app;
+  const enrollmentOf = (userId: string, courseId: string) =>
+    prisma.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } });
+  const noticesOf = (userId: string) => prisma.notification.count({ where: { userId } });
+  const bulk = (user: TestUser, action: AssignmentAction, ids: string[], extra: object = {}) =>
+    app.as(user).post("/assignments/bulk", { action, ids, ...extra });
+  const lastEvent = () => prisma.auditEvent.findFirstOrThrow({ orderBy: { createdAt: "desc" } });
+
+  test("un instructor asigna sus cursos a quien sea, y los de los demás solo a la gente de sus servicios", async () => {
+    const teacher = await app.user({ roles: ["TEACHER"], permissions: ["ASSIGNMENTS_MANAGE"] });
+    const own = await app.course({ title: "Rondines", teacherId: teacher.id, defaultDueDays: 10 });
+    const [foreign, draft] = [await app.course({ title: "Ajeno" }), await app.course({ title: "Radio", teacherId: teacher.id, status: "DRAFT" })];
+    const [mine, other] = [await app.service({ managerIds: [teacher.id] }), await app.service()];
+    const [ana, beto, gone] = [await app.user({ name: "Ana Paz" }), await app.user({ name: "Beto Paz" }), await app.user({ name: "Caro Baja", status: "DISABLED" })];
+    await prisma.serviceAssignment.createMany({
+      data: [{ userId: beto.id, serviceId: mine.id }, { userId: gone.id, serviceId: mine.id }]
+    });
+    const assign = (body: object) => app.as(teacher).post("/assignments", body);
+
+    // Dos toques seguidos: una sola asignación y un solo aviso.
+    const body = { courseIds: [own.id, draft.id], userIds: [ana.id], serviceIds: [mine.id] };
+    const twice = await Promise.all([assign(body), assign(body)]);
+    assert.deepEqual(twice.map((item) => item.body.created).sort(), [0, 2]);
+    const first = twice.find((item) => item.body.created === 2)!.body;
+    assert.deepEqual(first.unpublished, ["Radio"]);
+    assert.equal(first.message, "Rondines quedó asignado a 2 personas. Radio no se asignó porque no está publicado.");
+    assert.deepEqual([await noticesOf(ana.id), await noticesOf(beto.id), await noticesOf(gone.id)], [1, 1, 0]);
+    assert.equal((await enrollmentOf(ana.id, own.id))?.expiresAt?.toISOString(), endOfLocalDay(new Date(), 10).toISOString());
+
+    // El servicio no pide ese curso, pero la siguiente puesta al día no se lo quita a su gente.
+    await transaction((tx) => syncPeople(tx, { userIds: [beto.id], actorId: null, now: new Date() }));
+    assert.equal((await enrollmentOf(beto.id, own.id))?.status, "ACTIVE");
+
+    const catalog = await assign({ courseIds: [foreign.id], userIds: [beto.id] });
+    assert.deepEqual([catalog.status, catalog.body.created], [200, 1]);
+
+    const again = await assign({ courseIds: [own.id], userIds: [ana.id] });
+    assert.deepEqual([again.body.already, again.body.message], [1, "Ana Paz ya tenía Rondines."]);
+
+    const rejected = [
+      [{ courseIds: [foreign.id], userIds: [ana.id, beto.id] }, 403],
+      [{ courseIds: ["no-existe"], userIds: [ana.id] }, 404],
+      [{ courseIds: [own.id], serviceIds: [other.id] }, 404],
+      [{ courseIds: [own.id], everyone: true }, 403],
+      [{ courseIds: [own.id] }, 400],
+      [{ courseIds: [own.id], userIds: [gone.id] }, 400],
+      [{ courseIds: [own.id], userIds: [ana.id], dueAt: daysFromNow(-2).toISOString() }, 400],
+      // Registrar una capacitación pide otro permiso.
+      [{ courseIds: [own.id], userIds: [ana.id], trainedAt: daysFromNow(-1).toISOString() }, 403]
+    ] as const;
+    for (const [input, status] of rejected) {
+      assert.equal((await assign(input)).status, status, JSON.stringify(input));
+    }
+  });
+
+  test("asignar a quien ya tomó la capacitación en sitio la deja registrada a nombre de quien imparte", async () => {
+    const [admin, teacher] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"] })];
+    const course = await app.course({ title: "Extintores", teacherId: teacher.id, requiresSession: true, defaultDueDays: 15 });
+    const [fresh, waiting, done, lapsed] = [await app.user(), await app.user(), await app.user(), await app.user()];
+    await app.enroll(waiting.id, course.id, { dueDays: 15 });
+    await app.enroll(done.id, course.id, { status: "COMPLETED", completedAt: new Date(), progressPercent: 100 });
+    await app.enroll(lapsed.id, course.id, { status: "COMPLETED", completedAt: daysFromNow(-400), accreditedUntil: daysFromNow(-35) });
+    const everyone = await prisma.user.count({ where: { status: { not: "DISABLED" }, roles: { some: { role: "STUDENT" } } } });
+
+    const day = localDayKey(daysFromNow(-3));
+    const response = await app.as(admin).post("/assignments", { courseIds: [course.id], everyone: true, trainedAt: day });
+    const { created, renewed, already, message } = response.body;
+    assert.deepEqual([created, renewed, already], [everyone - 3, 1, 2]);
+    assert.equal(
+      message,
+      `Extintores quedó asignado a ${everyone - 2} personas. 2 personas ya lo tenían. ` +
+        "Quedó registrada la capacitación en 1 asignación que ya estaba abierta."
+    );
+    for (const person of [fresh, waiting, lapsed]) {
+      // Un solo aviso con todo: que ya la tomó y hasta cuándo tiene.
+      assert.equal(await noticesOf(person.id), 1);
+      const enrollment = (await enrollmentOf(person.id, course.id))!;
+      assert.deepEqual([localDayKey(enrollment.trainedAt!), enrollment.trainedById], [day, teacher.id]);
+      assert.equal(enrollment.expiresAt?.toISOString(), endOfLocalDay(daysFromNow(-3), 15).toISOString());
+    }
+    assert.equal((await enrollmentOf(done.id, course.id))?.trainedAt, null);
+    const future = { courseIds: [course.id], userIds: [fresh.id], trainedAt: localDayKey(daysFromNow(2)) };
+    assert.equal((await app.as(admin).post("/assignments", future)).status, 400);
+  });
+
+  test("la lista combina filtros, cuenta por estado y encuentra por persona y por curso", async () => {
+    const [admin, teacher] = [await app.user({ roles: ["ADMIN"] }), await app.user({ roles: ["TEACHER"], permissions: [] })];
+    const [night, fire] = [await app.course({ title: "Turno nocturno", teacherId: teacher.id }), await app.course({ title: "Evacuación" })];
+    const service = await app.service({ managerIds: [teacher.id] });
+    const [inside, outside, gone] = [
+      await app.user({ name: "Nadia Núñez", employeeCode: "T-77" }),
+      await app.user({ name: "Omar Vega" }),
+      await app.user({ name: "Nadia Baja", status: "DISABLED" })
+    ];
+    await prisma.serviceAssignment.create({ data: { userId: inside.id, serviceId: service.id } });
+    const done = { status: "COMPLETED", completedAt: new Date(), accreditedAt: new Date(), progressPercent: 100 } as const;
+    await app.enroll(inside.id, night.id, { expiresAt: daysFromNow(3) });
+    await app.enroll(inside.id, fire.id, { ...done, accreditedUntil: daysFromNow(5) });
+    await app.enroll(outside.id, night.id, { expiresAt: daysFromNow(-1) });
+    await app.enroll(outside.id, fire.id, { ...done, accreditedUntil: daysFromNow(200) });
+    await app.enroll(gone.id, night.id);
+
+    const list = async (user: TestUser, query: string): Promise<AssignmentsPage> => (await app.as(user).get(`/assignments?${query}`)).body;
+    const shown = (page: AssignmentsPage) => page.items.map((row: AssignmentRow) => `${row.person.name}: ${row.course.title}`).sort();
+    const counted = (page: AssignmentsPage) => Object.entries(page.counts).filter(([, count]) => count > 0);
+
+    assert.deepEqual(shown(await list(admin, "search=nadia%20nunez")), ["Nadia Núñez: Evacuación", "Nadia Núñez: Turno nocturno"]);
+    const byCourse = await list(admin, "search=nocturno&status=OVERDUE");
+    assert.deepEqual(shown(byCourse), ["Omar Vega: Turno nocturno"]);
+    // Las pestañas cuentan lo mismo sin el filtro de estado.
+    assert.deepEqual([byCourse.total, counted(byCourse)], [1, [["NOT_STARTED", 1], ["OVERDUE", 1]]]);
+    assert.deepEqual(shown(await list(admin, `due=WEEK&courseId=${night.id}`)), ["Nadia Núñez: Turno nocturno"]);
+    assert.deepEqual(shown(await list(admin, `due=EXPIRING&courseId=${fire.id}`)), ["Nadia Núñez: Evacuación"]);
+    assert.deepEqual(shown(await list(admin, `clientId=${service.clientId}&status=COMPLETED`)), ["Nadia Núñez: Evacuación"]);
+    // Una cuenta dada de baja solo sale si se pregunta por ella.
+    assert.deepEqual(shown(await list(admin, `userId=${gone.id}`)), ["Nadia Baja: Turno nocturno"]);
+
+    // El instructor ve a la gente de su servicio en todo, y a los demás solo en sus cursos.
+    assert.deepEqual(shown(await list(teacher, "")), ["Nadia Núñez: Evacuación", "Nadia Núñez: Turno nocturno", "Omar Vega: Turno nocturno"]);
+    const second = await list(teacher, "page=2&pageSize=2");
+    assert.deepEqual([second.items.length, second.total, second.page], [1, 3, 2]);
+  });
+
+  test("cambiar varias a la vez toca solo las que tocan, dice cuáles no y queda en la historia de cada quien", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const course = await app.course({ title: "Bitácora", defaultDueDays: 10 });
+    const people = await Promise.all(["Ada", "Bea", "Cid", "Dan", "Eli"].map((name) => app.user({ name: `${name} Mora` })));
+    const [open, late, valid, paused, pausedDone] = people as [TestUser, TestUser, TestUser, TestUser, TestUser];
+    const done = { completedAt: daysFromNow(-10), accreditedAt: daysFromNow(-10), progressPercent: 100, scorePercent: 95 };
+    const rows = [
+      await app.enroll(open.id, course.id, { expiresAt: endOfLocalDay(daysFromNow(2)) }),
+      await app.enroll(late.id, course.id, { status: "EXPIRED", expiresAt: daysFromNow(-5) }),
+      await app.enroll(valid.id, course.id, { ...done, status: "COMPLETED" }),
+      await app.enroll(paused.id, course.id, { status: "SUSPENDED", dueDays: 4 }),
+      await app.enroll(pausedDone.id, course.id, { ...done, status: "SUSPENDED" })
+    ];
+    const ids = rows.map((row) => row.id);
+    const states = async () => {
+      const found = await prisma.enrollment.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
+      return ids.map((id) => found.find((row) => row.id === id)?.status ?? "BORRADA");
+    };
+
+    assert.equal((await bulk(admin, "EXTEND", ids)).status, 400);
+    assert.equal((await bulk(admin, "EXTEND", ids, { dueAt: daysFromNow(-1).toISOString() })).status, 400);
+    const day = localDayKey(daysFromNow(20));
+    const extended = await bulk(admin, "EXTEND", ids, { dueAt: day });
+    assert.deepEqual([extended.body.updated, extended.body.skipped], [2, 3]);
+    assert.match(extended.body.message, /^2 asignaciones tienen nueva fecha límite: .+\. 3 se quedaron igual\. Lo acreditado/);
+    assert.equal((await enrollmentOf(late.id, course.id))?.expiresAt?.toISOString(), endOfLocalDay(daysFromNow(20)).toISOString());
+    assert.deepEqual(await states(), ["ACTIVE", "ACTIVE", "COMPLETED", "SUSPENDED", "SUSPENDED"]);
+    const event = await lastEvent();
+    assert.match(event.summary, /^Cambió la fecha límite de 2 personas en Bitácora: ahora /);
+    assert.deepEqual(new Set((event.metadata as { userIds: string[] }).userIds), new Set([open.id, late.id]));
+
+    const pause = await bulk(admin, "PAUSE", ids, { reason: "Obra detenida" });
+    assert.deepEqual([pause.body.updated, pause.body.skipped], [2, 3]);
+    assert.equal((await lastEvent()).summary, "Puso en pausa a 2 personas en Bitácora. Motivo: Obra detenida");
+
+    // Al retomar, quien ya acreditó recupera lo suyo y los demás conservan su plazo.
+    const resumed = await bulk(admin, "RESUME", ids);
+    assert.deepEqual([resumed.body.updated, resumed.body.skipped], [4, 1]);
+    assert.deepEqual(await states(), ["ACTIVE", "ACTIVE", "COMPLETED", "ACTIVE", "COMPLETED"]);
+    const back = (await enrollmentOf(pausedDone.id, course.id))!;
+    assert.deepEqual([Number(back.progressPercent), Number(back.scorePercent), back.cycle], [100, 95, 1]);
+    assert.equal((await enrollmentOf(open.id, course.id))?.expiresAt?.toISOString(), endOfLocalDay(daysFromNow(20)).toISOString());
+    assert.equal((await enrollmentOf(paused.id, course.id))?.expiresAt?.toISOString(), endOfLocalDay(new Date(), 4).toISOString());
+
+    // Renovar dos veces a la vez abre una sola vuelta.
+    const renewed = await Promise.all([1, 2].map(() => bulk(admin, "RENEW", ids, { dueAt: null })));
+    assert.deepEqual(renewed.map((item) => item.body.updated).sort(), [0, 2]);
+    const again = (await enrollmentOf(valid.id, course.id))!;
+    assert.deepEqual([again.cycle, again.status, again.expiresAt, again.dueDays], [2, "ACTIVE", null, null]);
+    assert.equal(await prisma.notification.count({ where: { userId: valid.id, kind: "ENROLLMENT" } }), 1);
+
+    // Quitar borra lo que nadie ha tocado y pone en pausa lo que ya tiene historia.
+    await prisma.lessonProgress.create({ data: { userId: open.id, lessonId: course.lessonIds[0]!, lastSeenAt: new Date() } });
+    const removed = await bulk(admin, "REMOVE", ids);
+    assert.deepEqual([removed.body.updated, removed.body.skipped], [5, 0]);
+    assert.equal(removed.body.message, "2 asignaciones se quitaron. 3 ya tenían avance y quedaron en pausa.");
+    assert.deepEqual(await states(), ["SUSPENDED", "BORRADA", "SUSPENDED", "BORRADA", "SUSPENDED"]);
+    assert.equal((await lastEvent()).action, "ENROLLMENT_REVOKED");
+    assert.equal((await bulk(admin, "REMOVE", ids)).body.message, "No cambió nada. Lo que ya tiene avance o constancia se conserva.");
+  });
+
+  test("recordar llega una vez al día, y registrar la capacitación abre el plazo o acredita", async () => {
+    const [admin, trainer] = [
+      await app.user({ roles: ["ADMIN"] }),
+      await app.user({ roles: ["TEACHER"], permissions: ["TRAINING_RELEASE"] })
+    ];
+    const [one, two] = [
+      await app.course({ title: "Alfa", requiresSession: true, teacherId: trainer.id }),
+      await app.course({ title: "Beta", teacherId: trainer.id })
+    ];
+    const foreign = await app.course({ title: "Gama" });
+    const [person, ready] = [await app.user({ name: "Fer Lara" }), await app.user({ name: "Gil Lara" })];
+    const rows = [
+      await app.enroll(person.id, one.id, { dueDays: 6 }),
+      await app.enroll(person.id, two.id),
+      await app.enroll(ready.id, one.id, { dueDays: 6 }),
+      await app.enroll(ready.id, foreign.id, { reinforcementPending: true })
+    ];
+    const ids = rows.map((row) => row.id);
+    await prisma.lessonProgress.createMany({
+      data: one.lessonIds.map((lessonId) => ({ userId: ready.id, lessonId, completedAt: new Date() }))
+    });
+
+    const reminders = await Promise.all([1, 2].map(() => bulk(admin, "REMIND", ids)));
+    assert.deepEqual(reminders.map((item) => item.body.updated).sort(), [0, 3]);
+    const notice = await prisma.notification.findMany({ where: { userId: person.id } });
+    assert.deepEqual(notice.map((item) => [item.title, item.body]), [["Te faltan 2 cursos por terminar", "Alfa y Beta."]]);
+    assert.equal(await noticesOf(ready.id), 1);
+
+    // Cada permiso abre lo suyo, y lo que no le toca a quien pide cuenta como que no cambió.
+    assert.equal((await bulk(trainer, "PAUSE", ids)).status, 403);
+    assert.equal((await bulk(await app.user({ roles: ["TEACHER"], permissions: ["ASSIGNMENTS_MANAGE"] }), "MARK_TRAINED", ids)).status, 403);
+    const trained = await bulk(trainer, "MARK_TRAINED", ids, { trainedAt: localDayKey(new Date()) });
+    assert.deepEqual([trained.body.updated, trained.body.skipped], [3, 1]);
+    assert.equal((await enrollmentOf(person.id, one.id))?.expiresAt?.toISOString(), endOfLocalDay(new Date(), 6).toISOString());
+    // Ya había visto todas las clases: solo le faltaba eso.
+    const finished = (await enrollmentOf(ready.id, one.id))!;
+    assert.deepEqual([finished.status, finished.trainedById], ["COMPLETED", trainer.id]);
+    assert.equal(await prisma.certificate.count({ where: { userId: ready.id, courseId: one.id } }), 1);
+    assert.deepEqual((await bulk(trainer, "MARK_TRAINED", ids)).body.updated, 0);
+  });
+
+  test("3 cursos a 500 personas salen de una vez, y repetirlo no duplica", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const courses = [await app.course(), await app.course(), await app.course()];
+    const service = await app.service();
+    const ids = Array.from({ length: 500 }, (_, index) => `masiva-${index}`);
+    await prisma.user.createMany({ data: ids.map((id) => ({ id, displayName: `Masiva ${id}`, email: `${id}@pruebas.local` })) });
+    await prisma.userRole.createMany({ data: ids.map((userId) => ({ userId, role: "STUDENT" as const })) });
+    await prisma.serviceAssignment.createMany({ data: ids.map((userId) => ({ userId, serviceId: service.id })) });
+    const body = { courseIds: courses.map((course) => course.id), serviceIds: [service.id] };
+
+    const response = await app.as(admin).post("/assignments", body);
+    assert.deepEqual([response.status, response.body.created], [200, 1500]);
+    assert.equal(response.body.message, "1500 asignaciones nuevas, de 3 cursos para 500 personas.");
+    const again = await app.as(admin).post("/assignments", body);
+    assert.deepEqual([again.body.already, again.body.message], [1500, "500 personas ya tenían los 3 cursos."]);
+    assert.equal(await prisma.notification.count({ where: { userId: { in: ids } } }), 500);
+
+    const rows = await prisma.enrollment.findMany({ where: { userId: { in: ids } }, take: 1000, select: { id: true } });
+    const paused = await bulk(admin, "PAUSE", rows.map((row) => row.id));
+    assert.deepEqual([paused.status, paused.body.updated], [200, 1000]);
+    assert.equal((await bulk(admin, "PAUSE", [...rows.map((row) => row.id), "uno-de-mas"])).status, 400);
+  });
+
+  test("cada estado de la lista coincide con su contador", async () => {
+    const admin = await app.user({ roles: ["ADMIN"] });
+    const all: AssignmentsPage = (await app.as(admin).get("/assignments?pageSize=1")).body;
+    assert.equal(all.total, Object.values(all.counts).reduce((sum, count) => sum + count, 0));
+    for (const status of Object.keys(all.counts) as TrainingStatus[]) {
+      const page: AssignmentsPage = (await app.as(admin).get(`/assignments?pageSize=200&status=${status}`)).body;
+      assert.equal(page.total, all.counts[status]);
+      assert.ok(page.items.every((row) => row.status === status));
+    }
+  });
+}
