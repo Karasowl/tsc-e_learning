@@ -14,7 +14,7 @@
  */
 import { lazy, type ComponentType } from "react";
 import type { Me } from "./lib/contract";
-import { can, isStaff, isSuperAdmin } from "./lib/session";
+import { can, isStaff, isSuperAdmin, seesProgress } from "./lib/session";
 import { matchPath } from "./lib/router";
 
 export type Shell = "public" | "learner" | "staff" | "either" | "focus";
@@ -76,9 +76,9 @@ export const ROUTES: Route[] = [
   staff("/gestion/cursos/:id", "Curso", () => import("./screens/courses/CourseEditor")),
   staff("/gestion/clases/:id", "Clase", () => import("./screens/courses/LessonEditor")),
   staff("/gestion/examenes/:id", "Examen", () => import("./screens/courses/QuizEditor")),
-  staff("/gestion/intentos/:id", "Intento", () => import("./screens/courses/Attempt")),
+  staff("/gestion/intentos/:id", "Intento", () => import("./screens/courses/Attempt"), (me) => can(me, "PEOPLE_VIEW", "TRAINING_RELEASE")),
 
-  staff("/gestion/asignaciones", "Asignaciones", () => import("./screens/operations/Assignments")),
+  staff("/gestion/asignaciones", "Asignaciones", () => import("./screens/operations/Assignments"), seesProgress),
   staff("/gestion/refuerzos", "Refuerzos", () => import("./screens/operations/Reinforcements"), (me) => can(me, "TRAINING_RELEASE")),
   staff("/gestion/refuerzos/:id", "Refuerzo", () => import("./screens/operations/Reinforcement"), (me) => can(me, "TRAINING_RELEASE")),
   staff("/gestion/sesiones", "Capacitación en sitio", () => import("./screens/operations/Sessions")),
@@ -100,7 +100,7 @@ export const ROUTES: Route[] = [
   staff("/gestion/reportes/clientes/nuevo", "Reporte nuevo", () => import("./screens/clients/ReportForm"), (me) => can(me, "CLIENT_REPORTS")),
   staff("/gestion/reportes/clientes/:id", "Reporte a cliente", () => import("./screens/clients/Report"), (me) => can(me, "CLIENT_REPORTS")),
 
-  staff("/gestion/reportes", "Reportes", () => import("./screens/control/Training")),
+  staff("/gestion/reportes", "Reportes", () => import("./screens/control/Training"), (me) => can(me, "PEOPLE_VIEW")),
   staff("/gestion/constancias", "Constancias", () => import("./screens/certificates/Certificates"), (me) =>
     can(me, "PEOPLE_VIEW", "CERTIFICATES_ISSUE", "CERTIFICATES_DESIGN")
   ),

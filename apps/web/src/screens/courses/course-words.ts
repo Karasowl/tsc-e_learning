@@ -1,6 +1,7 @@
 /** Direcciones, opciones y frases que se repiten al armar un curso. */
-import type { CourseEditor, CourseKind, CourseStatus } from "@/lib/contract";
+import type { CourseEditor, CourseKind, CourseStatus, Me } from "@/lib/contract";
 import { plural } from "@/lib/format";
+import { can } from "@/lib/session";
 import type { ChoiceOption } from "@/ui";
 
 /** Lo más que mide el nombre de un curso, una sección, una clase o un examen. */
@@ -23,6 +24,14 @@ export const AUDIENCE: Record<Audience, ChoiceOption<Audience>> = {
   EVERYONE: { value: "EVERYONE", label: "A toda la empresa", hint: "Le llega solo a cada colaborador, también a los que entren después." },
   SERVICE: { value: "SERVICE", label: "A la gente de ciertos servicios", hint: "Le llega solo a quien trabaje en los servicios que lo pidan." }
 };
+
+/** Darle un curso a toda la empresa es asignarlo: quien no puede asignar no lo escoge. */
+export const audienceOptions = (me: Me, now?: Audience): Array<ChoiceOption<Audience>> =>
+  Object.values(AUDIENCE).map((option) =>
+    option.value === "EVERYONE" && now !== "EVERYONE" && !can(me, "ASSIGNMENTS_MANAGE")
+      ? { ...option, hint: "Lo escoge alguien que pueda asignar cursos.", disabled: true }
+      : option
+  );
 
 type SurveyMode = CourseEditor["surveyMode"];
 export const SURVEY: ReadonlyArray<ChoiceOption<SurveyMode>> = [

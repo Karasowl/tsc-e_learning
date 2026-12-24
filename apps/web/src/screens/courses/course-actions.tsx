@@ -6,7 +6,7 @@ import type { AssignmentsPage, AssignReach, CourseEditor, Me } from "@/lib/contr
 import { fill, peek, useAction } from "@/lib/data";
 import { listText, plural } from "@/lib/format";
 import { navigate } from "@/lib/router";
-import { can, isAdmin, useMe } from "@/lib/session";
+import { can, isAdmin, seesProgress, useMe } from "@/lib/session";
 import { askText, confirmAction, Stack, toast } from "@/ui";
 import { SLOW, type CourseEditing } from "./course-editing";
 import { coursePath, THE_COURSE, TITLE_MAX } from "./course-words";
@@ -79,7 +79,8 @@ export function useCourseActions({ course, path, saving, names, act, busy }: Cou
       body: <Lines of={[audienceText(now, reach), examText(now), now.requiresSession && "También pide una capacitación en sitio."]} />,
       confirm: "Publicar"
     });
-    const done = sure && (await act(() => api.post<CourseEditor>(`${path}/publish`, undefined, SLOW)));
+    // Si alguien lo cambió mientras se revisaba, no se publica algo que nadie leyó.
+    const done = sure && (await act(() => api.post<CourseEditor>(`${path}/publish`, { seenAt: now.updatedAt }, SLOW)));
     if (done) {
       toast.ok(done.people > 0 ? `Publicado. Ya lo ${done.people === 1 ? "tiene 1 persona" : `tienen ${done.people} personas`}.` : "Publicado. Ya lo puedes asignar.");
     }
@@ -138,25 +139,32 @@ export function useCourseActions({ course, path, saving, names, act, busy }: Cou
     }
   };
 
-  const archive = async () => {
+  /** A quién le cambia algo si se archiva. Sin permiso para ver cómo va cada quien, se dice el total. */
+  const affected = async (): Promise<Array<string | false>> => {
+    if (!seesProgress(me)) {
+      const { people } = course;
+      return people === 0
+        ? ["Nadie lo está tomando."]
+        : [`Lo ${people === 1 ? "tiene 1 persona" : `tienen ${people} personas`}. Quien no lo ha terminado queda en pausa, y quien ya lo acreditó conserva su constancia.`];
+    }
     const { counts } = await api.get<AssignmentsPage>("/assignments", { courseId: course.id, pageSize: 1 });
     const { COMPLETED: accredited, SUSPENDED: _paused, ...unfinished } = counts;
     const left = Object.values(unfinished).reduce((sum, count) => sum + count, 0);
+    return [
+      left > 0 &&
+        (left === 1
+          ? "1 persona no lo ha terminado: queda en pausa y deja de verlo en su lista."
+          : `${left} personas no lo han terminado: quedan en pausa y dejan de verlo en su lista.`),
+      accredited > 0 && (accredited === 1 ? "1 persona ya lo acreditó y conserva su constancia." : `${accredited} personas ya lo acreditaron y conservan su constancia.`),
+      left + accredited === 0 && "Nadie lo está tomando."
+    ];
+  };
+
+  const archive = async () => {
+    const lines = await affected();
     const sure = await confirmAction({
       title: `¿Archivar ${course.title}?`,
-      body: (
-        <Lines
-          of={[
-            left > 0 &&
-              (left === 1
-                ? "1 persona no lo ha terminado: queda en pausa y deja de verlo en su lista."
-                : `${left} personas no lo han terminado: quedan en pausa y dejan de verlo en su lista.`),
-            accredited > 0 && (accredited === 1 ? "1 persona ya lo acreditó y conserva su constancia." : `${accredited} personas ya lo acreditaron y conservan su constancia.`),
-            left + accredited === 0 && "Nadie lo está tomando.",
-            "Lo puedes restaurar cuando quieras. Vuelve como borrador y, al publicarlo, cada quien retoma donde iba."
-          ]}
-        />
-      ),
+      body: <Lines of={[...lines, "Lo puedes restaurar cuando quieras. Vuelve como borrador y, al publicarlo, cada quien retoma donde iba."]} />,
       confirm: "Archivar",
       danger: true
     });

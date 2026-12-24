@@ -286,6 +286,9 @@ function createSheet({ userId, paper: opened, progress: saved }: Draft) {
     /** Mientras la persona está en el examen: el reloj, y si sale y vuelve. Regresa cómo dejar de atender. */
     watch() {
       watched = true;
+      // En un teléfono compartido la copia se quita al salir. Quien regresa la vuelve a dejar completa.
+      const { paper, progress } = state.get();
+      keepDraft({ userId, paper, progress });
       const stopClock = run();
       const stopPresence = watchPresence({
         key: progressKey(id),

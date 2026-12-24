@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Ban, CalendarClock, CalendarX, CirclePause, Clock, CloudOff, Hammer, Lock, MapPin, RotateCcw, Video } from "lucide-react";
 import type { CourseDetail, SessionRow } from "@/lib/contract";
 import { dateLong, daysUntil, minutesText, percentText } from "@/lib/format";
+import { useMe } from "@/lib/session";
 import { Button, Buttons, Callout, Section, TopicBars } from "@/ui";
 import { isAfterAnother, isUnsent, lessonPath, lessonsOf } from "./progress";
 import { sentence, whenText, whereText } from "./words";
@@ -148,13 +149,16 @@ function Waiting({ course, session }: { course: CourseDetail; session: SessionRo
 }
 
 function Accredited({ course }: { course: CourseDetail }) {
-  const { scorePercent, accreditedUntil, certificateId, certificateEnabled } = course;
+  const me = useMe();
+  const { scorePercent, accreditedUntil, certificateId, certificateEnabled, instructor } = course;
+  // La de quien da el curso la firmaría esa misma persona: la emite alguien más.
+  const missing = instructor?.id === me.id ? "Como tú impartes este curso, tu constancia la emite la administración." : "Si necesitas tu constancia, pídesela a tu supervisor.";
   return (
     <Callout tone="ok" title="Ya acreditaste este curso" action={certificateId ? null : <Review course={course} />}>
       {[
         scorePercent === null ? null : `Sacaste ${percentText(scorePercent)}.`,
         accreditedUntil ? `Vale hasta el ${dateLong(accreditedUntil)}.` : "Lo que acreditaste no caduca.",
-        certificateEnabled && !certificateId ? "Si necesitas tu constancia, pídesela a tu supervisor." : null
+        certificateEnabled && !certificateId ? missing : null
       ]
         .filter(Boolean)
         .join(" ")}

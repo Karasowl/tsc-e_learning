@@ -4,6 +4,7 @@
 import { ChartColumn, ClipboardList } from "lucide-react";
 import type { AdminDashboard } from "@/lib/contract";
 import { numberText, percentText, plural } from "@/lib/format";
+import { can, useMe } from "@/lib/session";
 import { Button, Card, Empty, LIGHT_FILL, LightPill, Meter, MonthsChart, Section, Soft } from "@/ui";
 import styles from "./dashboards.module.css";
 
@@ -25,6 +26,7 @@ export const Overview = ({ compliance, title, months }: { compliance: Totals; ti
 );
 
 function Overall({ of: { assigned, accredited, percent, light, people }, title }: { of: Totals; title: string }) {
+  const me = useMe();
   return assigned === 0 ? (
     <Empty icon={ClipboardList} title="Todavía no hay cursos asignados">
       En cuanto alguien tenga uno, aquí se ve cuántos se van acreditando.
@@ -41,9 +43,11 @@ function Overall({ of: { assigned, accredited, percent, light, people }, title }
         <p>{accreditedText(accredited, assigned)}</p>
         <div className={styles.facts}>
           <Soft>{plural(people, "persona con cursos", "personas con cursos")}</Soft>
-          <Button variant="quiet" size="sm" href="/gestion/reportes">
-            Ver el reporte
-          </Button>
+          {can(me, "PEOPLE_VIEW") ? (
+            <Button variant="quiet" size="sm" href="/gestion/reportes">
+              Ver el reporte
+            </Button>
+          ) : null}
         </div>
       </div>
     </Card>

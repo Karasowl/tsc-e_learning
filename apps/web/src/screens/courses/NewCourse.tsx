@@ -8,6 +8,7 @@ import type { CourseCreateInput, CourseEditor, CourseKind, ServiceRef, ServiceRo
 import { fill, refresh, useAction, useApi } from "@/lib/data";
 import { useDirtyGuard, useForm } from "@/lib/form";
 import { navigate, useQuery } from "@/lib/router";
+import { useMe } from "@/lib/session";
 import {
   Bones,
   Button,
@@ -26,7 +27,7 @@ import {
   TextField,
   type ChoiceOption
 } from "@/ui";
-import { AUDIENCE, coursePath, TITLE_MAX } from "./course-words";
+import { audienceOptions, coursePath, TITLE_MAX } from "./course-words";
 import { ServiceLineField } from "./ServiceLineField";
 import styles from "./new-course.module.css";
 
@@ -84,6 +85,7 @@ function toInput({ kind, title, excerpt, audience, serviceLine, service }: Draft
 }
 
 function Wizard({ kind: asked, service, services }: { kind: CourseKind | null; service: ServiceRef | null; services: ServiceRow[] }) {
+  const me = useMe();
   const form = useForm<Draft>({ kind: asked, title: "", excerpt: "", audience: "SELECTED", serviceLine: "", service });
   const { values, set } = form;
   const [step, setStep] = useState(asked ? 2 : 1);
@@ -205,7 +207,7 @@ function Wizard({ kind: asked, service, services }: { kind: CourseKind | null; s
                   hideLabel
                   value={values.audience}
                   onChange={(audience) => set({ audience })}
-                  options={Object.values(AUDIENCE)}
+                  options={audienceOptions(me)}
                   error={create.fields.audience}
                 />
                 <ServiceLineField error={create.fields.serviceLine} {...form.field("serviceLine")} />

@@ -22,10 +22,12 @@ import type {
   AssignResult,
   CourseEditor,
   LessonEditor,
+  Permission,
   PersonCreated,
   PersonInput,
   QuizEditor,
   QuizInput,
+  Role,
   ServiceDetail,
   Session
 } from "../apps/api/src/contract";
@@ -121,6 +123,23 @@ export class Api {
       await this.as("admin").post<AssignResult>("/assignments", { courseIds, userIds: [person.id] });
     }
     return { id: person.id, name: person.name, identifier: person.email ?? person.phone ?? person.employeeCode ?? "", session };
+  }
+
+  /** Entra otra vez con su contraseña. Hace falta cuando algo le cerró la sesión. */
+  async enterAgain(person: NewPerson): Promise<void> {
+    person.session = await this.send<Session>("POST", "/auth/login", { identifier: person.identifier, password: PASSWORD }, null);
+  }
+
+  /** Le da otro cargo, otros permisos o las dos cosas. Como eso cierra su sesión, entra otra vez. */
+  async appoint(person: NewPerson, { roles, permissions }: { roles?: Role[]; permissions?: Permission[] }): Promise<void> {
+    const top = this.as("super");
+    if (roles) {
+      await top.put(`/people/${person.id}/roles`, { roles });
+    }
+    if (permissions) {
+      await top.put(`/staff/${person.id}/permissions`, { permissions });
+    }
+    await this.enterAgain(person);
   }
 
   /**

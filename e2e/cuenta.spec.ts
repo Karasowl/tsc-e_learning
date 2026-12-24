@@ -133,6 +133,27 @@ test("cambia su contraseña: aquí sigue dentro y en los demás equipos se cierr
   await elsewhere.close();
 });
 
+test("para cambiar el celular con el que entra hay que saber su contraseña", async ({ api, enter }) => {
+  const guard = await api.newPerson();
+  const phone = `722${tag()}${tag().slice(0, 2)}`;
+  const page = await enter(guard, "/perfil");
+  await page.getByRole("button", { name: /^Celular/ }).click();
+  const change = page.getByRole("dialog", { name: "Tu celular" });
+  await change.getByLabel("Celular").fill(phone);
+  await change.getByLabel("Tu contraseña actual").fill("no-es-la-suya");
+  await change.getByRole("button", { name: "Guardar" }).click();
+  await expect(change.getByText("Esa no es tu contraseña actual.")).toBeVisible();
+  expect((await api.as(guard).get<Me>("/me")).phone).toBeNull();
+
+  await change.getByLabel("Tu contraseña actual").fill(PASSWORD);
+  await change.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Celular guardado. Ya puedes entrar con él.")).toBeVisible();
+  // Sigue dentro, y de aquí en adelante también entra con él.
+  await page.reload();
+  await expect(title(page)).toHaveText("Mi perfil");
+  await api.enterAgain({ ...guard, identifier: phone });
+});
+
 test("quien da capacitación escribe su presentación y la cambia", async ({ api, enter }) => {
   const teacher = await api.newPerson({ roles: ["TEACHER"] });
   const page = await enter(teacher, "/perfil");

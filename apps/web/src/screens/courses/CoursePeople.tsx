@@ -55,9 +55,11 @@ export function CoursePeople({ course, onAssign }: { course: CourseEditor; /** N
               <Stack gap={2}>
                 <Row between>
                   <Soft>{plural(page.total, ...NOUN)}</Soft>
-                  <DownloadButton size="sm" variant="quiet" path="/reports/training/export.xlsx" query={{ courseId: course.id, search, status }}>
-                    Descargar en Excel
-                  </DownloadButton>
+                  {can(me, "PEOPLE_VIEW") ? (
+                    <DownloadButton size="sm" variant="quiet" path="/reports/training/export.xlsx" query={{ courseId: course.id, search, status }}>
+                      Descargar en Excel
+                    </DownloadButton>
+                  ) : null}
                 </Row>
                 <AssignmentsTable label={`Personas que toman ${course.title}`} rows={page.items} hide={["course"]} {...(manages ? { menu } : {})} />
               </Stack>

@@ -4,12 +4,12 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import type { CourseEditor, PersonOption } from "@/lib/contract";
 import { useAction } from "@/lib/data";
-import { can, useMe } from "@/lib/session";
+import { can, isAdmin, useMe } from "@/lib/session";
 import { Button, Callout, Card, Dialog, PeoplePicker, PersonLine, Problem, Row, Section, Soft, Stack, toast } from "@/ui";
 import { PART } from "./CourseChecklist";
 import type { CourseEditing } from "./course-editing";
 
-/** Quién da el curso. Lo cambia quien administra todos los cursos. */
+/** Quién da el curso. Lo cambia quien es administrador y ve todos los cursos. */
 export function CourseTeacher({ editing }: { editing: CourseEditing }) {
   const me = useMe();
   const [choosing, setChoosing] = useState(false);
@@ -19,7 +19,7 @@ export function CourseTeacher({ editing }: { editing: CourseEditing }) {
       <Card>
         <Row between>
           {teacher ? <PersonLine person={teacher} /> : <Soft>Todavía no tiene.</Soft>}
-          {can(me, "COURSES_ALL") ? (
+          {isAdmin(me) && can(me, "COURSES_ALL") ? (
             <Button size="sm" onClick={() => setChoosing(true)}>
               {teacher ? "Cambiar instructor" : "Escoger instructor"}
             </Button>

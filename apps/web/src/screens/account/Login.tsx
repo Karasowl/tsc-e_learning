@@ -141,7 +141,7 @@ export default function Login() {
 function Ended({ why }: { why: SessionState["ended"] }) {
   if (why === "expired") {
     return (
-      <Callout title="Tu sesión se cerró">Pasó mucho tiempo o cambió tu contraseña. Entra otra vez y sigues donde te quedaste.</Callout>
+      <Callout title="Tu sesión se cerró">Pasó mucho tiempo, cambió tu contraseña o te dieron permisos nuevos. Entra otra vez y sigues donde te quedaste.</Callout>
     );
   }
   if (why === "idle") {

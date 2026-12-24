@@ -4,14 +4,14 @@
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import { api } from "@/lib/api";
-import type { Permission, PermissionCatalog, PersonOption, StaffRow } from "@/lib/contract";
+import type { AccessClosed, Permission, PermissionCatalog, PersonFile, PersonOption, StaffRow } from "@/lib/contract";
 import { useAction, useApi } from "@/lib/data";
 import { firstName } from "@/lib/format";
 import { can, isSuperAdmin, useMe } from "@/lib/session";
 import { useAccessLink } from "@/parts/access";
 import { Button, Callout, Choice, Dialog, Loaded, PeoplePicker, Problem, Stack, toast } from "@/ui";
 import { PersonForm } from "../PersonForm";
-import { PowerList, refreshStaff, saveRoles } from "../role-change";
+import { EntryNote, PowerList, refreshStaff, saveRoles } from "../role-change";
 import { sameSet, usualFor, type StaffRole } from "./words";
 
 const TEXT: Record<StaffRole, { name: string; list: string }> = {
@@ -40,9 +40,10 @@ export function useNewStaff(role: StaffRole, onNamed: (id: string) => void) {
         <NewStaffDialog
           role={role}
           onClose={() => setOpen(false)}
-          onNamed={(person) => {
+          onNamed={(person, closed) => {
             setOpen(false);
             done(person);
+            void access.renew(person, closed);
           }}
           onNew={(start) => {
             setOpen(false);
@@ -71,7 +72,7 @@ export function useNewStaff(role: StaffRole, onNamed: (id: string) => void) {
 type DialogProps = {
   role: StaffRole;
   onClose: () => void;
-  onNamed: (person: PersonOption) => void;
+  onNamed: (person: PersonOption, closed: AccessClosed) => void;
   onNew: (start: Start) => void;
 };
 
@@ -85,6 +86,7 @@ function NewStaffDialog({ role, onClose, onNamed, onNew }: DialogProps) {
   const [missing, setMissing] = useState(false);
 
   const current = (id: string) => staff.data?.find((row) => row.id === id) ?? { roles: ["STUDENT" as const], permissions: [] };
+  const file = useApi<PersonFile>(person && person !== "NEW" && can(me, "PEOPLE_VIEW") ? `/people/${person.id}` : null);
   const preset = catalog.data?.presets.find((option) => option.key === presetKey);
   // Nadie da lo que no tiene, y a quien ya podía hacer algo no se le quita.
   const already: Permission[] = person && person !== "NEW" ? current(person.id).permissions : [];
@@ -95,13 +97,13 @@ function NewStaffDialog({ role, onClose, onNamed, onNew }: DialogProps) {
     async (who: PersonOption, { items }: PermissionCatalog) => {
       const before = current(who.id).roles;
       const roles = [...new Set([...before, role])];
-      await saveRoles({ ...who, roles: before }, roles);
-      if (!sameSet(keys, usualFor(items, roles))) {
-        await api.put<StaffRow>(`/staff/${who.id}/permissions`, { permissions: keys });
-      }
-      return who;
+      const named = await saveRoles(who, roles);
+      const adjusted = sameSet(keys, usualFor(items, roles))
+        ? null
+        : await api.put<StaffRow & AccessClosed>(`/staff/${who.id}/permissions`, { permissions: keys });
+      onNamed(who, { needsLink: named.needsLink || Boolean(adjusted?.needsLink) });
     },
-    { inline: true, onDone: onNamed }
+    { inline: true }
   );
   const submit = () => {
     if (!person || !preset || !catalog.data) {
@@ -156,6 +158,7 @@ function NewStaffDialog({ role, onClose, onNamed, onNew }: DialogProps) {
                   blocked={({ id }) => (everyone.some((row) => row.id === id && row.roles.includes(role)) ? `Ya está en ${list}` : null)}
                   error={missing && !person ? "Escoge a la persona." : undefined}
                 />
+                {file.data ? <EntryNote of={file.data.person} /> : null}
                 {person || !can(me, "PEOPLE_MANAGE") ? null : (
                   <Button size="sm" icon={UserPlus} onClick={() => setPerson("NEW")}>
                     Todavía no tiene cuenta

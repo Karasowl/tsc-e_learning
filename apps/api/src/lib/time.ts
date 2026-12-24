@@ -95,6 +95,13 @@ const dateTime = new Intl.DateTimeFormat("es-MX", {
   hour12: true
 });
 
+const clock = new Intl.DateTimeFormat("es-MX", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true });
+
+/** "a las 9:30 a.m.", "a la 1:00 p.m." */
+export function atTime(date: Date): string {
+  return `${localParts(date).hour % 12 === 1 ? "a la" : "a las"} ${clock.format(date)}`;
+}
+
 /** "23 de diciembre de 2026" */
 export function formatLongDate(date: Date): string {
   return longDate.format(date);

@@ -11,20 +11,23 @@ import { useAccessLink } from "@/parts/access";
 import { confirmAction, toast, type MenuItem } from "@/ui";
 import { useAccountStatus } from "../account-status";
 import { useRoleChange } from "../role-change";
-import { isSuper } from "./words";
+import { isSuper, roleOf } from "./words";
 
 export function useStaffActions(person: StaffRow, back: string) {
   const me = useMe();
   const access = useAccessLink();
   const account = useAccountStatus(person);
-  const roles = useRoleChange();
+  const roles = useRoleChange(access);
   const sessions = useAction(() => api.post<Ok>(`/staff/${person.id}/close-sessions`), {
     ok: `Se cerró la sesión de ${person.name} en todos sus aparatos.`
   });
 
   const top = isSuperAdmin(me);
   const mine = person.id === me.id;
-  const manageable = !mine && (top || person.grantable.length > 0);
+  /** Sus datos, su acceso y su cuenta. */
+  const manageable = person.manageable && can(me, "PEOPLE_MANAGE");
+  /** El papel de quien administra solo lo cambia la superadministración. */
+  const demotable = !mine && (top || roleOf(person) === "TEACHER");
   const suspended = person.status === "DISABLED";
   const teaches = person.roles.includes("TEACHER");
   const administers = person.roles.includes("ADMIN");
@@ -54,7 +57,7 @@ export function useStaffActions(person: StaffRow, back: string) {
 
   const items: MenuItem[] = [
     can(me, "PEOPLE_VIEW") && { label: "Ver su expediente", icon: FileUser, href: `/gestion/personas/${person.id}` },
-    ...(manageable && !suspended && can(me, "PEOPLE_MANAGE") ? (["line", ...access.menu(person)] satisfies MenuItem[]) : []),
+    ...(manageable && !suspended ? (["line", ...access.menu(person)] satisfies MenuItem[]) : []),
     ...(top && !mine && !suspended
       ? ([
           {
@@ -83,9 +86,9 @@ export function useStaffActions(person: StaffRow, back: string) {
             }
         ] satisfies MenuItem[])
       : []),
-    ...(manageable
+    ...(manageable || demotable ? (["line"] satisfies MenuItem[]) : []),
+    ...(demotable
       ? ([
-          "line",
           isSuper(person) && {
             label: "Quitar superadministración",
             icon: ShieldMinus,
@@ -105,19 +108,19 @@ export function useStaffActions(person: StaffRow, back: string) {
             icon: UserMinus,
             danger: true,
             onSelect: () => void take("TEACHER", `${person.name} ya no está en Instructores.`)
-          },
-          can(me, "PEOPLE_MANAGE") &&
-            (suspended
-              ? { label: "Reactivar cuenta", icon: RotateCcw, onSelect: () => void account.reactivate() }
-              : { label: "Suspender cuenta", hint: "Para quien ya no trabaja aquí", icon: UserX, danger: true, onSelect: () => void account.suspend() })
+          }
         ] satisfies MenuItem[])
-      : [])
+      : []),
+    manageable &&
+      (suspended
+        ? { label: "Reactivar cuenta", icon: RotateCcw, onSelect: () => void account.reactivate() }
+        : { label: "Suspender cuenta", hint: "Para quien ya no trabaja aquí", icon: UserX, danger: true, onSelect: () => void account.suspend() })
   ];
   return {
     items: items.filter(Boolean),
-    dialog: access.dialog,
-    reactivate: manageable && suspended && can(me, "PEOPLE_MANAGE") ? account.reactivate : null,
-    sendAccess: manageable && person.status === "INVITED" && can(me, "PEOPLE_MANAGE") ? () => void access.open(person) : null,
+    access,
+    reactivate: manageable && suspended ? account.reactivate : null,
+    sendAccess: manageable && person.status === "INVITED" ? () => void access.open(person) : null,
     busy: account.busy || access.busy || sessions.busy || roles.busy
   };
 }

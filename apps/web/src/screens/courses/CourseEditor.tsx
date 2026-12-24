@@ -6,7 +6,7 @@ import type { CourseEditor as Course } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { useMedia } from "@/lib/hooks";
 import { useParams, useQuery, useTitle } from "@/lib/router";
-import { can, useMe } from "@/lib/session";
+import { can, seesProgress, useMe } from "@/lib/session";
 import { AssignDialog } from "@/parts/assignments";
 import { KIND_LABEL } from "@/parts/course";
 import { BackLink, CoursePill, Loaded, Page, PageHeader, Split, Stack, Tabs } from "@/ui";
@@ -74,7 +74,7 @@ function Editor({ course, set, reload }: { course: Course; set: (course: Course)
   const tabs = [
     { key: "estructura", label: "Estructura" },
     { key: "reglas", label: "Reglas" },
-    { key: "personas", label: "Personas", count: course.people || undefined },
+    ...(seesProgress(me) ? [{ key: "personas", label: "Personas", count: course.people || undefined }] : []),
     { key: "resultados", label: "Resultados" },
     { key: "previa", label: "Vista previa" },
     ...(can(me, "ANNOUNCEMENTS_PUBLISH") ? [{ key: "anuncios", label: "Anuncios" }] : []),

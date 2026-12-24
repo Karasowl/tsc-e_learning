@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addLocalMonths,
+  atTime,
   daysUntil,
   endOfLocalDay,
   formatLongDate,
@@ -47,6 +48,11 @@ test("de noche el aviso se guarda para la mañana", () => {
   assert.equal(nextPushTime(dawn, quiet).toISOString(), fromLocal(2026, 12, 24, 7).toISOString());
   assert.equal(nextPushTime(noon, quiet).toISOString(), noon.toISOString());
   assert.equal(isQuietHour(night, { ...quiet, enabled: false }), false);
+});
+
+test("la hora va con a.m. o p.m., y la una se dice en singular", () => {
+  assert.equal(atTime(fromLocal(2026, 12, 23, 9, 30)), "a las 9:30 a.m.");
+  assert.equal(atTime(fromLocal(2026, 12, 23, 13)), "a la 1:00 p.m.");
 });
 
 test("la fecha larga sale en español y en hora de México", () => {

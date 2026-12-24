@@ -144,8 +144,7 @@ test("el supervisor lleva a su gente, pero no edita el servicio ni entra a clien
   const course = await api.newCourse({ lessons: 1 });
   const boss = await api.newPerson({ name: `Amparo Supervisa ${tag()}` });
   const guard = await api.newPerson({ name: `Hilario Releva ${tag()}` });
-  await api.as("super").put(`/people/${boss.id}/roles`, { roles: ["STUDENT", "TEACHER"] });
-  await api.as("super").put(`/staff/${boss.id}/permissions`, { permissions: ["ASSIGNMENTS_MANAGE", "TRAINING_RELEASE", "PEOPLE_VIEW"] });
+  await api.appoint(boss, { roles: ["STUDENT", "TEACHER"], permissions: ["ASSIGNMENTS_MANAGE", "TRAINING_RELEASE", "PEOPLE_VIEW"] });
   const service = await api.newService({ managerIds: [boss.id], courseIds: [course.id], userIds: [guard.id] });
 
   const page = await enter(boss, "/gestion/servicios");

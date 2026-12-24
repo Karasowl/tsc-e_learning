@@ -2,7 +2,7 @@
 
 /** Alguien del personal: qué puede hacer y, si capacita, cómo lo evalúan. */
 import { MailWarning, UserX } from "lucide-react";
-import type { PermissionCatalog, StaffRow } from "@/lib/contract";
+import type { AccessClosed, PermissionCatalog, StaffRow } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { firstName, phoneText, plural } from "@/lib/format";
 import { useQuery, useTitle } from "@/lib/router";
@@ -34,12 +34,16 @@ function Detail({ person, catalog, back, onSaved }: { person: StaffRow; catalog:
   useTitle(person.name);
   const teaches = person.roles.includes("TEACHER");
   const roles = person.roles.filter((role) => role !== "STUDENT").map((role) => ROLE_LABEL[role]);
+  const onPermissions = (saved: StaffRow & AccessClosed) => {
+    onSaved(saved);
+    void actions.access.renew(saved, saved);
+  };
   const body = (
     <Split width={300} sticky side={<Data person={person} />}>
       {teaches && query.vista === "evaluacion" ? (
         <SurveyResults instructorId={person.id} />
       ) : (
-        <Permissions key={person.roles.join()} person={person} catalog={catalog} onSaved={onSaved} />
+        <Permissions key={person.roles.join()} person={person} catalog={catalog} onSaved={onPermissions} />
       )}
     </Split>
   );
@@ -56,7 +60,7 @@ function Detail({ person, catalog, back, onSaved }: { person: StaffRow; catalog:
         lead={[roles.join(" e "), person.jobTitle].filter(Boolean).join(" · ")}
         actions={actions.items.length > 0 ? <Menu boxed label={`Más acciones para ${person.name}`} items={actions.items} /> : null}
       />
-      {actions.dialog}
+      {actions.access.dialog}
       <AccountNotice person={person} onAccess={actions.sendAccess} onReactivate={actions.reactivate} busy={actions.busy} />
       {teaches ? (
         <Tabs

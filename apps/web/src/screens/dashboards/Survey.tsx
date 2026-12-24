@@ -20,7 +20,7 @@ export const Survey = ({ of }: { of: InstructorDashboard["survey"] }) => (
               <strong>{ratingText(of.average)}</strong>
               <Soft>{plural(of.responses, "respuesta", "respuestas")}</Soft>
             </p>
-            <Soft small>Tu gente contesta al terminar su examen. Nadie ve quién dijo qué.</Soft>
+            <Soft small>Tu gente contesta al terminar su examen. Las respuestas se suman por grupos, para que no se adivine quién dijo qué.</Soft>
           </div>
           <Answers />
         </Stack>

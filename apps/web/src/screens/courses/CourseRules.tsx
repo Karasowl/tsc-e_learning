@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { CourseEditor } from "@/lib/contract";
 import { useAction } from "@/lib/data";
 import { listText, plural } from "@/lib/format";
+import { can, useMe } from "@/lib/session";
 import { Card, Choice, confirmAction, Facts, NumberField, Section, Stack, Switch } from "@/ui";
 import { CourseAudience } from "./CourseAudience";
 import { CoursePrerequisites } from "./CoursePrerequisites";
@@ -16,8 +17,11 @@ export function CourseRules({ editing }: { editing: CourseEditing }) {
 }
 
 function RulesForm({ editing }: { editing: CourseEditing }) {
+  const me = useMe();
   const { form } = editing;
   const { values, set, field } = form;
+  // Nadie apaga su propia evaluación.
+  const judged = editing.course.teacher?.id === me.id && !can(me, "INSTRUCTORS_MANAGE");
   return (
     <Stack gap={8}>
       <CourseAudience editing={editing} />
@@ -59,8 +63,11 @@ function RulesForm({ editing }: { editing: CourseEditing }) {
           </Stack>
         </Card>
       </Section>
-      <Section title="Encuesta al terminar" lead="Le pregunta cómo estuvo el curso y quien lo dio. Nadie ve quién contestó.">
-        <Choice label="Encuesta al terminar" hideLabel options={SURVEY} columns={3} {...field("surveyMode")} />
+      <Section
+        title="Encuesta al terminar"
+        lead={`Le pregunta cómo estuvo el curso y quien lo dio. Nadie ve quién contestó.${judged ? " Como tú lo impartes, esto lo decide la administración." : ""}`}
+      >
+        <Choice label="Encuesta al terminar" hideLabel options={SURVEY} columns={3} disabled={judged} {...field("surveyMode")} />
       </Section>
     </Stack>
   );

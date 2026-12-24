@@ -8,7 +8,7 @@ import { badRequest, conflict, forbidden } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { assertCanGive, serviceScope } from "./scope.js";
 import { listText, plural } from "./text.js";
-import { formatShortDate, localParts } from "./time.js";
+import { atTime, formatShortDate } from "./time.js";
 import {
   assertNotCancelled,
   assertNotListed,
@@ -113,11 +113,8 @@ const FIELDS = [
   ["notes", "Notas"]
 ] as const;
 
-/** "23 dic 2026 a las 9:30" */
-function moment(date: Date): string {
-  const { hour, minute } = localParts(date);
-  return `${formatShortDate(date)} a las ${hour}:${String(minute).padStart(2, "0")}`;
-}
+/** "23 dic 2026 a las 9:30 a.m." */
+const moment = (date: Date) => `${formatShortDate(date)} ${atTime(date)}`;
 
 const values = (session: SessionData) => ({
   title: session.title,

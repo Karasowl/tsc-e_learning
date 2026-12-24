@@ -7,7 +7,7 @@ import { getPrisma } from "@tsc-capacita/db";
 import type { PersonRef, SurveyQuestion, SurveySummary } from "../contract.js";
 import { groupBy } from "./client-report-facts.js";
 import { getSettings } from "./settings.js";
-import { countable } from "./survey-results.js";
+import { countable, starAverage } from "./survey-results.js";
 import { localDayKey } from "./time.js";
 import { topicPercent } from "./topics.js";
 import { personRef, personSelect } from "./views.js";
@@ -60,7 +60,7 @@ function summarize(instructor: PersonRef, responses: Answered[], questions: Ques
     }))
     .filter((response) => response.values.length > 0);
   /** Promedio de unas respuestas, o nada si son pocas. */
-  const averageOf = (list: typeof rated) => (list.length < minimum ? null : average(list.flatMap((response) => response.values)));
+  const averageOf = (list: typeof rated) => (list.length < minimum ? null : starAverage(list.flatMap((response) => response.values)));
   return {
     instructor,
     responses: responses.length,
@@ -76,8 +76,6 @@ function summarize(instructor: PersonRef, responses: Answered[], questions: Ques
   };
 }
 
-const average = (values: number[]) => Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
-
 /** Nada si a nadie le tocó esa pregunta. Como van rotando, cada una junta sus respuestas por separado. */
 function questionResult(question: Question, responses: Answered[], minimum: number): SurveySummary["questions"] {
   const answers = responses.flatMap((response) => response.answers.filter((answer) => answer.questionId === question.id));
@@ -89,7 +87,7 @@ function questionResult(question: Question, responses: Answered[], minimum: numb
   return [
     {
       ...question,
-      average: question.kind === "RATING" && enough ? average(values) : null,
+      average: question.kind === "RATING" && enough ? starAverage(values) : null,
       yesPercent: question.kind === "YES_NO" && enough ? topicPercent(values.filter((value) => value === 1).length, values.length) : null,
       // Por orden alfabético: así no se sabe cuál llegó primero ni cuál es de hoy.
       comments: answers

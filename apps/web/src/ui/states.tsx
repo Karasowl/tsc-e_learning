@@ -87,7 +87,8 @@ export function Empty({
   title,
   children,
   action,
-  bare
+  bare,
+  page
 }: {
   icon?: LucideIcon;
   title: string;
@@ -95,11 +96,14 @@ export function Empty({
   action?: ReactNode;
   /** Sin marco: ya va dentro de una tarjeta. */
   bare?: boolean;
+  /** Es todo lo que hay en la página: lleva el título principal. */
+  page?: boolean;
 }) {
+  const Title = page ? "h1" : "strong";
   return (
     <div className={cx(styles.empty, bare && styles.bare)}>
       {Icon ? <Icon aria-hidden /> : null}
-      <strong>{title}</strong>
+      <Title>{title}</Title>
       {children ? <p>{children}</p> : null}
       {action ? <div className={styles.action}>{action}</div> : null}
     </div>

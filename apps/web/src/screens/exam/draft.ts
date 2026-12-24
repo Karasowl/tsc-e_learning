@@ -5,11 +5,11 @@
  * donde iba después de recargar, de apagar el teléfono o de que se venza la sesión.
  *
  * Va en dos partes: las preguntas pesan y se escriben una vez, el avance se escribe con cada
- * respuesta. No se borra al salir de la cuenta, porque puede traer respuestas que todavía no
- * llegan a TSC. Lleva el nombre de su dueño, y a nadie más se le enseña.
+ * respuesta. Lleva el nombre de su dueño y a nadie más se le enseña. Si trae respuestas que no han
+ * llegado a TSC, espera ahí a que regrese (cuándo se quita: lib/pending-exam).
  */
 import type { ExamAnswer, ExamAttempt } from "@/lib/contract";
-import { EXAM_KEY } from "@/lib/pending-exam";
+import { EXAM_KEY, isUnsent, PROGRESS_KEY } from "@/lib/pending-exam";
 import { isAnswered } from "@/parts/question";
 
 /** Una respuesta, cuándo se dio y si ya llegó a TSC. */
@@ -35,11 +35,10 @@ export type Progress = {
 };
 export type Draft = { userId: string; paper: ExamAttempt; progress: Progress };
 
-const PROGRESS = "tsc_avance_";
 const LATE = "tsc_tarde_";
 const OLD_MS = 30 * 86_400_000;
 
-export const progressKey = (attemptId: string) => PROGRESS + attemptId;
+export const progressKey = (attemptId: string) => PROGRESS_KEY + attemptId;
 
 /** Hay teléfonos sin espacio y navegadores que no dejan guardar: el examen sigue igual, con señal. */
 function attempt<T>(work: () => T): T | null {
@@ -108,10 +107,7 @@ export const findDraft = (userId: string, quizId: string): Draft | null =>
     .sort((a, b) => b.paper.startedAt.localeCompare(a.paper.startedAt))[0] ?? null;
 
 /** Los de esa persona con algo que todavía no llega a TSC. */
-export const unsentDrafts = (userId: string): Draft[] =>
-  allDrafts().filter(
-    (draft) => draft.userId === userId && (draft.progress.handedIn || Object.values(draft.progress.answers).some((kept) => !kept.sent))
-  );
+export const unsentDrafts = (userId: string): Draft[] => allDrafts().filter((draft) => draft.userId === userId && isUnsent(draft.progress));
 
 function allDrafts(): Draft[] {
   const keys = attempt(() => Object.keys(localStorage)) ?? [];

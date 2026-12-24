@@ -273,10 +273,7 @@ test("quien supervisa ve solo a su gente y no le salen los cambios que no puede 
     await api.newPerson({ name: `Efraín Ajeno ${letters()}` })
   ];
   const { presets } = await api.as("super").get<PermissionCatalog>("/permissions");
-  await api.as("super").put(`/people/${boss.id}/roles`, { roles: ["TEACHER"] });
-  await api.as("super").put(`/staff/${boss.id}/permissions`, {
-    permissions: presets.find((preset) => preset.label === "Supervisor de servicio")!.permissions
-  });
+  await api.appoint(boss, { roles: ["TEACHER"], permissions: presets.find((preset) => preset.label === "Supervisor de servicio")!.permissions });
   await api.newService({ userIds: [mine.id], managerIds: [boss.id] });
 
   const page = await enterAside(browser, boss, "/gestion/personas");

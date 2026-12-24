@@ -8,7 +8,7 @@ import { useApi, warm } from "@/lib/data";
 import { useNow } from "@/lib/hooks";
 import { sessionPath } from "@/lib/roll-call";
 import { useParams, useTitle } from "@/lib/router";
-import { useMe } from "@/lib/session";
+import { seesProgress, useMe } from "@/lib/session";
 import { placeText } from "@/parts/rows";
 import { Button, Callout, cx, Loaded, Page, PageHeader, Pill, SessionPill, Stack } from "@/ui";
 import { closerOf, useAttendance } from "./attendance";
@@ -129,7 +129,8 @@ function Body({ session }: { session: SessionDetail }) {
 /** Qué toca hacer, o en qué quedó. */
 function Notice({ session, moment, fixing, onFix }: { session: SessionDetail; moment: SessionMoment; fixing: boolean; onFix: () => void }) {
   const { startsAt, canManage, course, service, instructor, people, attended } = session;
-  const closer = closerOf(session, useMe());
+  const me = useMe();
+  const closer = closerOf(session, me);
   const day = onDay(startsAt);
   const filters = new URLSearchParams({ ...(course ? { courseId: course.id } : {}), ...(service ? { serviceId: service.id } : {}) });
   switch (moment) {
@@ -178,7 +179,7 @@ function Notice({ session, moment, fixing, onFix }: { session: SessionDetail; mo
           title={`${attended === 1 ? "Asistió" : "Asistieron"} ${attended} de ${people}`}
           action={
             <>
-              {course && attended > 0 ? (
+              {course && attended > 0 && seesProgress(me) ? (
                 <Button size="sm" icon={UsersRound} href={`/gestion/asignaciones?${filters}`}>
                   Ver cómo van en el curso
                 </Button>

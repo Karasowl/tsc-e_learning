@@ -8,21 +8,26 @@
  *   <Button icon={KeyRound} onClick={() => access.open(person)}>Enlace de acceso</Button>
  *   {access.dialog}
  *
- * Al dar de alta la API ya lo regresa: `access.show(created.access, person.name)`.
+ * Al dar de alta la API ya lo regresa: `access.show(created.access, person.name)`. Al darle un
+ * cargo o más permisos lo de antes deja de servir: `access.renew(person, saved)`.
  */
 import { useState, type ReactNode } from "react";
 import { Copy, KeyRound, MailCheck, MessageCircle } from "lucide-react";
 import { api } from "@/lib/api";
-import type { AccessLink, PersonRef } from "@/lib/contract";
+import type { AccessClosed, AccessLink, PersonRef } from "@/lib/contract";
 import { copyText } from "@/lib/copy";
 import { useAction } from "@/lib/data";
 import { dateTime, firstName } from "@/lib/format";
-import { Button, Callout, confirmAction, Dialog, Qr, Stack, type MenuItem } from "@/ui";
+import { can, useMe } from "@/lib/session";
+import { Button, Callout, confirmAction, Dialog, Qr, Stack, toast, type MenuItem } from "@/ui";
 import styles from "./access.module.css";
 
 type Who = Pick<PersonRef, "id" | "name">;
 
+export type Access = ReturnType<typeof useAccessLink>;
+
 export function useAccessLink() {
+  const me = useMe();
   const [shown, setShown] = useState<{ access: AccessLink; name: string } | null>(null);
   const [password, setPassword] = useState<{ password: string; name: string } | null>(null);
   const link = useAction((person: Who) => api.post<AccessLink>(`/people/${person.id}/access-link`), {});
@@ -45,6 +50,14 @@ export function useAccessLink() {
       setPassword({ password: made.password, name: person.name });
     }
   };
+  /** Si se quedó sin con qué entrar, aquí mismo sale su enlace nuevo. */
+  const renew = async (person: Who, { needsLink }: AccessClosed) => {
+    if (needsLink && can(me, "PEOPLE_MANAGE")) {
+      await open(person);
+    } else if (needsLink) {
+      toast.info(`${firstName(person.name)} necesita un enlace nuevo para entrar. Pídelo a quien da de alta a los colaboradores.`);
+    }
+  };
   /** Las dos opciones, para el menú de una persona. */
   const menu = (person: Who): MenuItem[] => [
     { label: "Enlace para entrar", hint: "Por WhatsApp, copiado o con código QR", icon: MessageCircle, onSelect: () => void open(person) },
@@ -60,6 +73,7 @@ export function useAccessLink() {
     open,
     openPassword,
     show: (access: AccessLink, name: string) => setShown({ access, name }),
+    renew,
     menu,
     busy: link.busy || temporary.busy,
     dialog

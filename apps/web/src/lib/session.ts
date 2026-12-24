@@ -4,14 +4,16 @@
  * La sesión de quien entró: se guarda en el teléfono, se comparte entre pestañas y se
  * renueva sola con el uso.
  *
- * En un teléfono compartido vive solo mientras la app está abierta (sessionStorage) y dura
- * un turno. En el propio, se queda guardada.
+ * En un teléfono compartido vive solo mientras la app está abierta (sessionStorage), dura
+ * un turno y se cierra si nadie lo usa. En el propio, se queda guardada.
  */
 import { useSyncExternalStore } from "react";
 import type { Me, Permission, Role, Session } from "./contract";
 
 const TOKEN = "tsc_token";
 const USER = "tsc_user";
+const UNTIL = "tsc_hasta";
+const MINUTE = 60_000;
 
 export type SessionState = {
   /** starting: aún no se sabe. checking: hay sesión guardada y falta confirmar quién es. */
@@ -28,8 +30,10 @@ const STARTING: SessionState = { status: "starting", me: null, ended: null, conf
 let state: SessionState = STARTING;
 let token: string | null = null;
 let shared = false;
+let turn = 0;
+let awakeUntil = 0;
 const listeners = new Set<() => void>();
-const onEnd = new Set<() => void>();
+const onEnd = new Set<(wasShared: boolean) => void>();
 
 function set(next: SessionState) {
   state = next;
@@ -45,8 +49,8 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Lo que haya que limpiar cuando alguien sale (datos guardados, pendientes por mandar). */
-export function onSessionEnd(clean: () => void) {
+/** Lo que haya que limpiar cuando alguien sale (datos guardados, exámenes). */
+export function onSessionEnd(clean: (wasShared: boolean) => void) {
   onEnd.add(clean);
   return () => {
     onEnd.delete(clean);
@@ -56,6 +60,8 @@ export function onSessionEnd(clean: () => void) {
 export const currentToken = () => token;
 export const currentUserId = () => state.me?.id ?? null;
 export const isSharedPhone = () => shared;
+/** Cambia cada vez que entra o sale alguien. Lo que se pidió en otro turno ya no es de quien está aquí. */
+export const sessionTurn = () => turn;
 export const sessionState = () => state;
 
 export function useSessionState(): SessionState {
@@ -78,6 +84,8 @@ export const isStaff = (me: Me) => isAdmin(me) || hasRole(me, "TEACHER");
 /** Con cualquiera de esos permisos. El superadministrador los tiene todos. */
 export const can = (me: Me, ...permissions: Permission[]) =>
   isSuperAdmin(me) || permissions.some((permission) => me.permissions.includes(permission));
+/** Cómo va cada quien en sus cursos lo ve quien consulta expedientes y quien asigna o refuerza. */
+export const seesProgress = (me: Me) => can(me, "PEOPLE_VIEW", "ASSIGNMENTS_MANAGE", "TRAINING_RELEASE");
 
 // ---------------------------------------------------------------------------
 // Guardar y leer
@@ -118,14 +126,36 @@ function store() {
   });
 }
 
+/**
+ * Alguien está usando el teléfono compartido. Sin nadie que lo toque, la sesión aguanta 20 minutos,
+ * y una hora con una clase o un examen enfrente. La hora queda guardada: también cuenta si se
+ * recarga la página o si el teléfono se quedó dormido.
+ */
+export function stayAwake(busy: boolean) {
+  awakeUntil = Date.now() + (busy ? 60 : 20) * MINUTE;
+  attempt(() => sessionStorage.setItem(UNTIL, String(awakeUntil)));
+}
+
+/** Nadie usó el teléfono compartido en todo ese rato. */
+export const isAbandoned = () => shared && Date.now() > awakeUntil;
+
 /** Al abrir la app: recupera la sesión guardada. */
 export function startSession() {
   const read = () => {
+    const before = state.me?.id;
     const own = attempt(() => localStorage.getItem(TOKEN)) ?? null;
     const onlyHere = own ? null : attempt(() => sessionStorage.getItem(TOKEN)) ?? null;
     shared = Boolean(onlyHere);
     token = own ?? onlyHere;
+    awakeUntil = Number(attempt(() => sessionStorage.getItem(UNTIL)));
+    if (isAbandoned()) {
+      closeSession("idle");
+      return;
+    }
     const me = token ? readMe(attempt(() => (shared ? sessionStorage : localStorage).getItem(USER)) ?? null) : null;
+    if (me?.id !== before) {
+      turn += 1;
+    }
     set({ status: token ? (me ? "in" : "checking") : "out", me, ended: null, confirmed: false });
   };
   read();
@@ -142,6 +172,10 @@ export function startSession() {
 export function openSession(session: Session, options: { shared?: boolean } = {}) {
   shared = options.shared ?? false;
   token = session.token;
+  turn += 1;
+  if (shared) {
+    stayAwake(false);
+  }
   set({ status: "in", me: session.user, ended: null, confirmed: true });
   store();
 }
@@ -177,11 +211,14 @@ export function trustSaved() {
 }
 
 export function closeSession(reason: SessionState["ended"] = null) {
+  const wasShared = shared;
   token = null;
+  turn += 1;
   set({ status: "out", me: null, ended: reason, confirmed: false });
   store();
   shared = false;
+  attempt(() => sessionStorage.removeItem(UNTIL));
   for (const clean of onEnd) {
-    attempt(clean);
+    attempt(() => clean(wasShared));
   }
 }

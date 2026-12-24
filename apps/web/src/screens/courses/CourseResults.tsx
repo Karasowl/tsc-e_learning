@@ -5,6 +5,7 @@ import { ChartNoAxesColumn } from "lucide-react";
 import type { CourseEditor, QuizStats, TrainingReport, TrainingStatus } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { minutesText, numberText, percentText, plural } from "@/lib/format";
+import { can, useMe } from "@/lib/session";
 import { Button, Card, ComplianceMeter, Empty, IconTile, List, ListItem, Loaded, Section, Soft, Stack, Stat, Stats, Strong, TopicBars, TRAINING } from "@/ui";
 import { viewOf } from "../operations/assignment-views";
 import { CourseOpinions } from "./CourseOpinions";
@@ -14,28 +15,34 @@ import { coursePath, quizPath } from "./course-words";
 const STUCK: TrainingStatus[] = ["OVERDUE", "REINFORCEMENT", "WAITING_SESSION", "EXPIRED", "NOT_STARTED", "IN_PROGRESS"];
 
 export function CourseResults({ course }: { course: CourseEditor }) {
-  const report = useApi<TrainingReport>("/reports/training", { courseId: course.id, pageSize: 1 });
+  // Cómo va la gente es de quien puede ver expedientes. Los exámenes y las opiniones no dicen de quién son.
+  const people = can(useMe(), "PEOPLE_VIEW");
+  const report = useApi<TrainingReport>(people ? "/reports/training" : null, { courseId: course.id, pageSize: 1 });
+  const nobody = (
+    <Empty icon={ChartNoAxesColumn} title="Todavía no lo toma nadie">
+      Aquí vas a ver {people ? "cuántos lo acreditan, dónde se atoran, " : ""}qué temas fallan y qué dicen del curso.
+    </Empty>
+  );
+  const rest = (
+    <>
+      {course.quizzes
+        .filter((quiz) => quiz.attempts > 0)
+        .map((quiz) => (
+          <Exam key={quiz.id} quiz={quiz} />
+        ))}
+      <CourseOpinions course={course} />
+    </>
+  );
+  if (!people) {
+    return course.quizzes.every((quiz) => quiz.attempts === 0) ? nobody : <Stack gap={8}>{rest}</Stack>;
+  }
   return (
-    <Loaded
-      of={report}
-      empty={({ counts }) =>
-        Object.values(counts).every((count) => count === 0) && (
-          <Empty icon={ChartNoAxesColumn} title="Todavía no lo toma nadie">
-            Aquí vas a ver cuántos lo acreditan, dónde se atoran, qué temas fallan y qué dicen del curso.
-          </Empty>
-        )
-      }
-    >
+    <Loaded of={report} empty={({ counts }) => Object.values(counts).every((count) => count === 0) && nobody}>
       {(data) => (
         <Stack gap={8}>
           <Accredited of={data} />
           <Stuck course={course} counts={data.counts} />
-          {course.quizzes
-            .filter((quiz) => quiz.attempts > 0)
-            .map((quiz) => (
-              <Exam key={quiz.id} quiz={quiz} />
-            ))}
-          <CourseOpinions course={course} />
+          {rest}
         </Stack>
       )}
     </Loaded>

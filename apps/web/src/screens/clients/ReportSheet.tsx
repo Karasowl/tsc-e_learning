@@ -237,7 +237,8 @@ function People({ items, several }: { items: NonNullable<ClientReportData["peopl
         columns={[
           { title: "Colaborador", cell: (person) => <Named detail={person.jobTitle}>{person.name}</Named> },
           several && { title: "Servicio", cell: (person) => person.serviceName },
-          {
+          // Con los nombres del seguimiento apagados no viene: diría a quién le falta.
+          items.some((person) => person.required !== null) && {
             title: "Cursos al día",
             tight: true,
             cell: (person) => {

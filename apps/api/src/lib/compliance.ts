@@ -13,6 +13,7 @@ import type { CourseKind, CourseStatus, Prisma } from "@prisma/client";
 import { getPrisma } from "@tsc-capacita/db";
 import type { Compliance, SiteOrdersState } from "../contract.js";
 import type { Db } from "./notify.js";
+import { normalizeText } from "./search.js";
 import { trafficLight, type OrgSettings } from "./settings.js";
 import {
   accreditedWhere,
@@ -109,10 +110,10 @@ export async function countAll(
 // Servicios
 // ---------------------------------------------------------------------------
 
-/** Un curso que el servicio pide solo a ciertos puestos. Sin puestos, se lo pide a todos. */
+/** Un curso que el servicio pide solo a ciertos puestos, escritos con o sin acentos. Sin puestos, se lo pide a todos. */
 export function courseAppliesTo(positions: string[], position: string | null | undefined): boolean {
-  const mine = (position ?? "").trim().toLowerCase();
-  return positions.length === 0 || positions.some((wanted) => wanted.trim().toLowerCase() === mine);
+  const mine = normalizeText(position ?? "");
+  return positions.length === 0 || positions.some((wanted) => normalizeText(wanted) === mine);
 }
 
 export type ServiceStatsCourse = Counts & {

@@ -2,8 +2,9 @@
 
 import { ArrowLeftRight, CircleUserRound, LogOut, Moon, Sun } from "lucide-react";
 import type { Me } from "@/lib/contract";
-import { plural } from "@/lib/format";
+import { listText, plural } from "@/lib/format";
 import { pendingLessons } from "@/lib/outbox";
+import { unsentExams } from "@/lib/pending-exam";
 import { disablePush } from "@/lib/push";
 import { pendingMarkCount } from "@/lib/roll-call";
 import { closeSession, isStaff } from "@/lib/session";
@@ -15,14 +16,16 @@ import { ROLE_LABEL } from "@/ui/pill";
 import styles from "./shell.module.css";
 
 /** "2 clases terminadas y 3 asistencias". Vacío si todo llegó. */
-export const unsent = (lessons: number, marks: number) =>
-  [lessons > 0 ? plural(lessons, "clase terminada", "clases terminadas") : "", marks > 0 ? plural(marks, "asistencia", "asistencias") : ""]
-    .filter(Boolean)
-    .join(" y ");
+export const unsent = (lessons: number, marks: number, exams = 0) =>
+  listText([
+    ...(lessons > 0 ? [plural(lessons, "clase terminada", "clases terminadas")] : []),
+    ...(exams > 0 ? [`respuestas de ${plural(exams, "examen", "exámenes")}`] : []),
+    ...(marks > 0 ? [plural(marks, "asistencia", "asistencias")] : [])
+  ]);
 
 /** Pregunta y sale. La raíz de la app lo lleva a la entrada. */
 export async function logOut() {
-  const waiting = unsent(pendingLessons().length, pendingMarkCount());
+  const waiting = unsent(pendingLessons().length, pendingMarkCount(), unsentExams());
   const sure = await confirmAction({
     title: "¿Salir de tu cuenta?",
     body: waiting

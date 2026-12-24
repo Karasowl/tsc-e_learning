@@ -52,6 +52,7 @@ const SHOWN = 4;
 
 function Answers({ of: { instructor, responses, hidden, average, questions } }: { of: SurveySummary }) {
   const [all, setAll] = useState(false);
+  const own = useMe().id === instructor.id;
   const settings = useApi<OrgSettings>(hidden ? "/settings" : null);
   const minimum = settings.data?.surveys.minResponses;
   // Lo mismo dicho con las mismas palabras no se repite.
@@ -61,17 +62,21 @@ function Answers({ of: { instructor, responses, hidden, average, questions } }: 
       <Stack gap={5}>
         <div>
           <h3>Con {instructor.name}</h3>
-          <Soft>
-            {plural(responses, "respuesta", "respuestas")}
-            {average === null ? null : (
-              <>
-                , promedio de <Strong>{ratingText(average)}</Strong>
-              </>
-            )}
-          </Soft>
+          {/* A quien imparte no se le dice cuántas van: sabría quién acaba de contestar. */}
+          {responses === 0 ? null : (
+            <Soft>
+              {plural(responses, "respuesta", "respuestas")}
+              {average === null ? null : (
+                <>
+                  , promedio de <Strong>{ratingText(average)}</Strong>
+                </>
+              )}
+              {own ? ". Se suman por grupos, para que no se adivine quién contestó." : null}
+            </Soft>
+          )}
         </div>
         {hidden ? (
-          <p>{minimum ? `Los resultados salen cuando haya ${minimum}` : "Los resultados salen cuando haya más"}. Con menos se podría adivinar quién contestó.</p>
+          <p>{minimum ? `Los resultados salen cuando haya ${minimum} respuestas` : "Los resultados salen cuando haya más respuestas"}. Con menos se podría adivinar quién contestó.</p>
         ) : null}
         {questions
           .filter((question) => question.average !== null || question.yesPercent !== null)

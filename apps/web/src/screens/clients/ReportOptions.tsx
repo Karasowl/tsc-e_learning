@@ -11,7 +11,7 @@ export type ReportOption = keyof ClientReportOptions;
 const BLOCKS: Array<{ key: ReportOption; label: string; hint: string }> = [
   { key: "summary", label: "Resumen", hint: "Porcentaje de cumplimiento, cuántas personas son y cuántas constancias se emitieron." },
   { key: "courses", label: "Avance por curso", hint: "Cuántos tienen al día cada curso y las consignas del lugar." },
-  { key: "people", label: "Lista de colaboradores", hint: "Nombre, puesto y cuántos de sus cursos tiene al día cada quien." },
+  { key: "people", label: "Lista de colaboradores", hint: "Nombre y puesto de cada quien." },
   { key: "certificates", label: "Constancias con su folio", hint: "Curso, fecha y vigencia. Con el folio, el cliente las puede comprobar." },
   { key: "topics", label: "Temas", hint: "En cuáles responden mejor y cuáles se van a reforzar. Sin nombres." },
   { key: "sessions", label: "Capacitación en sitio", hint: "Fechas, temas, quién la dio y cuántos asistieron." }
@@ -76,7 +76,7 @@ export function ReportOptions({ value, onChange }: Props) {
             {toggle("pending", "Seguimiento", "Los casos por reforzar o fuera de plazo, cada uno con lo que sigue.")}
             {value.pending
               ? value.people
-                ? toggle("pendingNames", "Nombres en el seguimiento", "De quién es cada caso.")
+                ? toggle("pendingNames", "Nombres en el seguimiento", "De quién es cada caso, y cuántos de sus cursos tiene al día cada colaborador.")
                 : toggle("pendingNames", "Nombres en el seguimiento", "Enciende la lista de colaboradores para poder incluirlos.", true)
               : null}
           </ul>

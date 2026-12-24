@@ -1,18 +1,23 @@
-/** Captura un curso de ejemplo con las mismas rutas que usa quien arma cursos. */
+/**
+ * Captura un curso de ejemplo con las mismas rutas que usa quien arma cursos. `boss` es de la
+ * administración, y decide cuándo se evalúa a quien lo imparte.
+ */
 import type { CourseEditor, FileLink, LessonEditor, QuizEditor } from "../src/contract.js";
 import { demoFile, type Client, type Who } from "./client.js";
 import type { DemoCourse } from "./types.js";
 
-export async function loadCourse(api: Client, author: Who, demo: DemoCourse, serviceId?: string): Promise<string> {
+export async function loadCourse(api: Client, { author, boss }: { author: Who; boss: Who }, demo: DemoCourse, serviceId?: string): Promise<string> {
   const me = api.as(author);
-  const { id: courseId, modules: template } = await me.post<CourseEditor>("/admin/courses", {
+  const { id: courseId, modules: template, quizzes: drafts } = await me.post<CourseEditor>("/admin/courses", {
     title: demo.title,
     kind: demo.kind,
     excerpt: demo.excerpt,
     ...(demo.serviceLine ? { serviceLine: demo.serviceLine } : {}),
     ...(serviceId ? { serviceId } : {})
   });
-  await me.put(`/admin/courses/${courseId}`, demo.settings);
+  const { surveyMode, ...settings } = demo.settings;
+  await me.put(`/admin/courses/${courseId}`, settings);
+  await api.as(boss).put(`/admin/courses/${courseId}`, { surveyMode });
   await me.upload(`/admin/courses/${courseId}/cover`, await demoFile(demo.cover));
 
   const files = new Map<string, Promise<FileLink>>();
@@ -54,8 +59,9 @@ export async function loadCourse(api: Client, author: Who, demo: DemoCourse, ser
     await me.delete(`/admin/modules/${module.id}`);
   }
 
-  for (const { quiz, questions } of demo.quizzes) {
-    const { id: quizId } = await me.post<QuizEditor>(`/admin/courses/${courseId}/quizzes`, { ...quiz, status: "DRAFT" });
+  for (const [index, { quiz, questions }] of demo.quizzes.entries()) {
+    // Si el curso ya nació con su examen vacío, se llena ese.
+    const { id: quizId } = drafts[index] ?? (await me.post<QuizEditor>(`/admin/courses/${courseId}/quizzes`, { ...quiz, status: "DRAFT" }));
     for (const { image: name, ...question } of questions) {
       await me.post(`/admin/quizzes/${quizId}/questions`, {
         ...question,

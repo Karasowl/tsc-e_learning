@@ -7,7 +7,7 @@ import { courseChecklists, pendingCount, questionProblem } from "./course-check.
 import { issueCertificate } from "./issue-certificate.js";
 import { averageScore, averageScoreBy, jobPath, personStats } from "./person-progress.js";
 import { clientRows, courseAdminRows, serviceRows } from "./rows.js";
-import { instructorRatings } from "./survey-results.js";
+import { instructorRatings, starAverage } from "./survey-results.js";
 import { systemStatus } from "./system-status.js";
 
 test("una pregunta incompleta dice qué le falta", () => {
@@ -139,6 +139,11 @@ if (app) {
     assert.equal((await instructorRatings()).has(teacher.id), false);
     await respond(5);
     assert.deepEqual((await instructorRatings([teacher.id])).get(teacher.id), { average: 4.7, responses: 3 });
+  });
+
+  test("un 5 cerrado solo sale si todas las calificaciones fueron de 5", () => {
+    const almost = [...Array<number>(29).fill(5), 4];
+    assert.deepEqual([starAverage(almost), starAverage([5, 5]), starAverage([4, 5, 5]), starAverage([1])], [4.9, 5, 4.7, 1]);
   });
 
   test("el estado de la plataforma se calcula sin correo ni avisos configurados", async () => {

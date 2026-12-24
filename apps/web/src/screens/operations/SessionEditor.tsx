@@ -3,7 +3,7 @@
 /** El formulario para programar una capacitación en sitio o cambiar una que ya está. */
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { PersonRef, ServiceRef, SessionDetail, SessionInput } from "@/lib/contract";
+import type { PersonOption, PersonRef, ServiceRef, SessionDetail, SessionInput } from "@/lib/contract";
 import { fill, refresh, useAction } from "@/lib/data";
 import { useDirtyGuard, useForm } from "@/lib/form";
 import { minutesText, plural } from "@/lib/format";
@@ -92,6 +92,10 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
     void save.run({ ...Object.fromEntries(changed), title: input.title, startsAt: input.startsAt, userIds: input.userIds });
   };
 
+  /** Quien la da sale de la lista de invitados, menos si ya se le pasó lista: eso lo resuelve quien la programa. */
+  const giveTo = (instructor: PersonOption | null) =>
+    set({ instructor, people: values.people.filter((person) => person.id !== instructor?.id || locked.has(person.id)) });
+
   /** Se va la gente del servicio anterior y se queda quien se invitó aparte. */
   const changeService = (serviceId: string) => {
     const before = new Set(here.people.map((person) => person.id));
@@ -160,11 +164,11 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
                 hint="Es quien la cierra, y su firma sale en las constancias de quienes asistan."
                 query={{ role: "TEACHER" }}
                 value={values.instructor ? [values.instructor] : []}
-                onChange={([instructor]) => set({ instructor: instructor ?? null })}
+                onChange={([instructor]) => giveTo(instructor ?? null)}
                 error={errors.instructorId}
               />
               {values.instructor ? null : (
-                <Button size="sm" onClick={() => set({ instructor: asOption(me) })}>
+                <Button size="sm" onClick={() => giveTo(asOption(me))}>
                   La doy yo
                 </Button>
               )}
@@ -174,7 +178,15 @@ export function SessionEditor({ start, session, services }: { start: SessionDraf
         <Stack gap={6}>
           <Section title="A quiénes invitas" {...(people > 0 ? { count: people } : {})}>
             <Card>
-              <Invitees value={values.people} onChange={(next) => set({ people: next })} course={values.course} here={here} locked={locked} error={errors.userIds} />
+              <Invitees
+                value={values.people}
+                onChange={(next) => set({ people: next })}
+                course={values.course}
+                instructor={values.instructor}
+                here={here}
+                locked={locked}
+                error={errors.userIds}
+              />
             </Card>
           </Section>
           <Section title="Más detalles">

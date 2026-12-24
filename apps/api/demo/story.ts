@@ -254,7 +254,7 @@ function scriptedMoments(world: World): Moment[] {
   for (const { course, author, ago, owner, services: wantedBy = {} } of CATALOG) {
     on(ago, "10:30", async () => {
       const demo = COURSES.find((item) => item.key === course)!;
-      const id = await loadCourse(api, need(people, author), demo, owner ? need(services, owner) : undefined);
+      const id = await loadCourse(api, { author: need(people, author), boss: need(people, "karla") }, demo, owner ? need(services, owner) : undefined);
       courses.set(course, id);
       world.courseKeys.set(id, course);
       if (demo.kind === "SITE_ORDERS") {

@@ -34,7 +34,9 @@ const send = (current: PushSubscription) => {
 /** Al entrar: comprueba cómo están y vuelve a registrar este teléfono a nombre de quien entró. */
 export async function checkPush() {
   if (isSharedPhone()) {
+    // Aquí no suenan los de nadie, tampoco los de quien lo tenía como suyo.
     store.set("shared");
+    await disablePush();
     return;
   }
   if (!supported() || process.env.NODE_ENV !== "production") {
@@ -95,5 +97,5 @@ export async function disablePush() {
     await api.delete("/push/subscriptions", { endpoint: current.endpoint }).catch(() => {});
     await current.unsubscribe().catch(() => {});
   }
-  store.set("off");
+  store.set(isSharedPhone() ? "shared" : "off");
 }

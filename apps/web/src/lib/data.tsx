@@ -141,7 +141,7 @@ export function useAction<A extends unknown[], R>(
     } catch (error) {
       const found = asProblem(error);
       setProblem(found);
-      if (!latest.current.options.inline && found.status !== 401) {
+      if (!latest.current.options.inline && found.status !== 401 && found.code !== "OTHER_SESSION") {
         toast.error(found.message);
       }
       return undefined;

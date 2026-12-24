@@ -8,6 +8,12 @@ import { getSettings } from "./settings.js";
 
 export type InstructorRating = { average: number; responses: number };
 
+/** Promedio de 1 a 5 con una decimal. El 5 cerrado solo sale si todas fueron de 5. */
+export function starAverage(values: number[]): number {
+  const exact = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return exact < 5 ? Math.min(4.9, Math.round(exact * 10) / 10) : 5;
+}
+
 /**
  * Las que ya puede ver quien imparte. Entran por grupos de `minimum` personas distintas, curso por
  * curso: si entraran de una en una, comparar antes y después de un examen, o un curso contra el
@@ -58,12 +64,6 @@ export async function instructorRatings(instructorIds?: string[], options = { ow
     [...byInstructor]
       // Una pregunta de sí o no, o un comentario, no traen calificación.
       .filter(([, item]) => item.values.length > 0 && item.rated >= settings.surveys.minResponses)
-      .map(([id, item]) => [
-        id,
-        {
-          average: Math.round((item.values.reduce((sum, value) => sum + value, 0) / item.values.length) * 10) / 10,
-          responses: item.responses
-        }
-      ])
+      .map(([id, item]) => [id, { average: starAverage(item.values), responses: item.responses }])
   );
 }

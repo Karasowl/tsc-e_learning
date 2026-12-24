@@ -7,7 +7,7 @@
  */
 import type { ApiError, FileLink, Me, UploadSession } from "./contract";
 import { connectionLost, connectionWorks } from "./connection";
-import { closeSession, currentToken, keepMe, keepToken } from "./session";
+import { closeSession, currentToken, keepMe, keepToken, sessionTurn } from "./session";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 
@@ -134,10 +134,19 @@ async function send(method: string, path: string, body: unknown, options: Option
   return response;
 }
 
-async function json<T>(method: string, path: string, body: unknown, options: Options = {}): Promise<T> {
+/** Manda la petición y lee lo que contestó. */
+async function ask(method: string, path: string, body: unknown, options: Options = {}): Promise<{ data: unknown; headers: Headers }> {
+  const turn = sessionTurn();
   const response = await send(method, path, body, options);
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  const data: unknown = response.status === 204 ? undefined : await response.json();
+  if (turn !== sessionTurn()) {
+    // Con señal lenta dio tiempo de salir y de que entrara otra persona: esto ya no es de quien está aquí.
+    throw new ApiProblem("Esa respuesta era para quien usó la app antes.", 0, "OTHER_SESSION");
+  }
+  return { data, headers: response.headers };
 }
+
+const json = async <T>(...request: Parameters<typeof ask>) => (await ask(...request)).data as T;
 
 export const api = {
   get: <T>(path: string, query?: Query, options: Options = {}) => json<T>("GET", path, undefined, { ...options, ...(query ? { query } : {}) }),
@@ -148,11 +157,10 @@ export const api = {
 
 /** Vuelve a preguntar quién es y qué puede hacer: sus permisos pudieron cambiar. */
 export async function refreshMe(): Promise<Me> {
-  const response = await send("GET", "/me", undefined, {});
-  const me = (await response.json()) as Me;
-  keepToken(response.headers.get("X-Session-Token"));
-  keepMe(me);
-  return me;
+  const { data, headers } = await ask("GET", "/me", undefined);
+  keepToken(headers.get("X-Session-Token"));
+  keepMe(data as Me);
+  return data as Me;
 }
 
 // ---------------------------------------------------------------------------

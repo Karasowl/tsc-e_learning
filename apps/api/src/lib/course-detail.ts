@@ -6,7 +6,7 @@ import { courseLessons, toMinutes, type LearnerLesson } from "./course-lessons.j
 import { closeExpiredAttempts } from "./exam-closing.js";
 import { renderHtml } from "./rich-text.js";
 import { getSettings } from "./settings.js";
-import { countable } from "./survey-results.js";
+import { countable, starAverage } from "./survey-results.js";
 import { mergeTopics, readTopics } from "./topics.js";
 import { courseRef, courseSelect, fileLink, fileSelect, iso, isoOrNull, personRef, personSelect } from "./views.js";
 
@@ -83,7 +83,7 @@ export async function courseDetail(userId: string, courseId: string, now: Date):
     requiresSession: course.requiresSession,
     canRenew,
     review: {
-      average: stars.length === 0 ? null : Math.round((stars.reduce((sum, value) => sum + value, 0) / stars.length) * 10) / 10,
+      average: stars.length === 0 ? null : starAverage(stars),
       count: stars.length,
       mine: review?.rating ? { rating: review.rating, body: review.body } : null
     },

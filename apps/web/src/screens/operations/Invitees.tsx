@@ -42,6 +42,7 @@ export function Invitees({
   value,
   onChange,
   course,
+  instructor,
   here,
   locked,
   error
@@ -49,6 +50,8 @@ export function Invitees({
   value: PersonOption[];
   onChange: (people: PersonOption[]) => void;
   course: CourseRef | null;
+  /** Quien la da no va en la lista. */
+  instructor: PersonOption | null;
   here: ServicePeople;
   /** Ya se les pasó lista: no se pueden quitar. */
   locked: ReadonlySet<string>;
@@ -64,12 +67,12 @@ export function Invitees({
   const setMine = (next: PersonOption[]) => onChange([...others, ...keep(mine, next)]);
   const setOthers = (next: PersonOption[]) => onChange([...mine, ...keep(others, next)]);
 
-  const lacking = rows ? people.filter((person) => needsIt(rows.get(person.id))) : [];
+  const lacking = rows ? people.filter((person) => person.id !== instructor?.id && needsIt(rows.get(person.id))) : [];
   const allIn = lacking.length > 0 && lacking.length === mine.length && lacking.every((person) => mine.some((item) => item.id === person.id));
   // Un servicio que ya no le toca a quien edita: su gente se ve como la demás.
   const gone = service.problem?.status === 404;
   const listed = people.length > 0;
-  const taken = (person: PersonOption) => (locked.has(person.id) ? "Ya se le pasó lista" : null);
+  const taken = (person: PersonOption) => (person.id === instructor?.id ? "Es quien la da" : locked.has(person.id) ? "Ya se le pasó lista" : null);
 
   return (
     <Stack gap={5}>

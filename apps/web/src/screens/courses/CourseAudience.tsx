@@ -13,7 +13,7 @@ import { changeCourses } from "../clients/CourseDialog";
 import { PART } from "./CourseChecklist";
 import { countsReach } from "./course-actions";
 import { SLOW, type CourseEditing } from "./course-editing";
-import { AUDIENCE } from "./course-words";
+import { audienceOptions } from "./course-words";
 
 type Audience = CourseEditor["audience"];
 
@@ -55,7 +55,7 @@ export function CourseAudience({ editing }: { editing: CourseEditing }) {
             value={audience}
             disabled={busy || asking.busy}
             onChange={(next) => void asking.run(next)}
-            options={[AUDIENCE.SELECTED, AUDIENCE.EVERYONE, AUDIENCE.SERVICE]}
+            options={audienceOptions(me, audience)}
           />
         )}
         {audience === "SERVICE" || course.services.length > 0 ? <Services editing={editing} /> : null}

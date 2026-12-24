@@ -30,7 +30,7 @@ export default function AccessLink() {
   const activate = useAction(
     async (input: Activation) => {
       check({ password: shortPassword(input.password) });
-      return api.post<Session>(`${path}/activate`, input);
+      return api.post<Session>(`${path}/activate`, { ...input, shared: shared.shared });
     },
     {
       inline: true,

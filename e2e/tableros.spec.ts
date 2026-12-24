@@ -9,8 +9,8 @@ import { type Api, expect, type NewPerson, settled, tag, test } from "./support"
 /** Alguien recién nombrado para dar cursos, todavía sin nada a su cargo. */
 async function newTeacher(api: Api, name: string): Promise<NewPerson> {
   const person = await api.newPerson({ name: `${name} ${tag()}` });
-  await api.as("super").put(`/people/${person.id}/roles`, { roles: ["STUDENT", "TEACHER"] });
-  await api.as("super").put(`/staff/${person.id}/permissions`, {
+  await api.appoint(person, {
+    roles: ["STUDENT", "TEACHER"],
     permissions: ["ASSIGNMENTS_MANAGE", "TRAINING_RELEASE", "PEOPLE_VIEW", "COURSES_CREATE"]
   });
   return person;

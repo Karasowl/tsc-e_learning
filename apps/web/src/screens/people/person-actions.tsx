@@ -20,7 +20,7 @@ import { useRoleChange } from "./role-change";
 export function usePersonActions(file: PersonFile) {
   const { person } = file;
   const access = useAccessLink();
-  const roles = useRoleChange();
+  const roles = useRoleChange(access);
   const [open, setOpen] = useState<"edit" | "move" | null>(null);
   const close = () => setOpen(null);
 

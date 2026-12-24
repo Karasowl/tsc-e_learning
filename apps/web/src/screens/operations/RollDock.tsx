@@ -103,7 +103,8 @@ function Closer({ session: { id, title }, closer }: { session: SessionDetail; cl
     async () => {
       // La lista de invitados va completa: con la que se ve aquí se quitaría a quien sumaron hace un momento.
       const { startsAt, attendances } = await api.get<SessionDetail>(sessionPath(id));
-      const input: SessionInput = { title, startsAt, instructorId: me.id, userIds: attendances.map((item) => item.person.id) };
+      const others = attendances.map((item) => item.person.id).filter((person) => person !== me.id);
+      const input: SessionInput = { title, startsAt, instructorId: me.id, userIds: others };
       return api.put<SessionDetail>(sessionPath(id), input);
     },
     {

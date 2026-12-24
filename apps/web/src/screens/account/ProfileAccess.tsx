@@ -54,7 +54,7 @@ export function ProfileAccess() {
           />
           <ListItem
             title="Cerrar las demás sesiones"
-            detail="Si dejaste tu cuenta abierta en otro teléfono o computadora"
+            detail="Si perdiste un teléfono o dejaste tu cuenta abierta en otro lado"
             onClick={() => void askCloseOthers()}
           />
         </List>
@@ -150,8 +150,19 @@ function NameDialog({ me, onClose }: Editor) {
   );
 }
 
+/** Con el celular y con el correo se entra: para cambiarlos se confirma quién es. */
+function useConfirmation({ hasPassword }: Me) {
+  const [password, setPassword] = useState("");
+  return {
+    input: hasPassword ? { currentPassword: password } : {},
+    field: (error: string | undefined) =>
+      hasPassword ? <PasswordField label="Tu contraseña actual" hint="Para confirmar que eres tú." value={password} onChange={setPassword} error={error} /> : null
+  };
+}
+
 function PhoneDialog({ me, onClose }: Editor) {
   const [phone, setPhone] = useState(me.phone ?? "");
+  const confirmation = useConfirmation(me);
   const dirty = phone.trim() !== (me.phone ?? "");
   const save = useSave(phone.trim() ? "Celular guardado. Ya puedes entrar con él." : "Quitamos tu celular.", onClose);
   return (
@@ -159,7 +170,7 @@ function PhoneDialog({ me, onClose }: Editor) {
       title="Tu celular"
       of={save}
       dirty={dirty}
-      onSave={() => (dirty ? void save.run({ phone: phone.trim() || null }) : onClose())}
+      onSave={() => (dirty ? void save.run({ phone: phone.trim() || null, ...confirmation.input }) : onClose())}
       onClose={onClose}
     >
       <TextField
@@ -173,13 +184,14 @@ function PhoneDialog({ me, onClose }: Editor) {
         onChange={setPhone}
         error={save.fields.phone}
       />
+      {confirmation.field(save.fields.currentPassword)}
     </Edit>
   );
 }
 
 function EmailDialog({ me, onClose }: Editor) {
   const [email, setEmail] = useState(me.email ?? "");
-  const [password, setPassword] = useState("");
+  const confirmation = useConfirmation(me);
   const dirty = email.trim() !== (me.email ?? "");
   const save = useSave(email.trim() ? "Correo guardado. Ya puedes entrar con él." : "Quitamos tu correo.", onClose);
   return (
@@ -188,7 +200,7 @@ function EmailDialog({ me, onClose }: Editor) {
       lead="Ahí te llega el enlace si un día no puedes entrar."
       of={save}
       dirty={dirty}
-      onSave={() => (dirty ? void save.run({ email: email.trim() || null, ...(me.hasPassword ? { currentPassword: password } : {}) }) : onClose())}
+      onSave={() => (dirty ? void save.run({ email: email.trim() || null, ...confirmation.input }) : onClose())}
       onClose={onClose}
     >
       <TextField
@@ -201,15 +213,7 @@ function EmailDialog({ me, onClose }: Editor) {
         onChange={setEmail}
         error={save.fields.email}
       />
-      {me.hasPassword ? (
-        <PasswordField
-          label="Tu contraseña actual"
-          hint="Para confirmar que eres tú."
-          value={password}
-          onChange={setPassword}
-          error={save.fields.currentPassword}
-        />
-      ) : null}
+      {confirmation.field(save.fields.currentPassword)}
     </Edit>
   );
 }

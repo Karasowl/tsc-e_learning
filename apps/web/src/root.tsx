@@ -16,7 +16,18 @@ import { sendPendingExams } from "./lib/pending-exam";
 import { checkPush } from "./lib/push";
 import { startRollCall } from "./lib/roll-call";
 import { navigate, ParamsContext, prepare, startRouter, usePlace, type Place } from "./lib/router";
-import { closeSession, isSharedPhone, isStaff, keepUnread, startSession, trustSaved, useSessionState, type SessionState } from "./lib/session";
+import {
+  closeSession,
+  isAbandoned,
+  isSharedPhone,
+  isStaff,
+  keepUnread,
+  startSession,
+  stayAwake,
+  trustSaved,
+  useSessionState,
+  type SessionState
+} from "./lib/session";
 import { startLook } from "./lib/theme";
 import { readOpenedNotice, startWorker, useOpenedNotice, whenNoticeArrives, whenPushExpires } from "./lib/worker";
 import { findRoute, homeOf, loadRoute, type Match } from "./routes";
@@ -52,10 +63,21 @@ function start() {
   return () => stops.forEach((stop) => stop());
 }
 
-/** A dónde quería ir antes de que se le pidiera entrar. Solo direcciones de esta app. */
+/**
+ * A dónde quería ir antes de que se le pidiera entrar. Cualquiera puede armar un enlace con
+ * `?volver=`, así que se lee como lo lee el navegador y solo sirve una dirección de esta app.
+ */
 function wanted(search: string): string | null {
   const back = new URLSearchParams(search).get("volver");
-  return back && /^\/(?![/\\])/.test(back) && !back.startsWith("/entrar") ? back : null;
+  if (!back) {
+    return null;
+  }
+  try {
+    const { origin, pathname, search: query } = new URL(back, location.origin);
+    return origin === location.origin && !/^\/(\/|entrar)/.test(pathname) ? pathname + query : null;
+  } catch {
+    return null;
+  }
 }
 
 /** En gestión sin ser del personal, o del lado del colaborador sin tener cursos. */
@@ -73,7 +95,8 @@ function whereTo({ status, me, ended }: SessionState, { path, search }: Place, m
     }
     // Quien sale a propósito no necesita volver. A quien se le venció la sesión, sí. En un teléfono
     // compartido que nadie usó, quien entra después suele ser otra persona.
-    return path === "/" || (leftNow && ended !== "expired") ? "/entrar" : `/entrar?volver=${encodeURIComponent(path + search)}`;
+    const fresh = ended === "idle" || (leftNow && ended !== "expired");
+    return path === "/" || fresh ? "/entrar" : `/entrar?volver=${encodeURIComponent(path + search)}`;
   }
   if (me.mustChangePassword) {
     if (path === FORCED || (isOpen(match) && !isEntrance(path))) {
@@ -205,7 +228,7 @@ function Signed({ me, confirmed, match, path }: { me: Me; confirmed: boolean; ma
   const screen = allowed ? (
     <Screen match={match} path={path} home={homeOf(me)} />
   ) : confirmed ? (
-    <Empty icon={TriangleAlert} title="Tu cuenta no tiene acceso a esta parte" action={<Button href={homeOf(me)}>Ir al inicio</Button>}>
+    <Empty page icon={TriangleAlert} title="Tu cuenta no tiene acceso a esta parte" action={<Button href={homeOf(me)}>Ir al inicio</Button>}>
       Si la necesitas, pídele a quien administra la plataforma que te dé el permiso.
     </Empty>
   ) : (
@@ -267,38 +290,41 @@ function useReadyOffline(me: Me) {
   }, [learns]);
 }
 
-const IDLE_MS = 20 * 60_000;
+/** Un video o un audio que corre también cuenta como uso. */
+const SIGNS_OF_USE = ["pointerdown", "keydown", "wheel", "timeupdate"];
 
-/** En un teléfono compartido, si nadie lo toca un rato se cierra la sesión. Nunca a media clase o examen. */
+/** En un teléfono compartido, si nadie lo usa un rato se cierra la sesión. `busy`: tiene enfrente una clase o un examen. */
 function useIdle(busy: boolean) {
-  const latest = useRef(busy);
-  latest.current = busy;
   useEffect(() => {
     if (!isSharedPhone()) {
       return;
     }
-    let last = Date.now();
-    const used = () => {
-      last = Date.now();
-    };
+    let noted = 0;
     const check = () => {
-      if (latest.current) {
-        used();
-      } else if (Date.now() - last > IDLE_MS) {
+      if (isAbandoned()) {
         closeSession("idle");
       }
     };
+    const used = () => {
+      // El primer toque después de horas suele ser de otra persona: primero se revisa.
+      check();
+      if (isSharedPhone() && Date.now() - noted > 5000) {
+        noted = Date.now();
+        stayAwake(busy);
+      }
+    };
+    used();
     const timer = setInterval(check, 30_000);
-    window.addEventListener("pointerdown", used);
-    window.addEventListener("keydown", used);
+    SIGNS_OF_USE.forEach((sign) => window.addEventListener(sign, used, { capture: true, passive: true }));
+    window.addEventListener("pageshow", check);
     document.addEventListener("visibilitychange", check);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("pointerdown", used);
-      window.removeEventListener("keydown", used);
+      SIGNS_OF_USE.forEach((sign) => window.removeEventListener(sign, used, { capture: true }));
+      window.removeEventListener("pageshow", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [busy]);
 }
 
 // ---------------------------------------------------------------------------
@@ -313,7 +339,7 @@ function Screen({ match, path, home = "/entrar" }: { match: Match | null; path: 
   }, [title, path]);
   if (!match) {
     return (
-      <Empty icon={SearchX} title="Esta página no existe" action={<Button href={home}>Ir al inicio</Button>}>
+      <Empty page icon={SearchX} title="Esta página no existe" action={<Button href={home}>Ir al inicio</Button>}>
         El enlace está incompleto o lo que buscas cambió de lugar.
       </Empty>
     );
@@ -360,6 +386,7 @@ class Catch extends Component<{ children: ReactNode; home: string }, { error: un
     if (isMissingCode(error)) {
       return (
         <Empty
+          page
           icon={CloudOff}
           title="No se pudo abrir esta pantalla"
           action={
@@ -374,6 +401,7 @@ class Catch extends Component<{ children: ReactNode; home: string }, { error: un
     }
     return (
       <Empty
+        page
         icon={TriangleAlert}
         title="Algo falló en esta pantalla"
         action={

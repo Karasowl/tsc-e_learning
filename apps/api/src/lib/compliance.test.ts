@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startApp } from "../test/harness.js";
-import { countAll, countBy, countsOf, mergeServices, serviceStats, toCompliance } from "./compliance.js";
+import { countAll, countBy, countsOf, courseAppliesTo, mergeServices, serviceStats, toCompliance } from "./compliance.js";
 
 test("el semáforo sale del porcentaje", () => {
   const light = { green: 90, yellow: 86 };
@@ -9,6 +9,12 @@ test("el semáforo sale del porcentaje", () => {
   assert.equal(toCompliance({ assigned: 100, accredited: 86 }, light).light, "YELLOW");
   assert.equal(toCompliance({ assigned: 100, accredited: 85 }, light).light, "RED");
   assert.deepEqual(toCompliance({ assigned: 0, accredited: 0 }, light), { assigned: 0, accredited: 0, percent: null, light: "NONE" });
+});
+
+test("un curso le toca a su puesto aunque se haya escrito sin acentos", () => {
+  assert.equal(courseAppliesTo(["Operador de rondín"], " operador de Rondin"), true);
+  assert.equal(courseAppliesTo(["Operador de rondín"], "Guardia"), false);
+  assert.deepEqual([courseAppliesTo([], null), courseAppliesTo(["Guardia"], null)], [true, false]);
 });
 
 const app = await startApp();

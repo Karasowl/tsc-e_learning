@@ -23,7 +23,7 @@ import {
   type LucideIcon
 } from "lucide-react";
 import type { Me } from "@/lib/contract";
-import { can, isAdmin, isSuperAdmin } from "@/lib/session";
+import { can, isAdmin, isSuperAdmin, seesProgress } from "@/lib/session";
 
 export type NavItem = {
   href: string;
@@ -51,7 +51,7 @@ const STAFF_NAV: NavGroup[] = [
     title: "Operación",
     items: [
       { href: "/gestion/cursos", label: "Cursos", icon: BookOpen, also: ["/gestion/clases", "/gestion/examenes", "/gestion/intentos"] },
-      { href: "/gestion/asignaciones", label: "Asignaciones", icon: ClipboardList },
+      { href: "/gestion/asignaciones", label: "Asignaciones", icon: ClipboardList, allow: seesProgress },
       { href: "/gestion/refuerzos", label: "Refuerzos", icon: LifeBuoy, allow: (me) => can(me, "TRAINING_RELEASE") },
       { href: "/gestion/sesiones", label: "Capacitación en sitio", short: "En sitio", icon: Presentation },
       {
@@ -82,7 +82,7 @@ const STAFF_NAV: NavGroup[] = [
   {
     title: "Inteligencia",
     items: [
-      { href: "/gestion/reportes", label: "Reportes", icon: ChartColumn },
+      { href: "/gestion/reportes", label: "Reportes", icon: ChartColumn, allow: (me) => can(me, "PEOPLE_VIEW") },
       { href: "/gestion/avisos", label: "Anuncios y correos", icon: Megaphone, allow: (me) => can(me, "ANNOUNCEMENTS_PUBLISH") },
       { href: "/gestion/bitacora", label: "Bitácora", icon: History, allow: (me) => can(me, "AUDIT_VIEW") },
       { href: "/gestion/ajustes", label: "Ajustes", icon: Settings, allow: isSuperAdmin }

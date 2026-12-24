@@ -1,6 +1,7 @@
 /**
  * Quién puede qué: la superadministración nombra administradores, la administración nombra
- * instructores, y lo que se enciende o se apaga vale desde ese momento.
+ * instructores, y lo que se enciende o se apaga vale desde ese momento. Con más poder hay que
+ * entrar otra vez, para que una sesión olvidada no se quede con él.
  */
 import type { Browser, Page } from "@playwright/test";
 import type { PermissionCatalog, StaffRow } from "../apps/api/src/contract";
@@ -24,13 +25,19 @@ const isOpenTo = async (page: Page) => {
   await expect(closedTo(page)).toHaveCount(0);
 };
 const power = (page: Page, name: string) => page.getByRole("switch", { name });
-const save = async (page: Page) => {
+/** `adds`: con permisos de más, a la persona se le cierra lo que tenía abierto. */
+const save = async (page: Page, { adds }: { adds: boolean }) => {
   await page.getByRole("button", { name: "Guardar permisos" }).click();
-  await expect(page.getByText("Los cambios ya valen")).toBeVisible();
+  await expect(page.getByText(adds ? "se le va a pedir entrar otra vez, y ya con lo nuevo" : "Los cambios ya valen")).toBeVisible();
+};
+const wasClosed = async (page: Page) => {
+  await page.reload();
+  await expect(page.getByText("Tu sesión se cerró")).toBeVisible();
 };
 
-test("nombrar instructor a un colaborador le abre lo suyo, y lo que se le agrega vale al momento", async ({ api, enter, browser }) => {
+test("nombrar instructor a un colaborador le abre lo suyo, y cada vez que puede más entra otra vez", async ({ api, enter, browser }) => {
   const person = await api.newPerson({ name: `Noemí Capacita ${tag()}` });
+  const forgotten = await enterAside(browser, person, "/inicio");
   const page = await enter("admin", "/gestion/instructores");
   await page.getByRole("button", { name: "Nombrar instructor" }).click();
   const dialog = page.getByRole("dialog");
@@ -39,6 +46,7 @@ test("nombrar instructor a un colaborador le abre lo suyo, y lo que se le agrega
   await expect(dialog.getByText("Escoge a la persona.")).toBeVisible();
   await dialog.getByLabel("¿Quién?").fill(person.name);
   await dialog.getByRole("button", { name: person.name }).click();
+  await expect(dialog.getByText(person.identifier)).toBeVisible();
   await dialog.getByLabel("Supervisor de servicio").check();
   await expect(dialog.getByText("Noemí va a poder:")).toBeVisible();
   await dialog.getByRole("button", { name: "Nombrar instructor" }).click();
@@ -48,15 +56,20 @@ test("nombrar instructor a un colaborador le abre lo suyo, y lo que se le agrega
   await expect(power(page, "Reforzar y liberar exámenes")).toBeChecked();
   await expect(power(page, "Crear cursos y exámenes")).not.toBeChecked();
 
-  const aside = await enterAside(browser, person, "/gestion/cursos/nuevo");
-  await expect(closedTo(aside)).toBeVisible();
+  await wasClosed(forgotten);
+  await forgotten.context().close();
+  await api.enterAgain(person);
+  const before = await enterAside(browser, person, "/gestion/cursos/nuevo");
+  await expect(closedTo(before)).toBeVisible();
 
   await power(page, "Crear cursos y exámenes").check();
-  await save(page);
-  await aside.reload();
-  await settled(aside);
-  await isOpenTo(aside);
-  await aside.context().close();
+  await save(page, { adds: true });
+  await wasClosed(before);
+  await before.context().close();
+  await api.enterAgain(person);
+  const after = await enterAside(browser, person, "/gestion/cursos/nuevo");
+  await isOpenTo(after);
+  await after.context().close();
 });
 
 test("la superadministración da de alta a un administrador nuevo con lo que va a poder hacer", async ({ api, enter }) => {
@@ -85,7 +98,7 @@ test("la superadministración da de alta a un administrador nuevo con lo que va 
 
 test("quitar un permiso a un administrador le cierra esa pantalla sin que vuelva a entrar", async ({ api, enter, browser }) => {
   const person = await api.newPerson({ name: `Elsa Recorta ${tag()}` });
-  await api.as("super").put(`/people/${person.id}/roles`, { roles: ["STUDENT", "ADMIN"] });
+  await api.appoint(person, { roles: ["STUDENT", "ADMIN"] });
   const aside = await enterAside(browser, person, "/gestion/bitacora");
   await isOpenTo(aside);
 
@@ -94,7 +107,7 @@ test("quitar un permiso a un administrador le cierra esa pantalla sin que vuelva
   await power(page, "Consultar la bitácora").uncheck();
   // Ya no es ninguna plantilla.
   await expect(page.getByLabel("Administración completa")).not.toBeChecked();
-  await save(page);
+  await save(page, { adds: false });
 
   await aside.reload();
   await settled(aside);
@@ -104,18 +117,15 @@ test("quitar un permiso a un administrador le cierra esa pantalla sin que vuelva
 
 test("quien administra a medias solo mueve los permisos que tiene, y los demás se quedan como estaban", async ({ api, browser }) => {
   const [boss, teacher] = [await api.newPerson({ name: `Rita Media ${tag()}` }), await api.newPerson({ name: `Saúl Instruye ${tag()}` })];
-  const top = api.as("super");
-  await top.put(`/people/${boss.id}/roles`, { roles: ["ADMIN"] });
-  await top.put(`/staff/${boss.id}/permissions`, { permissions: ["INSTRUCTORS_MANAGE", "PEOPLE_VIEW", "ASSIGNMENTS_MANAGE"] });
-  await top.put(`/people/${teacher.id}/roles`, { roles: ["STUDENT", "TEACHER"] });
-  await top.put(`/staff/${teacher.id}/permissions`, { permissions: ["COURSES_CREATE", "CERTIFICATES_ISSUE", "PEOPLE_VIEW"] });
+  await api.appoint(boss, { roles: ["ADMIN"], permissions: ["INSTRUCTORS_MANAGE", "PEOPLE_VIEW", "ASSIGNMENTS_MANAGE"] });
+  await api.appoint(teacher, { roles: ["STUDENT", "TEACHER"], permissions: ["COURSES_CREATE", "CERTIFICATES_ISSUE", "PEOPLE_VIEW"] });
 
   const page = await enterAside(browser, boss, `/gestion/instructores?ver=${teacher.id}`);
   await expect(power(page, "Ver expedientes")).toBeChecked();
   await expect(power(page, "Emitir y revocar constancias")).toHaveCount(0);
   await expect(page.getByText("También tiene permisos que tú no puedes cambiar")).toBeVisible();
   await power(page, "Asignar cursos").check();
-  await save(page);
+  await save(page, { adds: true });
   expect(new Set(await permissionsOf(api, teacher.id))).toEqual(
     new Set(["COURSES_CREATE", "CERTIFICATES_ISSUE", "PEOPLE_VIEW", "ASSIGNMENTS_MANAGE"])
   );

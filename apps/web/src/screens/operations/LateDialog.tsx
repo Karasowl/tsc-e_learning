@@ -13,7 +13,7 @@ import { Refused } from "./Refused";
 const PATIENCE_MS = 5_000;
 
 export function LateDialog({ session, rows, onClose }: { session: SessionDetail; rows: Attendance[]; onClose: () => void }) {
-  const { service } = session;
+  const { service, instructor } = session;
   const [from, setFrom] = useState<"SERVICE" | "ANY">(service ? "SERVICE" : "ANY");
   const [people, setPeople] = useState<PersonOption[]>([]);
   const [missing, setMissing] = useState(false);
@@ -86,7 +86,7 @@ export function LateDialog({ session, rows, onClose }: { session: SessionDetail;
             setMissing(false);
           }}
           query={from === "SERVICE" && service ? { serviceId: service.id } : {}}
-          blocked={({ id }) => (inList(id)?.refused ? "No se pudo agregar" : inList(id) ? "Ya está en la lista" : null)}
+          blocked={({ id }) => (id === instructor?.id ? "Es quien la da" : inList(id)?.refused ? "No se pudo agregar" : inList(id) ? "Ya está en la lista" : null)}
           error={missing ? "Escoge a quién agregar." : undefined}
         />
         <Refused session={session} />
