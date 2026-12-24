@@ -58,6 +58,17 @@
   padding: var(--s-5);
 }
 
+/* Quién da el curso, con los renglones de su presentación como los escribió. */
+.instructor {
+  display: grid;
+  gap: var(--s-3);
+}
+.instructor p {
+  max-width: 65ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Lo que sigue, siempre a la mano. */
 .bar {
   position: sticky;

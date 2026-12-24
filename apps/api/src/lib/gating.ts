@@ -2,6 +2,7 @@
  * Lo que se va abriendo conforme la persona avanza: cursos, clases, examen y racha.
  * No leen la base: reciben los datos y regresan la respuesta.
  */
+import { listText } from "./text.js";
 import { daysUntil } from "./time.js";
 
 // ---------------------------------------------------------------------------
@@ -16,16 +17,9 @@ export function computeCourseLock(prerequisites: CoursePrereq[], completedCourse
   const titles = prerequisites
     .filter((prereq) => !completedCourseIds.has(prereq.requiresId))
     .map((prereq) => prereq.requiresTitle);
-  if (titles.length === 0) {
-    return { locked: false, lockReason: null };
-  }
-  return {
-    locked: true,
-    lockReason:
-      titles.length === 1
-        ? `Completa antes el curso "${titles[0]}" para desbloquear este.`
-        : `Completa antes estos cursos para desbloquear este: ${titles.join(", ")}.`
-  };
+  return titles.length === 0
+    ? { locked: false, lockReason: null }
+    : { locked: true, lockReason: `Primero acredita ${listText(titles.map((title) => `"${title}"`))}.` };
 }
 
 // ---------------------------------------------------------------------------

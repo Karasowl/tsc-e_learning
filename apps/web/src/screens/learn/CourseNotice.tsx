@@ -7,7 +7,7 @@ import type { CourseDetail, SessionRow } from "@/lib/contract";
 import { dateLong, daysUntil, minutesText, percentText } from "@/lib/format";
 import { Button, Buttons, Callout, Section, TopicBars } from "@/ui";
 import { isAfterAnother, isUnsent, lessonPath, lessonsOf } from "./progress";
-import { priorText, sentence, whenText, whereText } from "./words";
+import { sentence, whenText, whereText } from "./words";
 
 const ASK = "Lo que llevas hecho no se pierde. Pregúntale a tu supervisor";
 
@@ -23,7 +23,7 @@ export function CourseNotice({ course, session }: { course: CourseDetail; sessio
     case "CLOSED":
       return isAfterAnother(course) ? (
         <Callout icon={Lock} title="Este curso se abre después de otro">
-          {priorText(course)}
+          {course.lockReason}
         </Callout>
       ) : (
         <Callout icon={Clock} title="Este curso no está disponible por ahora">
@@ -46,7 +46,12 @@ export function CourseNotice({ course, session }: { course: CourseDetail; sessio
           Vuelve a tomar el curso para estar al día.
         </Callout>
       ) : (
-        <Callout tone="warn" icon={CalendarClock} title={`Tu acreditación vence el ${until ? dateLong(until) : "día que dice tu constancia"}`} action={<Certificate course={course} />}>
+        <Callout
+          tone="warn"
+          icon={CalendarClock}
+          title={`Tu acreditación vence el ${until ? dateLong(until) : "día que dice tu constancia"}`}
+          action={<Certificate course={course} />}
+        >
           Renuévala con tiempo. Mientras tanto sigue valiendo.
         </Callout>
       );
@@ -132,8 +137,9 @@ function Waiting({ course, session }: { course: CourseDetail; session: SessionRo
     );
   }
   const stuck = course.examList.find((exam) => exam.state !== "PASSED");
+  const spent = stuck?.state === "NO_ATTEMPTS";
   return stuck ? (
-    <Callout icon={stuck.state === "NO_ATTEMPTS" ? Ban : Clock} title={stuck.state === "NO_ATTEMPTS" ? "Necesitas otro intento" : "El examen todavía no está listo"} action={review}>
+    <Callout icon={spent ? Ban : Clock} title={spent ? "Necesitas otro intento" : "El examen todavía no está listo"} action={review}>
       {stuck.stateText}
     </Callout>
   ) : (

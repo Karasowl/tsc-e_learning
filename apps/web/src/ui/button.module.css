@@ -12,6 +12,7 @@
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
+  text-wrap: balance;
   cursor: pointer;
   user-select: none;
   transition:

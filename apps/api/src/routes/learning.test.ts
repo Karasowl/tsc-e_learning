@@ -220,12 +220,12 @@ if (app) {
       return card;
     };
 
-    const alone = await closed(/^Completa antes el curso "Uso de radio"/);
+    const alone = await closed(/^Primero acredita "Uso de radio"\./);
     assert.deepEqual([alone.locked, alone.next], [true, { kind: "CLOSED", label: 'Primero termina "Uso de radio"', href: `/cursos/${course.id}` }]);
     assert.match(alone.lockReason!, /Pídele a tu supervisor que te lo asigne\.$/);
     assert.deepEqual(alone.prerequisites.map((item) => [item.title, item.done]), [["Uso de radio", false]]);
     await app.enroll(guard.id, before.id);
-    const listed = await closed(/^Completa antes/);
+    const listed = await closed(/^Primero acredita "Uso de radio"\.$/);
     assert.equal(listed.next.href, `/cursos/${before.id}`);
     // Haberlo acreditado una vez basta, aunque ya haya vencido.
     await prisma.enrollment.updateMany({

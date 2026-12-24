@@ -4,7 +4,7 @@
  * Un curso por dentro. Contesta una cosa: qué falta para acreditarlo. El botón rojo hace siempre
  * lo que sigue, y qué sigue lo decide la API, igual que en el inicio y en la lista.
  */
-import { BadgeCheck, Eye } from "lucide-react";
+import { BadgeCheck, Clock, Eye } from "lucide-react";
 import type { CourseDetail, SessionRow } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { dateShort, minutesText, numberText, plural } from "@/lib/format";
@@ -12,12 +12,12 @@ import { useMedia } from "@/lib/hooks";
 import { useParams, useTitle } from "@/lib/router";
 import { courseDateText, CourseCover, studyStatus } from "@/parts/course";
 import { Files } from "@/parts/files";
-import { BackLink, Bones, Callout, Card, cx, Facts, Loaded, Page, RichText, Section, Split, Stack, StepsMeter, TrainingPill } from "@/ui";
+import { BackLink, Bones, Callout, Card, cx, Facts, Loaded, Page, PersonLine, Pill, RichText, Section, Split, Stack, StepsMeter, TrainingPill } from "@/ui";
 import { CourseAction } from "./CourseAction";
 import { CourseNotice } from "./CourseNotice";
 import { CourseReview } from "./CourseReview";
 import { CourseSteps } from "./CourseSteps";
-import { isOff, useCourse } from "./progress";
+import { isOff, isWithdrawn, useCourse } from "./progress";
 import { amountText, dots } from "./words";
 import styles from "./course.module.css";
 
@@ -119,13 +119,14 @@ function State({ course }: { course: CourseDetail }) {
   return (
     <div className={styles.state}>
       <p>
-        <TrainingPill of={studyStatus(course)} />
+        {isWithdrawn(course) ? <Pill icon={Clock}>No disponible</Pill> : <TrainingPill of={studyStatus(course)} />}
         {date ? <span className={cx((course.overdue || expired) && styles.late)}>{date}</span> : null}
       </p>
       {expired ? null : (
         <StepsMeter done={course.lessonsDone} total={course.lessonsTotal} tone={course.status === "COMPLETED" ? "ok" : "red"} label="Clases terminadas" />
       )}
-      <small>{amountText(course)}</small>
+      {/* Ya acreditado, la calificación va en el aviso de abajo. */}
+      {course.next.kind === "DONE" ? null : <small>{amountText(course)}</small>}
     </div>
   );
 }
@@ -135,7 +136,6 @@ const About = ({ course }: { course: CourseDetail }) => (
     items={[
       ["Duración", course.minutes ? minutesText(course.minutes) : null],
       ["Vigencia", course.validityMonths ? plural(course.validityMonths, "mes", "meses") : "No caduca"],
-      ["Instructor", course.instructorName],
       // La versión y las opiniones solo le sirven a quien arma el curso.
       course.preview ? ["Versión", course.version] : null,
       course.approvedAt ? ["Aprobado", dots(course.approvedByName, dateShort(course.approvedAt))] : null,
@@ -148,6 +148,7 @@ const About = ({ course }: { course: CourseDetail }) => (
 
 /** Lo que ayuda a prepararse, después de lo que hay que hacer. */
 function More({ course }: { course: CourseDetail }) {
+  const { instructor } = course;
   return (
     <>
       {course.documents.length > 0 ? (
@@ -170,6 +171,17 @@ function More({ course }: { course: CourseDetail }) {
       {course.description ? (
         <Section title="De qué trata">
           <RichText html={course.description} compact />
+        </Section>
+      ) : null}
+      {/* No va en la columna de al lado: esa se queda fija, y una presentación larga saldría cortada. */}
+      {instructor ? (
+        <Section title="Quién da el curso">
+          <Card>
+            <div className={styles.instructor}>
+              <PersonLine person={instructor} size={48} />
+              {instructor.bio ? <p>{instructor.bio}</p> : null}
+            </div>
+          </Card>
         </Section>
       ) : null}
     </>

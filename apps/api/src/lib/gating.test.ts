@@ -24,7 +24,7 @@ describe("computeCourseLock", () => {
       new Set<string>()
     );
     assert.equal(result.locked, true);
-    assert.match(result.lockReason ?? "", /Proteccion Ejecutiva/);
+    assert.equal(result.lockReason, 'Primero acredita "Proteccion Ejecutiva".');
   });
 
   it("prereq completado => desbloqueado", () => {
@@ -47,6 +47,17 @@ describe("computeCourseLock", () => {
     assert.equal(result.locked, true);
     assert.match(result.lockReason ?? "", /Curso B/);
     assert.doesNotMatch(result.lockReason ?? "", /Curso A/);
+  });
+
+  it("varios prereqs faltantes => los dice todos en una frase", () => {
+    const result = computeCourseLock(
+      [
+        { requiresId: "c-a", requiresTitle: "Curso A" },
+        { requiresId: "c-b", requiresTitle: "Curso B" }
+      ],
+      new Set<string>()
+    );
+    assert.equal(result.lockReason, 'Primero acredita "Curso A" y "Curso B".');
   });
 
   it("todos los prereqs completados => desbloqueado", () => {

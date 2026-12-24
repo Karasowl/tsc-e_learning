@@ -13,8 +13,11 @@ import { usePendingLessons } from "@/lib/outbox";
 /** Lo tiene acreditado hoy, aunque ya lo pueda renovar. */
 export const isDone = ({ status }: CourseCard) => status === "COMPLETED";
 
-/** Está en pausa o TSC lo quitó por un tiempo: no lo puede tomar y nadie espera que lo haga. */
-export const isOff = ({ next, locked }: CourseCard) => next.kind === "PAUSED" || (next.kind === "CLOSED" && !locked);
+/** TSC lo quitó por un tiempo: no se abre, sin importar en qué iba. */
+export const isWithdrawn = ({ next, locked }: CourseCard) => next.kind === "CLOSED" && !locked;
+
+/** En pausa o retirado: no lo puede tomar y nadie espera que lo haga. */
+export const isOff = (course: CourseCard) => course.next.kind === "PAUSED" || isWithdrawn(course);
 
 /** Se abre al acreditar otro curso. */
 export const isAfterAnother = ({ next, locked }: CourseCard) => next.kind === "CLOSED" && locked;
@@ -102,7 +105,8 @@ export function useAhead(courses: CourseCard[]): CourseCard[] {
 
 /** now: lo que sigue. open: se puede abrir. wait: depende de alguien más. closed: todavía no. */
 export type StepState = "done" | "now" | "open" | "wait" | "closed";
-export type LessonStep = LessonItem & { number: number; state: StepState; reason: string | null };
+/** Con el curso en pausa, ni lo ya visto se puede abrir: por eso `href` va aparte de `state`. */
+export type LessonStep = LessonItem & { number: number; state: StepState; reason: string | null; href: string | null };
 
 /** Las clases por sección, numeradas de corrido, con el motivo de las que siguen cerradas. */
 export function lessonSteps(course: CourseDetail): Array<{ id: string; title: string; lessons: LessonStep[] }> {
@@ -116,7 +120,7 @@ export function lessonSteps(course: CourseDetail): Array<{ id: string; title: st
       const state = lesson.done ? "done" : lesson.locked ? "closed" : lesson === now ? "now" : "open";
       // Si lo que está detenido es el curso, el motivo ya va arriba, una sola vez.
       const reason = state === "closed" && !isStopped(course) ? `Se abre al terminar la clase ${number - 1}` : null;
-      return { ...lesson, number, state, reason };
+      return { ...lesson, number, state, reason, href: lesson.locked ? null : lessonPath(course.id, lesson.id) };
     })
   }));
 }
@@ -129,7 +133,7 @@ const readyExam = (course: CourseDetail): ExamCard | undefined =>
 export function afterLesson(course: CourseDetail, lessonId: string): { href: string; label: string } {
   const lessons = lessonsOf(course);
   const following = lessons[lessons.findIndex((lesson) => lesson.id === lessonId) + 1];
-  const missing = course.preview ? undefined : lessons.find((lesson) => !lesson.done);
+  const missing = course.preview || isStopped(course) ? undefined : lessons.find((lesson) => !lesson.done);
   const next = following && !following.locked ? following : missing;
   if (next) {
     return { href: lessonPath(course.id, next.id), label: "Siguiente" };

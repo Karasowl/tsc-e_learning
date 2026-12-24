@@ -1,6 +1,6 @@
 /** Frases que dicen lo mismo en el inicio, en la ficha del curso y en la clase. */
-import type { CourseCard, CourseDetail, IsoDate, LessonItem, SessionRow } from "@/lib/contract";
-import { dateWeekday, daysUntil, listText, plural, timeText } from "@/lib/format";
+import type { CourseCard, IsoDate, LessonItem, SessionRow } from "@/lib/contract";
+import { dateWeekday, daysUntil, percentText, plural, timeText } from "@/lib/format";
 import { progressText } from "@/parts/course";
 
 /** Lo que trae una clase: con pocos datos en el teléfono conviene saber si es video. */
@@ -16,9 +16,12 @@ export const LESSON_KIND: Record<LessonItem["kind"], string> = {
  * va a empezar otra vuelta o cuántas clases lleva.
  */
 export function amountText(course: CourseCard): string {
-  const { status, lessonsDone: done, lessonsTotal: total } = course;
+  const { status, scorePercent, lessonsDone: done, lessonsTotal: total } = course;
   if (status === "EXPIRED") {
     return progressText({ ...course, status: "NOT_STARTED", lessonsDone: 0 });
+  }
+  if (status === "COMPLETED" && scorePercent !== null) {
+    return `Lo acreditaste con ${percentText(scorePercent)}`;
   }
   return status === "COMPLETED" || done === 0 ? progressText(course) : `${done} de ${plural(total, "clase", "clases")}`;
 }
@@ -28,15 +31,8 @@ export const dots = (...parts: Array<string | null | undefined | false>) => part
 /** Pone el punto final, salvo que ya acabe en uno: "a las 9:00 a. m." no lleva dos. */
 export const sentence = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
-/** Con el nombre del curso, el botón no cabría en un teléfono. Cuál es lo dice `priorText`. */
+/** Con el nombre del curso, el botón no cabría en un teléfono. Cuál es lo dice el motivo. */
 export const GO_TO_PRIOR = "Ir al curso que va antes";
-
-/** Qué acreditar antes y, si no está en su lista, a quién pedírselo. */
-export function priorText({ id, next, prerequisites }: CourseDetail): string {
-  const missing = prerequisites.filter((item) => !item.done).map((item) => `"${item.title}"`);
-  const ask = next.href === `/cursos/${id}` ? ` Pídele a tu supervisor que te ${missing.length > 1 ? "los" : "lo"} asigne.` : "";
-  return `Primero acredita ${listText(missing, missing.length)}.${ask}`;
-}
 
 /** "Lugar: caseta 2." o "Es por videollamada." */
 export const whereText = ({ place, meetingUrl }: Pick<SessionRow, "place" | "meetingUrl">) =>

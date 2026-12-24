@@ -18,7 +18,7 @@ import { Bones, Button, Dialog, Empty, ErrorState, Problem, toast } from "@/ui";
 import { LessonHead } from "./LessonHead";
 import { LessonIndex } from "./LessonIndex";
 import { afterLesson, isAfterAnother, isOff, isStopped, lessonPath, lessonsOf, useCourse, withDone } from "./progress";
-import { GO_TO_PRIOR, priorText } from "./words";
+import { GO_TO_PRIOR } from "./words";
 import styles from "./lesson.module.css";
 
 export default function Lesson() {
@@ -44,7 +44,13 @@ export default function Lesson() {
           {closed ? (
             <Closed courseId={id} course={course.data} reason={lesson.problem?.message} />
           ) : data ? (
-            <Reading course={course.data} saveCourse={course.set} reloadCourse={course.reload} lesson={{ ...data, done: here?.done ?? data.done }} reload={lesson.reload} />
+            <Reading
+              course={course.data}
+              saveCourse={course.set}
+              reloadCourse={course.reload}
+              lesson={{ ...data, done: here?.done ?? data.done }}
+              reload={lesson.reload}
+            />
           ) : lesson.problem ? (
             <Missing courseId={id} problem={lesson.problem} retry={lesson.reload} busy={lesson.refreshing} />
           ) : (
@@ -197,14 +203,13 @@ function Closed({ courseId, course, reason }: { courseId: string; course: Course
   const lessons = course ? lessonsOf(course) : [];
   const number = lessons.findIndex((lesson) => !lesson.done && !lesson.locked) + 1;
   const first = lessons[number - 1];
-  let text = reason ?? course?.lockReason ?? "En la ficha del curso dice qué te falta.";
+  let text = course?.lockReason ?? reason ?? "En la ficha del curso dice qué te falta.";
   let go: { href: string; label: string } | null = null;
   if (course && first && !isStopped(course)) {
     text = `Primero termina la clase ${number}, "${first.title}".`;
     go = { href: lessonPath(courseId, first.id), label: `Ir a la clase ${number}` };
-  } else if (course && isAfterAnother(course)) {
-    text = priorText(course);
-    go = course.next.href === sheet ? null : { href: course.next.href, label: GO_TO_PRIOR };
+  } else if (course && isAfterAnother(course) && course.next.href !== sheet) {
+    go = { href: course.next.href, label: GO_TO_PRIOR };
   }
   return (
     <Empty

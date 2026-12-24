@@ -51,16 +51,14 @@
   color: var(--text-soft);
   font-size: var(--size-sm);
 }
+/* Completo, aunque sea largo: es lo que distingue un curso de otro. */
 .tileTitle {
-  display: -webkit-box;
   color: var(--text-strong);
   font-family: var(--font-display);
   font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.15;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  text-wrap: balance;
 }
 .tileState {
   display: flex;

@@ -61,10 +61,11 @@ function Steps({ course }: { course: CourseCard }) {
     // Empieza otra vuelta: cuenta lo que pide, no lo que ya había hecho.
     return <small>{amountText({ ...course, status: "EXPIRED" })}</small>;
   }
+  const amount = done > 0 ? `${done} de ${plural(total, "clase", "clases")}` : minutes ? `Dura ${minutesText(minutes)}` : null;
   return total > 0 ? (
     <div className={styles.steps}>
       <StepsMeter done={done} total={total} label="Clases terminadas" />
-      <small>{done > 0 ? `${done} de ${plural(total, "clase", "clases")}` : minutes ? `Dura ${minutesText(minutes)}` : null}</small>
+      {amount ? <small>{amount}</small> : null}
     </div>
   ) : null;
 }

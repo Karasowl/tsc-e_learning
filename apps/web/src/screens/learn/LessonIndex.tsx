@@ -5,7 +5,7 @@ import type { CourseDetail } from "@/lib/contract";
 import { minutesText } from "@/lib/format";
 import { Link } from "@/lib/router";
 import { cx } from "@/ui";
-import { lessonPath, lessonSteps, type LessonStep } from "./progress";
+import { lessonSteps, type LessonStep } from "./progress";
 import { StepMark } from "./StepMark";
 import styles from "./lesson.module.css";
 
@@ -18,7 +18,7 @@ export function LessonIndex({ course, current }: { course: CourseDetail; current
           <ol>
             {module.lessons.map((lesson) => (
               <li key={lesson.id}>
-                <Item courseId={course.id} lesson={lesson} current={lesson.id === current} />
+                <Item lesson={lesson} current={lesson.id === current} />
               </li>
             ))}
           </ol>
@@ -28,7 +28,7 @@ export function LessonIndex({ course, current }: { course: CourseDetail; current
   );
 }
 
-function Item({ courseId, lesson, current }: { courseId: string; lesson: LessonStep; current: boolean }) {
+function Item({ lesson, current }: { lesson: LessonStep; current: boolean }) {
   const inside = (
     <>
       <StepMark state={lesson.state} number={lesson.number} />
@@ -38,10 +38,10 @@ function Item({ courseId, lesson, current }: { courseId: string; lesson: LessonS
       </span>
     </>
   );
-  return lesson.state === "closed" ? (
-    <span className={cx(styles.item, styles.off)}>{inside}</span>
+  return lesson.href === null ? (
+    <span className={cx(styles.item, lesson.state === "closed" && styles.off)}>{inside}</span>
   ) : (
-    <Link href={lessonPath(courseId, lesson.id)} replace className={styles.item} {...(current ? { "aria-current": "page" as const } : {})}>
+    <Link href={lesson.href} replace className={styles.item} {...(current ? { "aria-current": "page" as const } : {})}>
       {inside}
     </Link>
   );

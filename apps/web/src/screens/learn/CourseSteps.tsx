@@ -5,7 +5,7 @@ import { ClipboardCheck, ClipboardList } from "lucide-react";
 import type { CourseDetail, ExamCard, SessionRow } from "@/lib/contract";
 import { dateLong, listText, minutesText, percentText, plural } from "@/lib/format";
 import { Card, IconTile, List, ListItem, Section } from "@/ui";
-import { isStopped, lessonPath, lessonSteps, type StepState } from "./progress";
+import { isStopped, lessonSteps, type StepState } from "./progress";
 import { StepMark } from "./StepMark";
 import { dots, LESSON_KIND, sentence, whenText, whereText } from "./words";
 import styles from "./steps.module.css";
@@ -18,19 +18,22 @@ export function CourseSteps({ course, session }: { course: CourseDetail; session
     return null;
   }
   return (
-    <Section title={course.preview ? "Lo que pide" : accredited ? "Lo que tomaste" : "Qué te falta"} lead={course.preview || accredited ? null : whatIsLeft(course)}>
+    <Section
+      title={course.preview ? "Lo que pide" : accredited ? "Lo que tomaste" : "Qué te falta"}
+      lead={course.preview || accredited ? null : whatIsLeft(course)}
+    >
       <Card flush>
         {groups.map(({ id, title, lessons }) => (
           <div key={id} className={styles.group}>
             {groups.length > 1 ? <h3>{title}</h3> : null}
             <List label={title}>
-              {lessons.map(({ id: lessonId, title: name, kind, minutes, number, state, reason }) => (
+              {lessons.map(({ id: lessonId, title: name, kind, minutes, number, state, reason, href }) => (
                 <ListItem
                   key={lessonId}
                   start={<StepMark state={state} number={number} />}
                   title={name}
                   detail={reason ?? dots(state === "now" && "Es la que sigue", LESSON_KIND[kind], minutes ? minutesText(minutes) : null)}
-                  href={state === "closed" ? null : lessonPath(course.id, lessonId)}
+                  href={href}
                 />
               ))}
             </List>
@@ -92,7 +95,11 @@ function Exam({ exam, course }: { exam: ExamCard; course: CourseDetail }) {
         title={exam.title}
         detail={
           <>
-            {dots(plural(exam.questions, "pregunta", "preguntas"), exam.minutes ? minutesText(exam.minutes) : "Sin límite de tiempo", `Mínimo ${percentText(exam.passingPercent)}`)}
+            {dots(
+              plural(exam.questions, "pregunta", "preguntas"),
+              exam.minutes ? minutesText(exam.minutes) : "Sin límite de tiempo",
+              `Mínimo ${percentText(exam.passingPercent)}`
+            )}
             {/* Si lo detenido es el curso, el motivo ya va arriba. */}
             {isStopped(course) ? null : (
               <>

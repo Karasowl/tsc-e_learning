@@ -21,6 +21,9 @@ const lessonsDone = async (api: Api, who: Who, course: NewCourse) => (await api.
 const sheetOf = (course: NewCourse) => new RegExp(`/cursos/${course.id}$`);
 const lessonOf = (course: NewCourse, number: number) => new RegExp(`/clase/${course.lessonIds[number - 1]}$`);
 
+/** El botón de lo que sigue, cuando le toca a la persona. */
+const doNext = (page: Page) => page.getByRole("link", { name: /^(Empezar|Seguir|Presentar)/ });
+
 /** Una clase recién abierta no hace caso al segundo toque de un doble toque. Este toque es largo. */
 const CALM = { delay: 700 };
 const complete = (page: Page) => page.getByRole("button", { name: "Completar y seguir" }).click(CALM);
@@ -93,22 +96,38 @@ test("lo que está cerrado dice qué falta y lleva ahí", async ({ api, enter, p
 });
 
 test("si depende de alguien más, dice qué va a pasar y no pide nada", async ({ api, enter, page }) => {
-  const [failed, paused] = await Promise.all([api.newCourse(), api.newCourse()]);
-  const guard = await api.newPerson({ courseIds: [failed.id, paused.id] });
-  await api.finishLessons(guard, failed);
-  await api.takeExam(guard, failed, 1);
-  await changeAssignments(api, guard, "PAUSE", paused);
-  const doNext = page.getByRole("link", { name: /^(Empezar|Seguir|Presentar)/ });
+  const course = await api.newCourse();
+  const guard = await api.newPerson({ courseIds: [course.id] });
+  await api.finishLessons(guard, course);
+  await api.takeExam(guard, course, 1);
 
-  await enter(guard, `/cursos/${failed.id}`);
+  await enter(guard, `/cursos/${course.id}`);
   await expect(page.getByText("Vas a reforzar lo que faltó")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Los temas que vas a reforzar" })).toBeVisible();
-  await expect(doNext).toHaveCount(0);
+  await expect(doNext(page)).toHaveCount(0);
+});
 
-  await page.goto("/cursos");
-  await page.getByRole("list", { name: "Detenidos" }).getByRole("link", { name: new RegExp(paused.title) }).click();
+test("un curso detenido dice por qué y no ofrece lo que no se abre", async ({ api, enter, page }) => {
+  const [paused, withdrawn] = await Promise.all([api.newCourse(), api.newCourse()]);
+  const guard = await api.newPerson({ courseIds: [paused.id, withdrawn.id] });
+  await api.finishLessons(guard, paused);
+  await changeAssignments(api, guard, "PAUSE", paused);
+  await api.as("admin").post(`/admin/courses/${withdrawn.id}/unpublish`);
+
+  await enter(guard, "/cursos");
+  const stopped = page.getByRole("list", { name: "Detenidos" });
+  await stopped.getByRole("link", { name: new RegExp(paused.title) }).click();
   await expect(page.getByText("Este curso está en pausa")).toBeVisible();
-  await expect(doNext).toHaveCount(0);
+  await expect(doNext(page)).toHaveCount(0);
+  // En pausa no se abre ni lo que ya vio.
+  await expect(page.getByText("Clase 1 del curso")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Clase 1 del curso/ })).toHaveCount(0);
+
+  await page.goBack();
+  await stopped.getByRole("link", { name: new RegExp(withdrawn.title) }).click();
+  await expect(page.getByText("Este curso no está disponible por ahora")).toBeVisible();
+  await expect(page.getByText("No disponible", { exact: true })).toBeVisible();
+  await expect(doNext(page)).toHaveCount(0);
 });
 
 test("al acreditar tiene su constancia y opina con un toque", async ({ api, enter, page }) => {
@@ -127,6 +146,23 @@ test("al acreditar tiene su constancia y opina con un toque", async ({ api, ente
   await expect(page.getByText("Gracias por tu opinión")).toBeVisible();
   await page.reload();
   await expect(stars.getByRole("button", { pressed: true })).toHaveAccessibleName("4 de 5, bueno");
+});
+
+test("en la ficha lee quién da el curso y cómo se presenta", async ({ api, enter, page }) => {
+  const course = await api.newCourse();
+  const teacher = await api.newPerson({ roles: ["TEACHER"], jobTitle: "Jefe de capacitación" });
+  await api.as("admin").put(`/admin/courses/${course.id}`, { teacherId: teacher.id });
+  const guard = await api.newPerson({ courseIds: [course.id] });
+
+  await enter(guard, `/cursos/${course.id}`);
+  await expect(page.getByRole("heading", { name: "Quién da el curso" })).toBeVisible();
+  await expect(page.getByText(teacher.name)).toBeVisible();
+  await expect(page.getByText("Jefe de capacitación")).toBeVisible();
+
+  await api.as(teacher).put("/me", { bio: "Doce años en andenes de carga.\nBúscame en la caseta 2." });
+  await page.reload();
+  // Con el mismo salto de renglón con que la escribió.
+  await expect.poll(() => page.getByText("Doce años en andenes").innerText()).toBe("Doce años en andenes de carga.\nBúscame en la caseta 2.");
 });
 
 test("el instructor ve su curso como un colaborador y nada se guarda", async ({ api, enter, page }) => {
