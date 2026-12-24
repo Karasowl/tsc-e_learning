@@ -181,7 +181,7 @@ test("con el teléfono se le agrega la constancia que trae de otro lugar", async
   expect(await mine()).toHaveLength(0);
 });
 
-test("nombrar instructor desde su expediente pregunta antes, y su cuenta ya abre lo suyo", async ({ api, enter, browser }) => {
+test("nombrar instructor desde su expediente pregunta antes, y al entrar otra vez su cuenta ya abre lo suyo", async ({ api, enter, browser }) => {
   const person = await api.newPerson({ name: `Nadia Instruye ${letters()}` });
   // Como colaboradora, esa dirección la regresa a su inicio.
   const theirs = await enterAside(browser, person, "/gestion/refuerzos");
@@ -198,8 +198,13 @@ test("nombrar instructor desde su expediente pregunta antes, y su cuenta ya abre
   await question.getByRole("button", { name: "Nombrar instructor" }).click();
   await expect(page.getByText(`${person.name} ya está en Instructores.`)).toBeVisible();
   await theirs.goto("/gestion/refuerzos");
-  await expect(heading(theirs, "Refuerzos")).toBeVisible();
+  await expect(theirs.getByText("Tu sesión se cerró")).toBeVisible();
   await theirs.context().close();
+
+  await api.enterAgain(person);
+  const again = await enterAside(browser, person, "/gestion/refuerzos");
+  await expect(heading(again, "Refuerzos")).toBeVisible();
+  await again.context().close();
 });
 
 test("sin señal no se suspende a nadie, y la cuenta suspendida se queda fuera hasta reactivarla", async ({ api, enter, browser, context }) => {
