@@ -231,7 +231,7 @@ test("sin señal no se suspende a nadie, y la cuenta suspendida se queda fuera h
     await theirs.getByRole("button", { name: "Entrar", exact: true }).click();
   };
   await logIn();
-  await expect(theirs.getByRole("alert")).toContainText("suspendida");
+  await expect(theirs.getByRole("alert").filter({ hasText: "suspendida" })).toBeVisible();
 
   await page.getByRole("button", { name: "Reactivar cuenta" }).click();
   await expect(page.getByText("Su cuenta está suspendida")).toHaveCount(0);

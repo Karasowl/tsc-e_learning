@@ -299,6 +299,8 @@ export const test = base.extend<Fixtures>({
 /** Ya no hay nada cargando. */
 export async function settled(page: Page): Promise<void> {
   await page.waitForLoadState("load");
+  // Mientras la app arranca tampoco hay nada cargando: primero tiene que estar en pantalla.
+  await page.locator("main").first().waitFor({ timeout: 20_000 });
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
 }
 

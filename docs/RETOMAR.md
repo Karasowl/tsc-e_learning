@@ -40,18 +40,18 @@ Todo lo que pidió Ismael tiene su pantalla y su API, con pruebas:
 - **Seguridad:** una revisión completa y su corrección, en la API y en la web.
 - **Datos de ejemplo:** una empresa inventada con un año de historia, 12 cursos y 141 preguntas.
 
-El 24 de diciembre pasaron las 449 pruebas de la API, las de las doce áreas en navegador (teléfono y
-computadora) y `e2e/historia.spec.ts`, que recorre todo con gente nueva: nombrar a un administrador,
-que esa persona nombre a un instructor, armar curso y examen, asignar, reprobar, reforzar, aprobar, constancia,
-evaluación de quien capacita y reporte para el cliente.
+El 24 de diciembre se corrió todo con el paquete cerrado. Pasaron los tipos, las 453 pruebas de la API y
+las dos imágenes de Docker, que se armaron y encendieron contra una base vacía. En el navegador pasaron
+239, 49 se omiten a propósito y 13 fallaron: 11 por la prueba y 2, la misma en teléfono y en computadora,
+por la app, que enseñaba "Presentar el examen" a quien acababa de empezarlo. Ya corregidas, las 13 pasan.
+`e2e/historia.spec.ts` recorre todo con gente nueva: nombrar a un administrador, que esa persona nombre a
+un instructor, armar curso y examen, asignar, reprobar, reforzar, aprobar, constancia, evaluación de quien
+capacita y reporte para el cliente.
 
 ## Qué falta, en orden
 
-1. **Una corrida completa** con el paquete cerrado: tipos, pruebas, compilación, navegador y las dos
-   imágenes de Docker.
-2. **Enseñarle a Ismael** capturas por rol en teléfono, tableta y computadora, y el PDF de una
-   constancia y de un reporte.
-3. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
+1. **Que Ismael vea** las capturas por rol y los PDF, y conteste lo de la tabla de abajo.
+2. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
 
 Los 16 detalles que estaban anotados aquí ya están corregidos. El de la casilla para escoger de
 `parts/assign.tsx` no necesitó cambio: responde al toque todo su renglón, que mide 65 px de alto.
@@ -97,6 +97,12 @@ Google, escanear e imprimir una constancia, y los enlaces directos en Vercel.
 - Todas las pruebas de la API a la vez necesitan más de 100 conexiones de PostgreSQL. Con el límite de
   costumbre fallan salteadas con un 500. Se arregla con `max_connections = 400`.
 - `packages/db` y `packages/wp-compat` se usan ya compilados: después de cambiarlos, `pnpm preparar`.
+- En las pruebas de navegador, `getByRole("alert")` lleva siempre su texto: Next.js pone un aviso propio,
+  invisible, en todas las pantallas.
+- La API de las pruebas de navegador (puerto 4100) no toma sola los cambios. Después de tocar la API se
+  detiene, y Playwright enciende otra.
+- En la nube, Docker Hub rechaza la descarga de `node:24-alpine`. La misma imagen baja de
+  `mirror.gcr.io/library/node:24-alpine` y se le pone ese nombre antes de armar.
 - Un error de sintaxis en una pantalla tira todas las demás en `pnpm dev`.
 - El trabajo sin señal y los avisos solo se encienden con la web compilada. Por eso
   `instalada.spec.ts` levanta la suya. En la nube lleva `E2E_CHROMIUM=/opt/pw-browsers/chromium`.

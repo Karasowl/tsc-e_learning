@@ -20,7 +20,7 @@ test("se equivoca de contraseña, solo corrige eso y llega a donde iba", async (
   await expect(title(page)).toHaveText("Entra a tu cuenta");
 
   await logIn(page, employeeCode.toLowerCase(), "la-de-antes");
-  await expect(page.getByRole("alert")).toContainText("La contraseña no coincide");
+  await expect(page.getByRole("alert").filter({ hasText: "La contraseña no coincide" })).toBeVisible();
   await expect(identifierOf(page)).toHaveValue(employeeCode.toLowerCase());
   await expect(passwordOf(page)).toBeFocused();
   // Quedó seleccionada: escribir la reemplaza.
@@ -40,7 +40,7 @@ test("activa su cuenta aunque se vaya la señal, y el enlace sirve una sola vez"
   await page.getByLabel("Tu contraseña nueva").fill(PASSWORD);
   await context.setOffline(true);
   await activate.click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos conectar" })).toBeVisible();
   await expect(page.getByLabel("Tu contraseña nueva")).toHaveValue(PASSWORD);
 
   await context.setOffline(false);

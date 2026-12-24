@@ -160,7 +160,7 @@ test("las fechas se escriben a mano sin que se borren, y al revés dice qué cor
     // Mismo día y mes: el navegador acomoda la fecha según el idioma del aparato.
     await scope.getByRole("textbox", { name: "Hasta" }).pressSequentially("01012026");
     await scope.getByRole("textbox", { name: "Desde" }).fill("2026-02-28");
-    await expect(scope.getByRole("alert")).toHaveText("Tiene que ir después de la primera.");
+    await expect(scope.getByRole("alert").filter({ hasText: "Tiene que ir después de la primera." })).toBeVisible();
   });
   // Quedó lo último que sí tenía sentido: hasta el 1 de enero, cuando todavía no se le asignaba.
   await expect(page.getByText("Nadie coincide con esos filtros")).toBeVisible();

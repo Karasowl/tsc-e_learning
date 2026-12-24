@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ExamAttempt, ExamIntro } from "@/lib/contract";
-import { useAction } from "@/lib/data";
+import { refresh, useAction } from "@/lib/data";
 import { minutesText, numberText, percentText, plural } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { navigate } from "@/lib/router";
@@ -43,6 +43,8 @@ export function Ready({ exam, reload }: { exam: ExamIntro; reload: () => Promise
         throw error;
       }
       await navigate(`/examen/${id}/presentar`, { replace: true });
+      // Si se sale enseguida, el curso y esta pantalla tienen que decir que ya lo empezó.
+      refresh("/me/", "/courses/", `/quizzes/${id}/`);
     },
     { inline: true }
   );
