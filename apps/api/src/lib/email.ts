@@ -2,7 +2,7 @@
  * Correo saliente. Solo sale de verdad en producción y con el servidor de correo
  * configurado: ni en pruebas ni en desarrollo se le escribe a nadie.
  */
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer, { type TransportOptions, type Transporter } from "nodemailer";
 import { getConfig } from "./config.js";
 import { escapeHtml } from "./rich-text.js";
 
@@ -31,7 +31,7 @@ export async function sendEmail(message: EmailMessage): Promise<string | null> {
     connectionTimeout: 8_000,
     greetingTimeout: 8_000,
     socketTimeout: 15_000
-  } as nodemailer.TransportOptions);
+  } as TransportOptions);
   const result = (await transporter.sendMail({ from: smtp.from, ...message })) as { messageId?: string };
   return result.messageId ?? null;
 }

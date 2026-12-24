@@ -2,7 +2,7 @@
  * Servidor de correo de prueba, en esta máquina. Acepta, rechaza o corta como uno de verdad:
  * así los errores son los que daría en producción, y no se le escribe a nadie.
  */
-import nodemailer from "nodemailer";
+import nodemailer, { type TransportOptions, type Transporter } from "nodemailer";
 import { createServer, type Socket } from "node:net";
 import { after, mock } from "node:test";
 import type { AppConfig } from "../lib/config.js";
@@ -64,9 +64,9 @@ export async function fakeMail() {
   const port = address && typeof address === "object" ? address.port : 0;
 
   const hangUpAll = () => sockets.forEach((socket) => socket.destroy());
-  const open = new Set<nodemailer.Transporter>();
+  const open = new Set<Transporter>();
   const createTransport = nodemailer.createTransport.bind(nodemailer);
-  mock.method(nodemailer, "createTransport", (options: nodemailer.TransportOptions) => {
+  mock.method(nodemailer, "createTransport", (options: TransportOptions) => {
     const transport = createTransport(options);
     open.add(transport);
     const send = transport.sendMail.bind(transport);

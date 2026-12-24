@@ -24,7 +24,7 @@ pide cada una. Aquí está lo que ese archivo no cuenta. Las reglas del negocio 
   primera vez que la persona entra.
 - El permiso dice qué se puede hacer y `scope.ts` dice sobre quién.
 - Los intentos de entrar se cuentan por cuenta y por dirección de internet. Por eso importa
-  `TRUST_PROXY_HOPS`.
+  `TRUST_PROXY`.
 
 ## Escribir en la base
 

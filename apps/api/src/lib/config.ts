@@ -28,9 +28,9 @@ const configSchema = z.object({
   // Peticiones por minuto de cada persona con sesión, o de cada dirección sin ella. Las
   // pruebas de punta a punta lo suben porque mandan todo desde una sola dirección.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
-  // Cuántos servidores intermedios hay delante de la API (en producción, uno). Con 0
-  // se usa la dirección de la conexión y no se cree lo que diga X-Forwarded-For.
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
+  // A qué direcciones se les cree lo que digan en X-Forwarded-For, separadas por comas. Vacío: en
+  // producción a las redes privadas, que es donde está el servidor intermedio, y fuera de ella a ninguna.
+  TRUST_PROXY: z.string().optional(),
   // Claves para mandar avisos al teléfono. Sin ellas, los avisos solo se ven en la app.
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -65,11 +65,14 @@ export type AppConfig = {
     batch: number;
   };
   rateLimitMax: number;
-  trustProxyHops: number;
+  /** Los servidores intermedios a los que se les cree de quién es cada petición. */
+  trustProxy: string[] | false;
   push: { publicKey: string; privateKey: string; subject: string } | null;
   superadminEmail: string | undefined;
   corsOrigins: string[];
 };
+
+const listOf = (text: string | undefined) => (text ?? "").split(",").map((value) => value.trim()).filter(Boolean);
 
 let current: AppConfig | null = null;
 
@@ -98,6 +101,8 @@ export function readConfig(env = process.env): AppConfig {
     }
   }
 
+  const trusted = listOf(parsed.TRUST_PROXY || (parsed.NODE_ENV === "production" ? "loopback,linklocal,uniquelocal" : ""));
+
   return {
     nodeEnv: parsed.NODE_ENV,
     apiPort: parsed.API_PORT,
@@ -123,7 +128,7 @@ export function readConfig(env = process.env): AppConfig {
       batch: parsed.NOTIFICATIONS_WORKER_BATCH
     },
     rateLimitMax: parsed.RATE_LIMIT_MAX,
-    trustProxyHops: parsed.TRUST_PROXY_HOPS ?? (parsed.NODE_ENV === "production" ? 1 : 0),
+    trustProxy: trusted.length > 0 ? trusted : false,
     push:
       parsed.VAPID_PUBLIC_KEY && parsed.VAPID_PRIVATE_KEY
         ? {
@@ -133,8 +138,6 @@ export function readConfig(env = process.env): AppConfig {
           }
         : null,
     superadminEmail: parsed.SUPERADMIN_EMAIL?.trim().toLowerCase() || undefined,
-    corsOrigins: parsed.CORS_ORIGINS
-      ? parsed.CORS_ORIGINS.split(",").map((value) => value.trim()).filter(Boolean)
-      : []
+    corsOrigins: listOf(parsed.CORS_ORIGINS)
   };
 }

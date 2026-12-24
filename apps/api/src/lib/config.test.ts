@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import Fastify from "fastify";
 import { readConfig } from "./config.js";
 
 describe("config · storage driver", () => {
@@ -49,9 +50,25 @@ describe("config · producción", () => {
     assert.throws(() => readConfig({ ...base }), /JWT_SECRET/);
   });
 
-  it("detrás del servidor intermedio usa la dirección real de cada persona", () => {
-    assert.equal(readConfig({ ...base, ...ready }).trustProxyHops, 1);
-    assert.equal(readConfig({ DATABASE_URL: base.DATABASE_URL }).trustProxyHops, 0);
+  it("detrás del servidor intermedio usa la dirección real de cada persona, y nadie se inventa otra", async () => {
+    const reader = async (env: NodeJS.ProcessEnv) => {
+      const server = Fastify({ trustProxy: readConfig(env).trustProxy });
+      server.get("/", (request) => request.ip);
+      return async (remoteAddress: string, forwarded: string) =>
+        (await server.inject({ url: "/", remoteAddress, headers: { "x-forwarded-for": forwarded } })).body;
+    };
+    for (const env of [{ ...base, ...ready }, { ...base, ...ready, TRUST_PROXY: "" }]) {
+      const seen = await reader(env);
+      assert.equal(await seen("172.18.0.2", "201.10.10.10"), "201.10.10.10");
+      // Lo que la persona agregue por su cuenta queda a la izquierda y no cuenta.
+      assert.equal(await seen("172.18.0.2", "8.8.8.8, 201.10.10.10"), "201.10.10.10");
+      // Quien llega directo desde internet no puede decir que es otro.
+      assert.equal(await seen("201.10.10.10", "8.8.8.8"), "201.10.10.10");
+    }
+    // Con otro servicio de internet delante, se agregan sus direcciones.
+    const seen = await reader({ ...base, ...ready, TRUST_PROXY: "uniquelocal, 198.51.100.0/24" });
+    assert.equal(await seen("172.18.0.2", "201.10.10.10, 198.51.100.7"), "201.10.10.10");
+    assert.equal(await (await reader({ DATABASE_URL: base.DATABASE_URL }))("127.0.0.1", "8.8.8.8"), "127.0.0.1");
   });
 
   it("no arranca si las constancias y los correos fueran a llevar una dirección local", () => {

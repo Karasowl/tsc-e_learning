@@ -31,7 +31,7 @@ tsc run --rm -T api tar czf - -C /app/storage . > respaldo-archivos-$(date +%F).
 | `WEB_PUBLIC_URL` y `API_PUBLIC_URL` | La API no enciende si apuntan a la propia máquina. La primera sale en el código QR de cada constancia: tiene que ser la dirección definitiva. |
 | `SEAL_SECRET` | Las constancias se sellan con la llave de las sesiones, y cambiar aquella dejaría sin sello válido a las ya emitidas. Se pone una vez y no se cambia nunca. |
 | `SUPERADMIN_EMAIL` | Nadie puede nombrar administradores. Es el correo de una cuenta que ya existe. |
-| `TRUST_PROXY_HOPS` | Con un valor equivocado, toda la empresa comparte el mismo límite de intentos para entrar. Detrás de un solo servidor intermedio es `1`. |
+| `TRUST_PROXY` | Se deja vacía: la API ya confía en el servidor intermedio que está en su red privada. Solo se llena si delante se pone otro servicio de internet. Con un valor equivocado, toda la empresa comparte el mismo límite de intentos para entrar. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` | Los avisos solo se ven dentro de la app y no suenan en el teléfono. |
 | `LOCAL_STORAGE_ROOT` | Tiene que ser `/app/storage`. Con una ruta relativa, las fotos y los videos se pierden al publicar. |
 

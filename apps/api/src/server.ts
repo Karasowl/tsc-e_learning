@@ -131,7 +131,7 @@ export async function buildServer(
     // Quien comprueba una constancia puede pegar la dirección completa en vez del código.
     routerOptions: { maxParamLength: 300 },
     // Sin esto, detrás del servidor intermedio toda la empresa parece una sola persona.
-    trustProxy: config.trustProxyHops > 0 ? config.trustProxyHops : false
+    trustProxy: config.trustProxy
   });
   if (onRoute) {
     server.addHook("onRoute", ({ method, url }) => onRoute({ method, url }));

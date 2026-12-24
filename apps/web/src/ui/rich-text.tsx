@@ -22,7 +22,7 @@ export function cleanHtml(html: string): string {
       FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "svg", "math"],
       FORBID_ATTR: ["style", "class", "id"],
       ALLOW_DATA_ATTR: false
-    })
+    }) ?? ""
   );
   for (const frame of box.querySelectorAll("iframe")) {
     if (!VIDEO_HOSTS.includes(hostOf(frame.src))) {
