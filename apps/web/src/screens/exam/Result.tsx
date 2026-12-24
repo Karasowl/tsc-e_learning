@@ -6,16 +6,19 @@
  */
 import { useState } from "react";
 import { Ban, Hourglass } from "lucide-react";
-import type { CourseDetail, ExamAttempt, ExamResult } from "@/lib/contract";
+import type { CourseDetail, ExamAttempt, ExamIntro, ExamResult } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { useMedia } from "@/lib/hooks";
 import { useParams, useTitle } from "@/lib/router";
 import { can, useMe } from "@/lib/session";
-import { BackLink, Bones, Button, Callout, Empty, Loaded, Page, Split, Stack } from "@/ui";
-import { Answers, Lessons, lessonsFor, Topics } from "./ResultDetails";
+import { homeOf } from "@/routes";
+import { BackLink, Button, Callout, Page, Split, Stack } from "@/ui";
+import { Panel } from "./Panel";
+import { Answers, Lessons, lessonsFor, type Shown, Topics } from "./ResultDetails";
 import { NextStep } from "./ResultNext";
 import { Verdict } from "./ResultVerdict";
-import { Survey } from "./Survey";
+import { type Replies, Survey } from "./Survey";
+import { Waiting } from "./Waiting";
 
 export default function Result() {
   const { attemptId } = useParams<"attemptId">();
@@ -24,37 +27,39 @@ export default function Result() {
   const { data, problem } = result;
   useTitle(data ? `Resultado de ${data.course.title}` : null);
 
-  if (!data && problem?.code === "IN_PROGRESS") {
-    return <StillOpen attemptId={attemptId} />;
-  }
-  if (!data && problem?.code === "VOIDED") {
+  if (data) {
     return (
       <Page>
-        <Empty icon={Ban} title="Este intento se anuló" action={<Button href="/cursos">Ir a mis cursos</Button>}>
-          {problem.message}
-        </Empty>
+        {data.person.id === me.id && !data.preview ? (
+          <Mine result={data} onSurvey={() => result.set({ ...data, survey: null })} />
+        ) : (
+          <Theirs result={data} />
+        )}
       </Page>
     );
   }
-  return (
-    <Page>
-      <Loaded of={result} loading={<Bones rows={3} height={160} />}>
-        {(found) =>
-          found.person.id === me.id && !found.preview ? (
-            <Mine result={found} onSurvey={() => result.set({ ...found, survey: null })} />
-          ) : (
-            <Theirs result={found} />
-          )
-        }
-      </Loaded>
-    </Page>
-  );
+  if (problem?.code === "IN_PROGRESS") {
+    return <StillOpen attemptId={attemptId} />;
+  }
+  if (problem?.code === "VOIDED") {
+    return (
+      <Page>
+        <Panel icon={Ban} title="Este intento se anuló" actions={<GoHome />}>
+          <p>{problem.message}</p>
+        </Panel>
+      </Page>
+    );
+  }
+  return <Waiting title="Resultado del examen" problem={problem} onRetry={() => void result.reload()} busy={result.refreshing} />;
 }
 
 function Mine({ result, onSurvey }: { result: ExamResult; onSurvey: () => void }) {
   const wide = useMedia("(min-width: 1024px)");
   const course = useApi<CourseDetail>(`/courses/${result.course.id}`);
+  // Al girar la tableta cambia el acomodo y todo se monta de nuevo. Lo que lleva escogido vive aquí.
+  const [replies, setReplies] = useState<Replies>({});
   const [thanks, setThanks] = useState(false);
+  const [show, setShow] = useState<Shown>("wrong");
   const review = result.passed ? [] : lessonsFor(result, course.data);
 
   const next = <NextStep result={result} course={course} review={review} />;
@@ -62,6 +67,8 @@ function Mine({ result, onSurvey }: { result: ExamResult; onSurvey: () => void }
     result.survey || thanks ? (
       <Survey
         form={result.survey}
+        replies={replies}
+        onReplies={setReplies}
         onDone={(answered) => {
           setThanks(answered);
           onSurvey();
@@ -74,7 +81,7 @@ function Mine({ result, onSurvey }: { result: ExamResult; onSurvey: () => void }
       <Lessons courseId={result.course.id} lessons={review} />
     </>
   );
-  const answers = <Answers result={result} mine />;
+  const answers = <Answers result={result} mine show={show} onShow={setShow} />;
   return (
     <Stack gap={3}>
       <BackLink href={`/cursos/${result.course.id}`} label="Regresar" />
@@ -110,6 +117,7 @@ function Mine({ result, onSurvey }: { result: ExamResult; onSurvey: () => void }
 /** Desde Gestión, o la vista previa de quien arma el examen: lo mismo, sin encuesta ni pasos a seguir. */
 function Theirs({ result }: { result: ExamResult }) {
   const me = useMe();
+  const [show, setShow] = useState<Shown>("wrong");
   const { attemptId, quizId, person, preview, certificate } = result;
   const file = can(me, "PEOPLE_VIEW") ? `/gestion/personas/${person.id}` : null;
   return (
@@ -135,30 +143,39 @@ function Theirs({ result }: { result: ExamResult }) {
           }
         />
         <Topics result={result} mine={preview} />
-        <Answers result={result} mine={preview} />
+        <Answers result={result} mine={preview} show={show} onShow={setShow} />
       </Stack>
     </Stack>
   );
 }
 
-/** Todavía no lo entrega. A quien lo está presentando se le ofrece seguir. */
+/** Todavía no lo entrega. A quien lo está presentando se le ofrece seguir, a quien solo lo mira no. */
 function StillOpen({ attemptId }: { attemptId: string }) {
   const attempt = useApi<ExamAttempt>(`/quizzes/attempts/${attemptId}`);
+  const mine = useApi<ExamIntro>(attempt.data ? `/quizzes/${attempt.data.quizId}/intro` : null);
   return (
     <Page>
-      <Empty
+      <Panel
         icon={Hourglass}
         title="Este examen todavía no se entrega"
-        action={
-          attempt.data ? (
-            <Button variant="primary" href={`/examen/${attempt.data.quizId}`}>
+        actions={
+          mine.data?.openAttemptId === attemptId ? (
+            <Button variant="primary" size="lg" wide href={`/examen/${mine.data.id}`}>
               Seguir mi examen
             </Button>
-          ) : null
+          ) : attempt.loading || mine.loading ? null : (
+            <GoHome />
+          )
         }
       >
-        El resultado sale en cuanto se entregue.
-      </Empty>
+        <p>El resultado sale en cuanto se entregue.</p>
+      </Panel>
     </Page>
   );
 }
+
+const GoHome = () => (
+  <Button variant="primary" size="lg" wide href={homeOf(useMe())}>
+    Ir al inicio
+  </Button>
+);

@@ -4,21 +4,21 @@
  * Lo que se ve cuando ya no se contesta: se está entregando, se acabó el tiempo, falta señal, o
  * el intento se anuló. Aquí nadie debe quedarse con la duda de qué pasó con sus respuestas.
  */
-import { Ban, CloudOff, LoaderCircle, RotateCw, Timer, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Ban, CloudOff, LoaderCircle, RotateCw, Timer } from "lucide-react";
 import { clockText } from "@/lib/format";
 import { Button } from "@/ui";
 import { useHere } from "../account/here";
+import { Panel } from "./Panel";
 import type { Sheet } from "./sheet";
-import styles from "./take.module.css";
 
 export function Closing({ sheet }: { sheet: Sheet }) {
-  const { paper, problem, timeUp, ending } = sheet.use();
+  const { paper, progress, problem, timeUp, ending } = sheet.use();
   const seconds = sheet.useSecondsLeft();
   const here = useHere();
   if (ending && ending !== "closed") {
     return (
       <Panel
+        full
         icon={Ban}
         title={ending.code === "VOIDED" ? "Este intento se anuló" : "Este intento ya no existe"}
         actions={
@@ -33,7 +33,7 @@ export function Closing({ sheet }: { sheet: Sheet }) {
   }
   if (!problem || ending) {
     return (
-      <Panel icon={timeUp ? Timer : LoaderCircle} busy={!timeUp} title={timeUp ? "Se acabó el tiempo" : "Entregando tu examen"}>
+      <Panel full icon={timeUp ? Timer : LoaderCircle} busy={!timeUp} title={timeUp ? "Se acabó el tiempo" : "Entregando tu examen"}>
         <p>{timeUp ? "Estamos entregando tu examen con lo que contestaste. Enseguida ves tu resultado." : "Son unos segundos. Enseguida ves tu resultado."}</p>
       </Panel>
     );
@@ -44,9 +44,10 @@ export function Closing({ sheet }: { sheet: Sheet }) {
     </Button>
   );
   if (timeUp) {
+    const allArrived = Object.values(progress.answers).every((kept) => kept.sent);
     return (
-      <Panel icon={CloudOff} title="Se acabó el tiempo y no hay señal" actions={retry}>
-        <p>Lo que ya se había guardado cuenta para tu calificación.</p>
+      <Panel full icon={CloudOff} title="Se acabó el tiempo y no hay señal" actions={retry}>
+        <p>{allArrived ? "Todo lo que contestaste ya llegó a TSC y cuenta." : "Cuenta lo que llegó a TSC antes de que se fuera la señal."}</p>
         <p>
           <strong>No cierres la app.</strong> Tu examen se entrega solo en cuanto vuelva la señal, y ahí mismo ves tu resultado.
         </p>
@@ -55,6 +56,7 @@ export function Closing({ sheet }: { sheet: Sheet }) {
   }
   return (
     <Panel
+      full
       icon={CloudOff}
       title="Falta señal para entregar"
       actions={
@@ -75,20 +77,5 @@ export function Closing({ sheet }: { sheet: Sheet }) {
         </p>
       )}
     </Panel>
-  );
-}
-
-function Panel({ icon: Icon, busy, title, children, actions }: { icon: LucideIcon; busy?: boolean; title: string; children: ReactNode; actions?: ReactNode }) {
-  return (
-    <div className={styles.closing}>
-      <span className={styles.closingIcon}>
-        <Icon aria-hidden className={busy ? styles.spin : undefined} />
-      </span>
-      <div role="status" className={styles.closingText}>
-        <h1>{title}</h1>
-        {children}
-      </div>
-      {actions ? <div className={styles.closingActions}>{actions}</div> : null}
-    </div>
   );
 }

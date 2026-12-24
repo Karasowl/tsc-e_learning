@@ -23,7 +23,7 @@ export function NextStep({ result, course, review }: Props) {
     return <Waiting />;
   }
   const [title, text] = result.passed ? stillMissing(course.data) : afterFailing(result, course.data);
-  return <Step title={title} text={text} {...wayOut(course.data, result.course.id, result.state, review[0])} main />;
+  return <Step title={title} text={text} {...wayOut(course.data, result.course.id, result.passed ? null : review[0])} main />;
 }
 
 const Waiting = () => (

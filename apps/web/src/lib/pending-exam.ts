@@ -9,13 +9,13 @@
 export const EXAM_KEY = "tsc_examen_";
 
 export function sendPendingExams(userId: string) {
-  let any = false;
+  let found = false;
   try {
-    any = Object.keys(localStorage).some((key) => key.startsWith(EXAM_KEY));
+    found = Object.keys(localStorage).some((key) => key.startsWith(EXAM_KEY));
   } catch {
     // Este navegador no deja guardar nada: no hay qué mandar.
   }
-  if (any) {
+  if (found) {
     import("../screens/exam/sheet").then(
       ({ sendPending }) => sendPending(userId),
       () => {} // Sin señal para traerlo: se manda la próxima vez que abra la app.

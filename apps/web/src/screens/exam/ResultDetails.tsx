@@ -1,7 +1,6 @@
 "use client";
 
 /** Para quien quiera saber más: los temas, qué clases repasar y qué contestó. */
-import { useState } from "react";
 import { BookOpen } from "lucide-react";
 import type { CourseDetail, ExamResult, LessonItem } from "@/lib/contract";
 import { minutesText, normalize } from "@/lib/format";
@@ -54,9 +53,10 @@ export function Lessons({ courseId, lessons }: { courseId: string; lessons: Less
   );
 }
 
+export type Shown = "wrong" | "all";
+
 /** Lo que contestó, hasta donde lo permite quien armó el examen. De entrada, solo lo que falló. */
-export function Answers({ result: { questions, passed }, mine }: { result: ExamResult; mine: boolean }) {
-  const [show, setShow] = useState<"wrong" | "all">("wrong");
+export function Answers({ result: { questions, passed }, mine, show, onShow }: { result: ExamResult; mine: boolean; show: Shown; onShow: (show: Shown) => void }) {
   if (!questions || questions.length === 0) {
     return null;
   }
@@ -68,7 +68,7 @@ export function Answers({ result: { questions, passed }, mine }: { result: ExamR
     return (
       <Section title={title} lead={`${mine ? "Contestaste" : "Contestó"} todo bien.`}>
         <Row>
-          <Button onClick={() => setShow("all")}>{mine ? "Ver mis respuestas" : "Ver sus respuestas"}</Button>
+          <Button onClick={() => onShow("all")}>{mine ? "Ver mis respuestas" : "Ver sus respuestas"}</Button>
         </Row>
       </Section>
     );
@@ -86,7 +86,7 @@ export function Answers({ result: { questions, passed }, mine }: { result: ExamR
               { key: "all", label: `Todas, ${questions.length}` }
             ]}
             value={show}
-            onChange={setShow}
+            onChange={onShow}
           />
         ) : null}
         <Card flush className={styles.answers ?? ""}>

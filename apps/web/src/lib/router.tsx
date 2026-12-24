@@ -31,6 +31,7 @@ let entry: Entry = {};
 let waiting = false;
 /** Lo que hay que preguntar antes de salir. Puede ser más de una cosa: texto sin guardar y un video a medio subir. */
 const guards = new Set<() => Promise<boolean>>();
+let asking = false;
 let preload: (path: string) => Promise<unknown> | void = () => {};
 const listeners = new Set<() => void>();
 const scrolls = new Map<string, number>();
@@ -208,16 +209,25 @@ export function useLeaveGuard(active: boolean, ask: () => Promise<boolean>) {
 
 /** Para lo que cambia sin salir de la pantalla, como una pestaña: pregunta igual que al salir. */
 export async function mayLeave(): Promise<boolean> {
-  for (const ask of [...guards]) {
-    if (!(await ask())) {
-      return false;
-    }
+  // Con la pregunta abierta, otro toque de atrás no abre una segunda encima.
+  if (asking) {
+    return false;
   }
-  return true;
+  asking = true;
+  try {
+    for (const ask of [...guards]) {
+      if (!(await ask())) {
+        return false;
+      }
+    }
+    return true;
+  } finally {
+    asking = false;
+  }
 }
 
-/** Trae por adelantado lo que hace falta para abrir esa dirección. */
-export const prepare = (target: string) => void preload(target.split(/[?#]/)[0] ?? target);
+/** Trae por adelantado lo que hace falta para abrir esa dirección. Si no se puede, se vuelve a pedir al abrirla. */
+export const prepare = (target: string) => void Promise.resolve(preload(target.split(/[?#]/)[0] ?? target)).catch(() => {});
 
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { href: string } & NavigateOptions;
 

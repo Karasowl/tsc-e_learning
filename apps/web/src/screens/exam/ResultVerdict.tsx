@@ -55,7 +55,7 @@ export function Verdict({ result, mine, actions }: { result: ExamResult; mine: b
             ]}
           />
           {weighted ? <Soft small>Unas preguntas valen más que otras.</Soft> : null}
-          {actions ? <Buttons>{actions}</Buttons> : null}
+          {actions ? <Buttons stack>{actions}</Buttons> : null}
         </Stack>
       </Card>
       <Missing result={result} mine={mine} />

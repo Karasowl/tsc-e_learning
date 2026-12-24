@@ -155,6 +155,10 @@
 .question:focus {
   outline: none;
 }
+/* Lo que se enfoca con el teclado no queda debajo de lo pegado arriba y abajo. */
+.paper :is(input, textarea, select, button) {
+  scroll-margin-block: 130px calc(var(--bottom-bar) + 100px);
+}
 .tools {
   display: flex;
   flex-wrap: wrap;
@@ -220,19 +224,35 @@
   gap: var(--s-3);
   padding-block: var(--s-3);
 }
-.footRow > * {
+.footRow > button {
   flex: 1 1 0;
   min-width: 0;
   padding-inline: var(--s-3);
 }
-.footRow > :first-child:not(:last-child) {
+.footRow > button:first-child:not(:last-child) {
   flex: none;
   margin-right: auto;
   padding-inline: var(--s-5);
 }
 @media (min-width: 600px) {
-  .footRow > * {
+  .footRow > button {
     flex: 0 1 200px;
+  }
+}
+/* Teléfono acostado: arriba y abajo lo mínimo, para que quepa la pregunta. */
+@media (max-height: 480px) {
+  .headRow {
+    min-height: 48px;
+    padding-block: 0;
+  }
+  .meter {
+    padding-bottom: var(--s-2);
+  }
+  .footRow {
+    padding-block: var(--s-2);
+  }
+  .footRow > button {
+    min-height: var(--tap);
   }
 }
 
@@ -256,7 +276,7 @@
     padding-top: var(--s-8);
   }
   .paper {
-    margin-inline: 0;
+    max-width: none;
   }
   .side {
     position: sticky;
@@ -269,52 +289,4 @@
     max-width: 1080px;
     padding-right: calc(300px + var(--s-10));
   }
-}
-
-/* Ya no se contesta: se está entregando, o hay que saber qué pasó. */
-.closing {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--s-5);
-  max-width: 520px;
-  min-height: 100dvh;
-  margin-inline: auto;
-  padding: calc(var(--safe-top) + var(--s-8)) var(--page-pad) calc(var(--safe-bottom) + var(--s-8));
-  text-align: center;
-}
-.closingIcon {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--mute-wash);
-  color: var(--text-strong);
-}
-.closingIcon svg {
-  width: 34px;
-  height: 34px;
-}
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.closingText {
-  display: grid;
-  gap: var(--s-3);
-  font-size: var(--size-lg);
-}
-.closingText strong {
-  color: var(--text-strong);
-}
-.closingActions {
-  display: grid;
-  gap: var(--s-3);
-  width: 100%;
-  max-width: 360px;
 }

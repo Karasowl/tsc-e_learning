@@ -51,13 +51,16 @@ export function useApi<T>(
   } = {}
 ): Loadable<T> {
   const key = path === null ? null : withQuery(path, query);
+  const { cache } = useSWRConfig();
   const { data, error, isLoading, isValidating, mutate } = useSWR<unknown, ApiProblem>(key, read, {
     keepPreviousData: options.keep ?? false,
     refreshInterval: options.every ?? 0,
     shouldRetryOnError: worthRetrying
   });
+  // Con `keep`, si lo nuevo no llegó, lo anterior ya no se enseña: son los resultados de otros filtros.
+  const others = error !== undefined && key !== null && cache.get(key)?.data === undefined;
   return {
-    data: data as T | undefined,
+    data: (others ? undefined : data) as T | undefined,
     problem: error,
     loading: isLoading && data === undefined,
     refreshing: isValidating,

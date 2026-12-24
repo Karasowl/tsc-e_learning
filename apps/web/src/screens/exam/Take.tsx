@@ -8,10 +8,10 @@ import { useEffect } from "react";
 import type { ExamIntro } from "@/lib/contract";
 import { useApi } from "@/lib/data";
 import { navigate, useParams } from "@/lib/router";
-import { Bones, ErrorState, Page, PageHeader } from "@/ui";
 import { ExamSheet } from "./ExamSheet";
 import styles from "./take.module.css";
 import { useOpenSheet } from "./useOpenSheet";
+import { Waiting } from "./Waiting";
 
 export default function Take() {
   const { quizId } = useParams<"quizId">();
@@ -32,14 +32,7 @@ export default function Take() {
   const failed = intro.problem ? intro : attempt;
   return (
     <div className={styles.waiting}>
-      <Page width="narrow">
-        <PageHeader title="Tu examen" back={{ href: `/examen/${quizId}`, label: "Antes del examen" }} />
-        {failed.problem && !finished ? (
-          <ErrorState problem={failed.problem} onRetry={() => void failed.reload()} busy={failed.refreshing} />
-        ) : (
-          <Bones />
-        )}
-      </Page>
+      <Waiting title="Tu examen" problem={finished ? undefined : failed.problem} onRetry={() => void failed.reload()} busy={failed.refreshing} />
     </div>
   );
 }

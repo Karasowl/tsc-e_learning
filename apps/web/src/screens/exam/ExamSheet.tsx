@@ -26,7 +26,7 @@ export function ExamSheet({ sheet }: { sheet: Sheet }) {
   // Ya quiso entregar: de aquí en adelante solo se pasa por las que faltan.
   const [finishing, setFinishing] = useState(false);
   useTitle(`Examen de ${paper.course.title}`);
-  usePageFrame();
+  useNoPullToRefresh();
   useEffect(() => sheet.watch(), [sheet]);
 
   useLeaveGuard(!ending, async () => {
@@ -128,7 +128,7 @@ export function ExamSheet({ sheet }: { sheet: Sheet }) {
           </aside>
         ) : null}
       </div>
-      <div className={styles.foot}>
+      <div className={styles.foot} ref={keepClear}>
         <SignalStrip sheet={sheet} />
         <div className={styles.footRow}>
           {previous ? (
@@ -167,24 +167,33 @@ export function ExamSheet({ sheet }: { sheet: Sheet }) {
   );
 }
 
-/** Jalar hacia abajo no recarga la página, y los avisos flotantes salen arriba de los botones. */
-function usePageFrame() {
+/** Jalar hacia abajo no recarga la página. */
+function useNoPullToRefresh() {
   useEffect(() => {
     const { style } = document.documentElement;
     style.setProperty("overscroll-behavior-y", "none");
-    style.setProperty("--bottom-bar", "88px");
     return () => {
       style.removeProperty("overscroll-behavior-y");
-      style.removeProperty("--bottom-bar");
     };
   }, []);
+}
+
+/** Los avisos flotantes salen arriba de los botones, midan lo que midan. */
+function keepClear(foot: HTMLDivElement) {
+  const { style } = document.documentElement;
+  const observer = new ResizeObserver(() => style.setProperty("--bottom-bar", `${foot.offsetHeight}px`));
+  observer.observe(foot);
+  return () => {
+    observer.disconnect();
+    style.removeProperty("--bottom-bar");
+  };
 }
 
 function leaveQuestion(delivering: boolean, preview: boolean, timed: boolean) {
   if (delivering) {
     return {
       title: "Tu examen todavía no se entrega",
-      body: "Si sales, vuelve a abrirlo en cuanto tengas señal para que se entregue.",
+      body: "Se entrega solo en cuanto vuelva la señal, siempre que la app esté abierta.",
       confirm: "Salir de todos modos",
       cancel: "Quedarme aquí"
     };

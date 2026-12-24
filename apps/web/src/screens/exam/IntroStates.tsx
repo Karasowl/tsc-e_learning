@@ -30,7 +30,7 @@ export function Resume({ sheet }: { sheet: Sheet }) {
         <Stack gap={5}>
           <p className={styles.what}>
             {delivering
-              ? "En cuanto haya señal llega solo, con todo lo que contestaste."
+              ? `${timeUp ? "Se acabó el tiempo. " : ""}En cuanto haya señal se entrega solo.`
               : `Tus respuestas están guardadas. ${seconds === null ? "Sigue donde te quedaste." : "Sigue donde te quedaste, el tiempo está corriendo."}`}
           </p>
           <Facts
@@ -100,9 +100,9 @@ function Ways({ exam: { course, lastAttemptId }, state }: { exam: ExamIntro; sta
   if (!detail.data && !detail.problem) {
     return <Bones rows={1} height={48} />;
   }
-  const { label, href } = wayOut(detail.data, course.id, state);
+  const { label, href } = wayOut(detail.data, course.id);
   return (
-    <Buttons>
+    <Buttons stack>
       <Button variant="primary" href={href}>
         {label}
       </Button>

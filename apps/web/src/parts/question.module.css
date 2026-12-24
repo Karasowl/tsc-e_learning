@@ -73,8 +73,9 @@
   display: grid;
   gap: 10px;
 }
+/* Una junto a la otra mientras "Verdadero" quepa en un renglón. */
 .two {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(76px + 4.9rem)), 1fr));
 }
 .option {
   display: flex;
@@ -181,6 +182,9 @@
 .ordering li.on {
   border-color: var(--red-line);
   background: linear-gradient(var(--red-wash), var(--red-wash)), var(--card);
+}
+.ordering button[aria-disabled="true"] {
+  opacity: 0.4;
 }
 .step {
   flex: 1;

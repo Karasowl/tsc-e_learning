@@ -113,6 +113,7 @@ export function Ready({ exam, reload }: { exam: ExamIntro; reload: () => Promise
       {wide ? (
         <Split
           sticky
+          width={300}
           side={
             <Stack gap={5}>
               {who}

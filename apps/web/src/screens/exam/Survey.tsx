@@ -1,21 +1,25 @@
 "use client";
 
 /** Cómo le explicó quien lo capacitó. Va después del resultado, es corta y se puede no contestar. */
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Star } from "lucide-react";
 import { api } from "@/lib/api";
 import type { SurveyForm, SurveyInput, SurveyQuestion } from "@/lib/contract";
 import { useAction } from "@/lib/data";
 import { plural } from "@/lib/format";
-import { Button, Buttons, Callout, Card, Choice, cx, Field, Problem, Section, Stack, TextArea } from "@/ui";
+import { Button, Buttons, Callout, Card, Chips, cx, Field, Problem, Section, Stack, TextArea } from "@/ui";
 import styles from "./result.module.css";
 
 type Reply = { value?: number; text?: string };
+/** Lo que lleva contestado, por pregunta. */
+export type Replies = Record<string, Reply>;
+
+type FillProps = { replies: Replies; onReplies: (replies: Replies) => void; onDone: (answered: boolean) => void };
 
 /** `form` es null cuando ya la mandó: queda el agradecimiento. */
-export function Survey({ form, onDone }: { form: SurveyForm | null; onDone: (answered: boolean) => void }) {
+export function Survey({ form, ...fill }: FillProps & { form: SurveyForm | null }) {
   return form ? (
-    <Questions form={form} onDone={onDone} />
+    <Questions form={form} {...fill} />
   ) : (
     <div role="status">
       <Callout tone="ok" title="Gracias por contestar">
@@ -25,8 +29,7 @@ export function Survey({ form, onDone }: { form: SurveyForm | null; onDone: (ans
   );
 }
 
-function Questions({ form, onDone }: { form: SurveyForm; onDone: (answered: boolean) => void }) {
-  const [replies, setReplies] = useState<Record<string, Reply>>({});
+function Questions({ form, replies, onReplies, onDone }: FillProps & { form: SurveyForm }) {
   const answers = Object.entries(replies)
     .filter(([, { value, text }]) => value !== undefined || text?.trim())
     .map(([questionId, reply]) => ({ questionId, ...reply }));
@@ -46,7 +49,7 @@ function Questions({ form, onDone }: { form: SurveyForm; onDone: (answered: bool
               key={question.id}
               question={question}
               reply={replies[question.id] ?? {}}
-              onChange={(reply) => setReplies((all) => ({ ...all, [question.id]: reply }))}
+              onChange={(reply) => onReplies({ ...replies, [question.id]: reply })}
             />
           ))}
           <Problem of={send.problem} />
@@ -70,11 +73,11 @@ function Question({ question: { prompt, kind }, reply, onChange }: { question: S
   }
   if (kind === "YES_NO") {
     return (
-      <Choice
+      <Chips
         label={prompt}
-        columns={2}
-        value={reply.value === undefined ? null : reply.value === 1 ? "yes" : "no"}
-        onChange={(value) => onChange({ value: value === "yes" ? 1 : 0 })}
+        single
+        value={reply.value === undefined ? [] : [reply.value === 1 ? "yes" : "no"]}
+        onChange={([picked]) => onChange({ value: picked === "yes" ? 1 : 0 })}
         options={[
           { value: "yes", label: "Sí" },
           { value: "no", label: "No" }

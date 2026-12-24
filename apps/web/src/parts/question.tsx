@@ -223,10 +223,11 @@ function Ordering({ question, answer, onChange }: Props) {
   const labels = new Map(question.options.map((option) => [option.id, option.label]));
   const [moved, setMoved] = useState<string | null>(null);
   const move = (from: number, step: number) => {
+    const to = from + step;
     const next = [...ids];
     const [item] = next.splice(from, 1);
-    if (item) {
-      next.splice(from + step, 0, item);
+    if (item && to >= 0 && to < ids.length) {
+      next.splice(to, 0, item);
       setMoved(item);
       onChange({ questionId: question.id, selectedOptionIds: next });
     }
@@ -240,11 +241,15 @@ function Ordering({ question, answer, onChange }: Props) {
               {index + 1}
             </span>
             <span className={styles.step}>{labels.get(id)}</span>
-            <IconButton boxed icon={ArrowUp} label={`Subir: ${labels.get(id)}`} disabled={index === 0} onClick={() => move(index, -1)} />
-            <IconButton boxed icon={ArrowDown} label={`Bajar: ${labels.get(id)}`} disabled={index === ids.length - 1} onClick={() => move(index, 1)} />
+            {/* En la orilla la flecha no hace nada, pero conserva el foco: con `disabled` se perdería. */}
+            <IconButton boxed icon={ArrowUp} label={`Subir: ${labels.get(id)}`} aria-disabled={index === 0} onClick={() => move(index, -1)} />
+            <IconButton boxed icon={ArrowDown} label={`Bajar: ${labels.get(id)}`} aria-disabled={index === ids.length - 1} onClick={() => move(index, 1)} />
           </li>
         ))}
       </ol>
+      <p className="sr-only" role="status">
+        {moved ? `${labels.get(moved)}: ahora va en el lugar ${ids.indexOf(moved) + 1} de ${ids.length}.` : null}
+      </p>
       {saved.length === 0 ? (
         <Button icon={Check} onClick={() => onChange({ questionId: question.id, selectedOptionIds: ids })}>
           Ya están en orden

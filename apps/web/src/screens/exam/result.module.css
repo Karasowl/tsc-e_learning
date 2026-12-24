@@ -54,22 +54,30 @@
 }
 
 .won {
-  display: flex;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
-  gap: var(--s-3);
+  column-gap: var(--s-3);
 }
 .won > svg {
-  flex: none;
   width: 22px;
   height: 22px;
   color: var(--red-text);
 }
-.won p {
-  flex: 1;
+/* El texto del botón queda alineado, no su orilla. */
+.won > a {
+  grid-column: 2;
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--s-4));
 }
-/* El texto del botón, no su orilla, llega al borde de la tarjeta. */
-.won a {
-  margin-inline-end: calc(-1 * var(--s-4));
+@media (min-width: 600px) {
+  .won {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+  .won > a {
+    grid-column: 3;
+    margin-inline: 0 calc(-1 * var(--s-4));
+  }
 }
 .won strong {
   color: var(--text-strong);

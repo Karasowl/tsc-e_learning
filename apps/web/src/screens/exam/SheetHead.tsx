@@ -70,15 +70,22 @@ function Saving({ sheet }: { sheet: Sheet }) {
 }
 
 export function SignalStrip({ sheet }: { sheet: Sheet }) {
-  const { kept } = sheet.use();
+  const { kept, paper } = sheet.use();
+  const seconds = sheet.useSecondsLeft();
   const here = useHere();
   const noSignal = useNoSignal(sheet);
+  // Lo que llega cuando ya se acabó el tiempo no cuenta: hay que decirlo mientras se pueda hacer algo.
+  const ending = seconds !== null && seconds <= (paper.hideTimer ? 60 : 300);
   return (
     <div role="status" className={cx(noSignal && styles.strip)}>
       {!noSignal ? null : kept ? (
         <>
           <CloudOff aria-hidden />
-          <span>Sin señal, tus respuestas están guardadas en {here}</span>
+          <span>
+            {ending
+              ? "Sin señal. Acércate a donde haya, para que tus respuestas lleguen antes de que se acabe el tiempo"
+              : `Sin señal, tus respuestas están guardadas en ${here}`}
+          </span>
         </>
       ) : (
         <>
