@@ -196,7 +196,7 @@ export async function examGraded(
     await notify(client, {
       userIds: [input.userId],
       kind: "EXAM",
-      title: input.passed ? `Aprobaste ${input.quizTitle}` : `Resultado de ${input.quizTitle}`,
+      title: input.passed ? `Aprobaste el examen de ${input.courseTitle}` : `Resultado de tu examen de ${input.courseTitle}`,
       body: `Se acabó el tiempo y se calificó lo que alcanzaste a contestar: ${percentText(input.scorePercent)}.`,
       href: `/resultado/${input.attemptId}`,
       push: true,
@@ -363,7 +363,7 @@ export async function examReleased(
   await notify(client, {
     userIds: [input.userId],
     kind: "EXAM",
-    title: `Ya puedes repetir ${input.quizTitle}`,
+    title: `Ya puedes repetir el examen de ${input.courseTitle}`,
     body: "Se abrió un intento nuevo. Repasa lo que falló y preséntalo cuando estés listo.",
     href: `/cursos/${input.courseId}`,
     push: true,

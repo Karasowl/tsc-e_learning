@@ -146,10 +146,10 @@ if (app) {
     };
     await check((tx) => examGraded(tx, { ...exam, passed: false, scorePercent: 62.5, reinforcementId: "refuerzo" }), {
       "QUIZ_FAILED PERSON": [
-        "No aprobaste Examen de rondines",
-        "Esta vez no aprobaste Examen de rondines",
+        "No aprobaste el examen de Rondines",
+        "Esta vez no aprobaste el examen de Rondines",
         "Hola, Ana López.",
-        "Sacaste 62.5 % en el examen de Rondines y se necesita 80 %.",
+        'Sacaste 62.5 % en "Examen de rondines" y se necesita 80 %.',
         "Lo que hay que repasar: Extintores.",
         "El examen quedó cerrado hasta que alguien de TSC lo repase contigo. Te avisaremos cuando lo puedas repetir.",
         "Ver mi resultado → /resultado/intento"
@@ -157,7 +157,7 @@ if (app) {
       "QUIZ_FAILED STAFF": [
         "Ana López reprobó Rondines: 62.5 %",
         "Ana López reprobó Rondines",
-        "Sacó 62.5 % en Examen de rondines. Se necesita 80 %.",
+        'Sacó 62.5 % en "Examen de rondines". Se necesita 80 %.',
         "Temas en los que falló:\n• Extintores",
         "El examen quedó cerrado. Falta reforzarlo y liberarle otro intento.",
         `Ver su expediente → /gestion/personas/${ana.id}`
@@ -165,34 +165,34 @@ if (app) {
     });
     await check((tx) => examGraded(tx, { ...exam, passed: true, scorePercent: 87.5, reinforcementId: null }), {
       "QUIZ_PASSED PERSON": [
-        "Aprobaste Examen de rondines",
-        "Aprobaste Examen de rondines",
+        "Aprobaste el examen de Rondines",
+        "Aprobaste el examen de Rondines",
         "Hola, Ana López.",
-        "Sacaste 87.5 % en el examen de Rondines.",
+        'Sacaste 87.5 % en "Examen de rondines".',
         "Para no fallar en servicio, repasa Extintores.",
         "Ver mi resultado → /resultado/intento"
       ],
       "QUIZ_PASSED STAFF": [
         "Ana López aprobó Rondines: 87.5 %",
         "Ana López aprobó Rondines",
-        "Sacó 87.5 % en Examen de rondines. Se necesita 80 %.",
+        'Sacó 87.5 % en "Examen de rondines". Se necesita 80 %.',
         "Temas en los que falló:\n• Extintores",
         `Ver su expediente → /gestion/personas/${ana.id}`
       ]
     });
     await check((tx) => examReleased(tx, { userId: ana.id, ...about, quizTitle: "Examen de rondines", now }), {
       "EXAM_RELEASED PERSON": [
-        "Ya puedes repetir Examen de rondines",
-        "Ya puedes repetir Examen de rondines",
+        "Ya puedes repetir el examen de Rondines",
+        "Ya puedes repetir el examen de Rondines",
         "Hola, Ana López.",
-        "Se abrió un intento nuevo del examen de Rondines.",
+        'Tienes un intento nuevo en "Examen de rondines".',
         "Repasa lo que fallaste y preséntalo cuando estés listo.",
         "Ir al curso → /cursos/rondines"
       ],
       "EXAM_RELEASED STAFF": [
-        "Examen liberado a Ana López: Examen de rondines",
-        "Ana López ya puede repetir Examen de rondines",
-        "Se le abrió un intento nuevo del examen de Rondines.",
+        "Examen liberado a Ana López: Rondines",
+        "Ana López ya puede repetir el examen de Rondines",
+        'Se le abrió un intento nuevo en "Examen de rondines".',
         `Ver su expediente → /gestion/personas/${ana.id}`
       ]
     });

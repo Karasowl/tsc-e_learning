@@ -97,7 +97,7 @@ function readFacts({ payload }: EmailEvent) {
     name: text("personName") ?? text("studentName"),
     course: text("courseTitle"),
     courses: textsOf(data.courseTitles),
-    quiz: text("quizTitle") ?? "el examen",
+    quiz: text("quizTitle"),
     attemptId: text("attemptId"),
     certificateId: text("certificateId"),
     folio: text("folio"),
@@ -127,6 +127,8 @@ type Body = Omit<EmailText, "footer">;
 
 function personText({ eventType, courseId }: EmailEvent, facts: Facts): Body {
   const course = facts.course ?? "tu curso";
+  // El examen se nombra por su curso. Su propio título va entre comillas, por si el curso trae varios.
+  const inExam = facts.quiz ? `en "${facts.quiz}"` : `en el examen de ${course}`;
   const many = facts.courses.length > 1;
   const single = facts.courses[0] ?? course;
   const openCourse = (label: string) =>
@@ -173,23 +175,20 @@ function personText({ eventType, courseId }: EmailEvent, facts: Facts): Body {
       };
     case "QUIZ_PASSED":
       return {
-        subject: `Aprobaste ${facts.quiz}`,
-        heading: `Aprobaste ${facts.quiz}`,
+        subject: `Aprobaste el examen de ${course}`,
+        heading: `Aprobaste el examen de ${course}`,
         paragraphs: [
-          `${facts.score ? `Sacaste ${facts.score}` : "Aprobaste"} en el examen de ${course}.`,
+          facts.score ? `Sacaste ${facts.score} ${inExam}.` : "",
           facts.weak.length > 0 ? `Para no fallar en servicio, repasa ${listText(facts.weak, 4)}.` : ""
         ],
         action: openResult
       };
     case "QUIZ_FAILED":
       return {
-        subject: `No aprobaste ${facts.quiz}`,
-        heading: `Esta vez no aprobaste ${facts.quiz}`,
+        subject: `No aprobaste el examen de ${course}`,
+        heading: `Esta vez no aprobaste el examen de ${course}`,
         paragraphs: [
-          [
-            facts.score ? `Sacaste ${facts.score} en el examen de ${course}` : `No aprobaste el examen de ${course}`,
-            facts.passing ? ` y se necesita ${facts.passing}.` : "."
-          ].join(""),
+          facts.score ? `Sacaste ${facts.score} ${inExam}${facts.passing ? ` y se necesita ${facts.passing}` : ""}.` : "",
           facts.weak.length > 0 ? `Lo que hay que repasar: ${listText(facts.weak, 4)}.` : "",
           facts.locked
             ? "El examen quedó cerrado hasta que alguien de TSC lo repase contigo. Te avisaremos cuando lo puedas repetir."
@@ -199,9 +198,9 @@ function personText({ eventType, courseId }: EmailEvent, facts: Facts): Body {
       };
     case "EXAM_RELEASED":
       return {
-        subject: `Ya puedes repetir ${facts.quiz}`,
-        heading: `Ya puedes repetir ${facts.quiz}`,
-        paragraphs: [`Se abrió un intento nuevo del examen de ${course}.`, "Repasa lo que fallaste y preséntalo cuando estés listo."],
+        subject: `Ya puedes repetir el examen de ${course}`,
+        heading: `Ya puedes repetir el examen de ${course}`,
+        paragraphs: [`Tienes un intento nuevo ${inExam}.`, "Repasa lo que fallaste y preséntalo cuando estés listo."],
         action: openCourse("Ir al curso")
       };
     case "COURSE_COMPLETED":
@@ -299,7 +298,7 @@ function staffText({ eventType, userId }: EmailEvent, facts: Facts): Body {
         subject: `${name} ${verb} ${course}${facts.score ? `: ${facts.score}` : ""}`,
         heading: `${name} ${verb} ${course}`,
         paragraphs: [
-          `${facts.score ? `Sacó ${facts.score}` : `${name} ${verb}`} en ${facts.quiz}.${facts.passing ? ` Se necesita ${facts.passing}.` : ""}`,
+          facts.score ? `Sacó ${facts.score}${facts.quiz ? ` en "${facts.quiz}"` : ""}.${facts.passing ? ` Se necesita ${facts.passing}.` : ""}` : "",
           facts.weak.length > 0 ? `Temas en los que falló:\n${bullets(facts.weak)}` : "",
           facts.locked ? "El examen quedó cerrado. Falta reforzarlo y liberarle otro intento." : ""
         ],
@@ -308,9 +307,9 @@ function staffText({ eventType, userId }: EmailEvent, facts: Facts): Body {
     }
     case "EXAM_RELEASED":
       return {
-        subject: `Examen liberado a ${name}: ${facts.quiz}`,
-        heading: `${name} ya puede repetir ${facts.quiz}`,
-        paragraphs: [`Se le abrió un intento nuevo del examen de ${course}.`],
+        subject: `Examen liberado a ${name}: ${course}`,
+        heading: `${name} ya puede repetir el examen de ${course}`,
+        paragraphs: [`Se le abrió un intento nuevo${facts.quiz ? ` en "${facts.quiz}"` : ""}.`],
         action: openPerson
       };
     case "COURSE_COMPLETED":

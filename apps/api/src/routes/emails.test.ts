@@ -80,7 +80,7 @@ if (app) {
       id: own.id,
       event: "EXAM_RELEASED",
       eventLabel: "Examen liberado",
-      subject: "Ya puedes repetir Final",
+      subject: "Ya puedes repetir el examen de Rondines",
       to: [],
       status: "SKIPPED",
       date: own.createdAt.toISOString(),
@@ -119,7 +119,7 @@ if (app) {
     assert.deepEqual([good.body.status, good.body.to], ["SENT", ["rh@pruebas.local"]]);
 
     assert.deepEqual(mail.inbox.map((message) => [message.to, message.subject]), [
-      ["ana@pruebas.local", "Ya puedes repetir Final"],
+      ["ana@pruebas.local", "Ya puedes repetir el examen de Rondines"],
       ["rh@pruebas.local", "Ana reprobó Rondines: 60 %"]
     ]);
     assert.doesNotMatch(JSON.stringify((await admin.get("/email-log")).body), /secreta|servidor-interno/);

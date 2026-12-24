@@ -54,7 +54,7 @@ export function renderEmail(input: {
     .join("");
   const button = input.action
     ? `<p style="margin:22px 0"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;background:#a82431;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:13px 24px;border-radius:8px">${escapeHtml(input.action.label)}</a></p>
-<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#5b6a71">Si el botón no abre, copia esta dirección:<br>${escapeHtml(input.action.url)}</p>`
+<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#5b6a71;word-break:break-all">Si el botón no abre, copia esta dirección:<br>${escapeHtml(input.action.url)}</p>`
     : "";
   return {
     html: `<!doctype html><html lang="es"><body style="margin:0;background:#eef1f2;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#121e23">

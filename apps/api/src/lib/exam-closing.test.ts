@@ -99,7 +99,7 @@ if (app) {
     const result: ExamResult = (await api.get(`${attempts}/${one}/result`)).body;
     assert.deepEqual([result.passed, result.timedOut, result.correct, result.submittedAt], [true, true, 2, dueAt!.toISOString()]);
     const [notice] = await app.prisma.notification.findMany({ where: { userId: guard.id, kind: "EXAM" } });
-    assert.deepEqual([notice?.title, notice?.href], [`Aprobaste ${quiz.title}`, `/resultado/${one}`]);
+    assert.deepEqual([notice?.title, notice?.href], [`Aprobaste el examen de ${course.title}`, `/resultado/${one}`]);
 
     // Quien entrega ya vencido se queda con lo que tenía guardado, no con lo que contestó después.
     const slow = await guardIn(course.id);

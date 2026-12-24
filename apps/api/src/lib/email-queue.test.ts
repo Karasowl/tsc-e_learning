@@ -57,13 +57,13 @@ if (app) {
     assert.equal(sent[0]! + sent[1]!, 2);
     const messages = [...mail.inbox].sort((a, b) => a.to.localeCompare(b.to));
     assert.deepEqual(messages.map((message) => [message.to, message.subject]), [
-      ["ana@pruebas.local", "Ya puedes repetir Final"],
-      ["gerencia@pruebas.local", "Examen liberado a Ana <script>: Final"],
-      ["rh@pruebas.local", "Examen liberado a Ana <script>: Final"]
+      ["ana@pruebas.local", "Ya puedes repetir el examen de Rondines & más"],
+      ["gerencia@pruebas.local", "Examen liberado a Ana <script>: Rondines & más"],
+      ["rh@pruebas.local", "Examen liberado a Ana <script>: Rondines & más"]
     ]);
     assert.match(messages[0]!.text, /Ir al curso: https:\/\/capacitacion\.pruebas\.local\/cursos\/rondines/);
     assert.match(messages[2]!.html, new RegExp(`href="https://capacitacion.pruebas.local/gestion/personas/${ana.id}"`));
-    assert.match(messages[0]!.html, /Hola, Ana &lt;script&gt;\..*Rondines &amp; más/s);
+    assert.match(messages[0]!.html, /Rondines &amp; más.*Hola, Ana &lt;script&gt;\./s);
     assert.doesNotMatch(messages[0]!.html + messages[2]!.html, /<script>/);
     assert.doesNotMatch(messages[2]!.text, /gerencia|Hola/);
 
@@ -178,7 +178,7 @@ if (app) {
     });
     assert.equal(await deliverEmails(now), 1);
     assert.deepEqual(mail.inbox.map((message) => [message.to, message.subject]), [
-      ["eva@pruebas.local", "No aprobaste Final"],
+      ["eva@pruebas.local", "No aprobaste el examen de Rondines"],
       ["rh@pruebas.local", "Eva reprobó Rondines: 50 %"]
     ]);
   });

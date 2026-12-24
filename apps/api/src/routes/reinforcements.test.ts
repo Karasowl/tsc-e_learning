@@ -96,7 +96,7 @@ if (app) {
     assert.deepEqual([late.status, late.body.code], [409, "ALREADY_RESOLVED"]);
     assert.match(late.body.error, /Inés Prado/);
     assert.equal((await app.as(manager).put(target, { assigneeId: null })).body.code, "ALREADY_RESOLVED");
-    assert.equal((await noticesOf(guard)).at(-1)!.title, `Ya puedes repetir ${quiz.title}`);
+    assert.equal((await noticesOf(guard)).at(-1)!.title, `Ya puedes repetir el examen de ${course.title}`);
     assert.equal(await app.prisma.reinforcement.count({ where: { userId: guard.id } }), 1);
 
     // Vuelve a fallar: el caso nuevo trae la historia. Y al fin aprueba.
