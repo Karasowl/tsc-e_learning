@@ -36,7 +36,7 @@ const dots = (...parts: Array<string | false | null>) => parts.filter(Boolean).j
 
 /** Cada parte de la app, dicha como se le cuenta a alguien que no la programa. */
 function linesOf({ email, push, files, certificates: { issued, altered } }: SystemStatus): Line[] {
-  const same = "lo mismo que el día que se emitieron";
+  const same = (count: number) => `lo mismo que cuando se ${count === 1 ? "emitió" : "emitieron"}`;
   return [
     {
       key: "certificates",
@@ -44,9 +44,9 @@ function linesOf({ email, push, files, certificates: { issued, altered } }: Syst
       title: "Constancias",
       detail:
         altered > 0
-          ? `${numberText(altered)} de ${numberText(issued)} ya no dicen ${same}`
+          ? `${numberText(altered)} de ${numberText(issued)} ya no ${altered === 1 ? "dice" : "dicen"} ${same(altered)}`
           : issued > 0
-            ? `${plural(issued, "emitida", "emitidas")}, y todas dicen ${same}`
+            ? `${plural(issued, "emitida, y dice", "emitidas, y todas dicen")} ${same(issued)}`
             : "Todavía no se emite ninguna",
       tone: altered > 0 ? "bad" : "ok",
       state: altered > 0 ? "Revisar hoy" : "En orden",
@@ -113,6 +113,6 @@ export const Altered = ({ certificates: { altered } }: Pick<SystemStatus, "certi
         </Button>
       }
     >
-      Sus datos ya no son los mismos con los que se firmaron. Avísale hoy a quien da soporte a la app y no entregues más hasta saber qué pasó.
+      Sus datos ya no son los que se firmaron. Avísale hoy a quien da soporte a la app y no entregues más hasta saber qué pasó.
     </Callout>
   ) : null;

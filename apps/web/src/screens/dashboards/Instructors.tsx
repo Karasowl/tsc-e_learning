@@ -3,9 +3,10 @@
 /** Los instructores comparados. Primero, a quien se le juntan más refuerzos. */
 import { useState } from "react";
 import type { SuperadminDashboard } from "@/lib/contract";
-import { numberText, percentText } from "@/lib/format";
-import { Button, type Column, DataTable, Empty, PersonLine, Section, Soft } from "@/ui";
+import { numberText, percentText, plural } from "@/lib/format";
+import { Button, type Column, cx, DataTable, Empty, PersonLine, Section, Soft } from "@/ui";
 import { ratingText } from "../people/staff/SurveyResults";
+import styles from "./dashboards.module.css";
 
 type Row = SuperadminDashboard["instructors"][number];
 
@@ -44,13 +45,15 @@ export function Instructors({ rows, shown }: { rows: Row[]; shown: number }) {
       }
     >
       {rows.length > 0 ? (
-        <DataTable
-          label="Instructores"
-          rows={all ? rows : rows.slice(0, shown)}
-          rowKey={(row) => row.instructor.id}
-          href={(row) => `/gestion/instructores?ver=${row.instructor.id}`}
-          columns={COLUMNS}
-        />
+        <div className={cx(styles.compared)}>
+          <DataTable
+            label="Instructores"
+            rows={all ? rows : rows.slice(0, shown)}
+            rowKey={(row) => row.instructor.id}
+            href={(row) => `/gestion/instructores?ver=${row.instructor.id}`}
+            columns={COLUMNS}
+          />
+        </div>
       ) : (
         <Empty title="Todavía no hay instructores" action={<Button href="/gestion/instructores">Nombrar al primero</Button>}>
           Aquí se comparan sus cursos, los resultados de su gente y cómo los evalúan.
@@ -58,7 +61,7 @@ export function Instructors({ rows, shown }: { rows: Row[]; shown: number }) {
       )}
       {rows.length > shown ? (
         <Button wide onClick={() => setAll(!all)}>
-          {all ? "Ver menos" : `Comparar a los otros ${rows.length - shown}`}
+          {all ? "Ver menos" : `Ver a ${plural(rows.length - shown, "instructor", "instructores")} más`}
         </Button>
       ) : null}
     </Section>

@@ -7,10 +7,16 @@
 }
 
 /* Dos bloques a la par. Si no caben, uno debajo del otro. */
-.pair {
+.pair,
+.stacked {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-8) var(--s-6);
+}
+/* Un renglón sin bloques no deja su espacio. */
+.board > :empty,
+.pair > :empty {
+  display: none;
 }
 @container (min-width: 900px) {
   .pair {
@@ -27,6 +33,11 @@
   }
   .even > section > :last-child {
     flex: 1;
+  }
+  /* Los renglones de la lista más corta se reparten el lugar, para que no quede un hueco al final. */
+  .even > section > :last-child:has(> ul),
+  .even > section > :last-child > ul > li {
+    display: grid;
   }
 }
 
@@ -64,6 +75,9 @@
   justify-content: space-between;
   gap: 0 var(--s-4);
   margin: 0 -14px calc(var(--s-2) * -1) 0;
+}
+.facts > :last-child {
+  margin-left: auto;
 }
 
 /* Qué atender: cada grupo dice con palabras qué tanto urge. */
@@ -131,6 +145,13 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: right;
+}
+
+/* Las cinco cifras de cada instructor, en un solo renglón de su tarjeta. */
+@container (min-width: 680px) {
+  .compared tbody tr {
+    grid-template-columns: 0.6fr 1fr 1fr 1.2fr 1fr;
+  }
 }
 
 /* Dónde se reprueba más: barras contra la mayor, y cada una abre su curso. */

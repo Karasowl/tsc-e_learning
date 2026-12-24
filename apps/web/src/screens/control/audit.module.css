@@ -1,0 +1,62 @@
+.days {
+  display: grid;
+  gap: var(--s-5);
+}
+.day {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.day > h2 {
+  font-size: var(--size-lg);
+  line-height: 1.3;
+}
+/* En pantallas anchas el día queda a un lado y no se pierde de vista al bajar, igual que en los avisos. */
+@media (min-width: 1200px) {
+  .days {
+    gap: var(--s-4);
+  }
+  .day {
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: start;
+  }
+  .day > h2 {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+    padding-top: var(--s-4);
+  }
+}
+
+/* Qué tipo de acción fue y a qué hora. */
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+}
+/* En un teléfono angosto, el tipo más largo baja de renglón en vez de cortarse. */
+.when > span {
+  white-space: normal;
+}
+.when time {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.noArrow {
+  display: none;
+}
+@media (min-width: 768px) {
+  .when {
+    flex-wrap: nowrap;
+  }
+  .when time {
+    min-width: 76px;
+    text-align: right;
+  }
+  .noArrow {
+    display: block;
+    width: 20px;
+  }
+}
