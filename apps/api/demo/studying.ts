@@ -1,7 +1,8 @@
 /** Lo que hace un guardia cuando abre la app: tomar clases, presentar examen y opinar. */
-import type { CourseDetail, ExamAttempt, ExamResult, SurveyForm, SurveyInput } from "../src/contract.js";
+import type { CourseDetail, ExamAttempt, ExamQuestion, ExamResult, SurveyForm, SurveyInput } from "../src/contract.js";
 import { answer, sourceOf } from "./answers.js";
 import type { Guard } from "./cast.js";
+import { createRandom } from "./random.js";
 import { need, type World } from "./world.js";
 
 const COMMENTS = [
@@ -11,7 +12,15 @@ const COMMENTS = [
   "Muy bien, resolvió todas las dudas del grupo.",
   "Faltó ver qué hacer en el turno de noche.",
   "Ninguna, así está bien.",
-  "Podría hablar un poco más despacio."
+  "Podría hablar un poco más despacio.",
+  "Estaría bien practicar con el extintor de verdad.",
+  "Que duren menos, vengo saliendo de turno.",
+  "Más ejemplos de cuando llega mucha gente a la vez.",
+  "Que nos dejen el material para repasarlo después.",
+  "Tiene mucha paciencia para explicar.",
+  "Hacerlo por turno, para no dejar sola la caseta.",
+  "El video se tarda en abrir con mi teléfono.",
+  "Todo bien, aprendí cosas que no sabía."
 ];
 const REVIEWS = [
   "Corto y al punto. Lo hice en dos descansos.",
@@ -25,14 +34,17 @@ const REVIEWS = [
 /** Temas que a casi todos se les dificultan, para que los reportes tengan algo que contar. */
 const isHardTopic = (topic: string) => [...topic].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 4 === 0;
 
+export type Learner = Pick<Guard, "key" | "skill" | "stops">;
+
 export type Visit = {
   courseKey: string;
   /** Cuántas clases toma. Sin decir, las que alcance. */
   lessons?: number;
-  exam?: "yes" | "no" | "fail" | "abandon";
+  /** Cómo le va en el examen. Sin decir, según lo que sabe. */
+  exam?: "pass" | "no" | "fail" | "abandon";
 };
 
-export async function study(world: World, guard: Guard, visit: Visit): Promise<void> {
+export async function study(world: World, guard: Learner, visit: Visit): Promise<void> {
   const { api, clock, random, prisma } = world;
   const who = need(world.people, guard.key);
   const me = api.as(who);
@@ -64,14 +76,34 @@ export async function study(world: World, guard: Guard, visit: Visit): Promise<v
   const exam = course.examList.find((item) => item.state === "READY");
   if (exam) {
     await clock.forward(random.between(1, 4));
-    await takeExam(world, guard, { quizId: exam.id, courseId, courseKey: visit.courseKey, how: visit.exam ?? "yes" });
+    await takeExam(world, guard, { quizId: exam.id, courseId, courseKey: visit.courseKey, how: visit.exam });
   }
+}
+
+/**
+ * Cuáles preguntas falla, primero las de los temas difíciles. El examen escoge otras preguntas en
+ * cada siembra y no todas valen lo mismo, así que se cuentan los puntos que puede perder: quien
+ * tenía que aprobar aprueba, y la historia termina siempre igual.
+ */
+function missedBy({ questions, passingPercent }: ExamAttempt, passes: boolean, misses: number): Set<string> {
+  const hard = (question: ExamQuestion) => Number(isHardTopic(sourceOf(question).topic ?? ""));
+  const hardest = [...questions].sort((a, b) => hard(b) - hard(a) || a.prompt.localeCompare(b.prompt));
+  const spare = (questions.reduce((sum, { points }) => sum + points, 0) * (100 - passingPercent)) / 100;
+  const missed = new Set<string>();
+  let lost = 0;
+  for (const { id, points } of hardest) {
+    if (passes ? missed.size < misses && lost + points <= spare : missed.size < misses || lost <= spare) {
+      missed.add(id);
+      lost += points;
+    }
+  }
+  return missed;
 }
 
 async function takeExam(
   world: World,
-  guard: Guard,
-  exam: { quizId: string; courseId: string; courseKey: string; how: "yes" | "fail" | "abandon" }
+  guard: Learner,
+  exam: { quizId: string; courseId: string; courseKey: string; how: Exclude<Visit["exam"], "no"> }
 ): Promise<void> {
   const { api, clock, random, prisma } = world;
   const who = need(world.people, guard.key);
@@ -79,14 +111,15 @@ async function takeExam(
   const attempt = await me.post<ExamAttempt>("/quizzes/attempts", { quizId: exam.quizId });
   // Lo que se reforzó se queda: la segunda vez le va mejor.
   const tries = await prisma.quizAttempt.count({ where: { userId: who.id, quizId: exam.quizId, status: { in: ["PASSED", "FAILED"] } } });
-  const mustFail = exam.how === "fail" || guard.stops?.[exam.courseKey] === "failed";
-  const answers = attempt.questions.map((question, index) => {
-    const topic = sourceOf(question).topic ?? "";
-    const skill = Math.min(0.99, guard.skill + tries * 0.06 - (isHardTopic(topic) ? 0.12 : 0));
-    return answer(question, mustFail ? index % 5 > 1 : random.chance(skill));
-  });
+  const { questions } = attempt;
+  const skill = Math.min(0.99, guard.skill + tries * 0.06 - 0.03);
+  const slips = questions.filter(() => !random.chance(skill)).length;
+  const fails = exam.how === "fail" || guard.stops?.[exam.courseKey] === "failed";
+  const passes = !fails && (exam.how === "pass" || slips <= questions.length * 0.2);
+  const missed = missedBy(attempt, passes, fails ? Math.ceil(questions.length * 0.4) : slips);
+  const answers = questions.map((question) => answer(question, !missed.has(question.id)));
 
-  const minutes = Math.max(3, attempt.questions.length * random.between(0.45, 0.95));
+  const minutes = Math.max(3, questions.length * random.between(0.45, 0.95));
   await clock.forward(minutes / 2);
   await me.put(`/quizzes/attempts/${attempt.id}/answers`, { answers: answers.slice(0, Math.ceil(answers.length / 2)) });
   if (exam.how === "abandon") {
@@ -108,7 +141,11 @@ async function takeExam(
   }
 }
 
-async function answerSurvey({ api, people, random }: World, guard: Guard, survey: SurveyForm): Promise<void> {
+/** La encuesta sale solo a veces, y por eso lleva su propio azar: que salga o no, no cambia lo demás. */
+const opinions = createRandom(26);
+
+async function answerSurvey({ api, people }: World, guard: Learner, survey: SurveyForm): Promise<void> {
+  const random = opinions;
   const skips = random.chance(0.15);
   const answers: SurveyInput["answers"] = [];
   for (const { id, kind } of survey.questions) {

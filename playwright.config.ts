@@ -10,6 +10,17 @@ import { defineConfig, devices } from "@playwright/test";
 const apiPort = Number(process.env.E2E_API_PORT ?? 4100);
 const webUrl = process.env.E2E_WEB_URL ?? "http://localhost:3000";
 
+/**
+ * La app instalada se prueba ya compilada, y compilarla tarda: solo al correr todas las pruebas o al
+ * pedir esa. Necesita el navegador completo, porque el ligero de las demás no enseña avisos. Con otro
+ * ya instalado: E2E_CHROMIUM=/ruta/chrome
+ */
+const INSTALLED = /instalada\.spec\.ts/;
+const builtPort = Number(process.env.E2E_BUILT_PORT ?? 3005);
+const asked = process.argv.filter((argument) => argument.includes(".spec"));
+const withInstalled = asked.length === 0 || asked.some((argument) => INSTALLED.test(argument));
+const fullBrowser = process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : { channel: "chromium" };
+
 export default defineConfig({
   testDir: "e2e",
   // Cada prueba crea a su gente y sus cursos, así que pueden ir juntas.
@@ -32,8 +43,25 @@ export default defineConfig({
     trace: "retain-on-failure"
   },
   projects: [
-    { name: "telefono", use: { ...devices["Pixel 7"] } },
-    { name: "computadora", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }
+    { name: "telefono", testIgnore: INSTALLED, use: { ...devices["Pixel 7"] } },
+    { name: "computadora", testIgnore: INSTALLED, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    ...(withInstalled
+      ? [
+          {
+            name: "instalada",
+            testMatch: INSTALLED,
+            use: {
+              ...devices["Pixel 7"],
+              baseURL: "http://localhost:3000",
+              serviceWorkers: "allow" as const,
+              launchOptions: {
+                ...fullBrowser,
+                args: [`--host-resolver-rules=MAP localhost:4000 localhost:${apiPort},MAP localhost:3000 localhost:${builtPort}`]
+              }
+            }
+          }
+        ]
+      : [])
   ],
   webServer: [
     {
@@ -50,6 +78,17 @@ export default defineConfig({
       url: `${webUrl}/entrar`,
       reuseExistingServer: true,
       timeout: 120_000
-    }
+    },
+    ...(withInstalled
+      ? [
+          {
+            name: "Web compilada",
+            command: `node e2e/compilada.mjs ${builtPort}`,
+            url: `http://localhost:${builtPort}/entrar`,
+            reuseExistingServer: true,
+            timeout: 300_000
+          }
+        ]
+      : [])
   ]
 });

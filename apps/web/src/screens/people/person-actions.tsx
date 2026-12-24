@@ -7,16 +7,15 @@
 import { useState } from "react";
 import { GraduationCap, MapPin, Pencil, RotateCcw, Trash2, UserMinus, UserX } from "lucide-react";
 import { api } from "@/lib/api";
-import type { Ok, PersonFile, UserStatus } from "@/lib/contract";
-import { refresh, useAction } from "@/lib/data";
+import type { Ok, PersonFile } from "@/lib/contract";
+import { useAction } from "@/lib/data";
 import { navigate } from "@/lib/router";
 import { useAccessLink } from "@/parts/access";
 import { confirmAction, toast, type MenuItem } from "@/ui";
+import { refreshAccounts, useAccountStatus } from "./account-status";
 import { MoveDialog } from "./MoveDialog";
 import { PersonForm } from "./PersonForm";
 import { useRoleChange } from "./role-change";
-
-const afterAccount = () => refresh("/people", "/staff", "/services", "/dashboard");
 
 export function usePersonActions(file: PersonFile) {
   const { person } = file;
@@ -25,33 +24,15 @@ export function usePersonActions(file: PersonFile) {
   const [open, setOpen] = useState<"edit" | "move" | null>(null);
   const close = () => setOpen(null);
 
-  const status = useAction((next: Extract<UserStatus, "ACTIVE" | "DISABLED">) => api.put<Ok>(`/people/${person.id}/status`, { status: next }), {
-    onDone: afterAccount
-  });
+  const { suspend, reactivate, busy: changing } = useAccountStatus(person);
   const remove = useAction(() => api.delete<Ok>(`/people/${person.id}`), {
     ok: `Se eliminó la cuenta de ${person.name}.`,
     onDone: () => {
       void navigate("/gestion/personas", { replace: true });
-      afterAccount();
+      refreshAccounts();
     }
   });
 
-  const suspend = async () => {
-    const sure = await confirmAction({
-      title: `¿Suspender la cuenta de ${person.name}?`,
-      body: "Se cierran sus sesiones y ya no puede entrar. Su historia y sus constancias se guardan, y la puedes reactivar cuando quieras.",
-      confirm: "Suspender cuenta",
-      danger: true
-    });
-    if (sure && (await status.run("DISABLED"))) {
-      toast.ok(`La cuenta de ${person.name} quedó suspendida.`);
-    }
-  };
-  const reactivate = async () => {
-    if (await status.run("ACTIVE")) {
-      toast.ok(`La cuenta de ${person.name} ya está activa otra vez.`);
-    }
-  };
   const erase = async () => {
     const sure = await confirmAction({
       title: `¿Eliminar la cuenta de ${person.name}?`,
@@ -67,9 +48,9 @@ export function usePersonActions(file: PersonFile) {
   const toggleTeacher = async () => {
     const done = teaches ? await roles.take(person, "TEACHER") : await roles.give(person, "TEACHER");
     if (done && !teaches) {
-      toast.ok(`${person.name} ya es instructor.`, { label: "Ver sus permisos", run: () => void navigate(`/gestion/instructores?ver=${person.id}`) });
+      toast.ok(`${person.name} ya está en Instructores.`, { label: "Ver sus permisos", run: () => void navigate(`/gestion/instructores?ver=${person.id}`) });
     } else if (done) {
-      toast.ok(`${person.name} ya no es instructor.`);
+      toast.ok(`${person.name} ya no está en Instructores.`);
     }
   };
 
@@ -116,7 +97,7 @@ export function usePersonActions(file: PersonFile) {
     move: () => setOpen("move"),
     reactivate,
     sendAccess: () => void access.open(person),
-    busy: status.busy || remove.busy || roles.busy || access.busy,
+    busy: changing || remove.busy || roles.busy || access.busy,
     dialogs: (
       <>
         {open === "edit" ? (

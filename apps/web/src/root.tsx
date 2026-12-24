@@ -12,9 +12,11 @@ import type { Me } from "./lib/contract";
 import { asProblem, DataProvider, refresh } from "./lib/data";
 import { startInstall } from "./lib/install";
 import { startOutbox } from "./lib/outbox";
+import { sendPendingExams } from "./lib/pending-exam";
 import { checkPush } from "./lib/push";
+import { startRollCall } from "./lib/roll-call";
 import { navigate, ParamsContext, prepare, startRouter, usePlace, type Place } from "./lib/router";
-import { closeSession, isSharedPhone, isStaff, startSession, useSessionState, type SessionState } from "./lib/session";
+import { closeSession, isSharedPhone, isStaff, startSession, trustSaved, useSessionState, type SessionState } from "./lib/session";
 import { startLook } from "./lib/theme";
 import { startWorker, whenNoticeArrives, whenPushExpires } from "./lib/worker";
 import { findRoute, homeOf, loadRoute, type Match } from "./routes";
@@ -27,7 +29,8 @@ import { Toasts } from "./ui/toast";
 const FORCED = "/cambiar-contrasena";
 /** Antes de entrar o sin importar quién tenga la sesión abierta en el teléfono. */
 const isOpen = (match: Match | null) => match?.route.shell === "public" && match.route.path !== FORCED;
-const isAccessLink = (path: string) => /^\/(activar|recuperar)\/./.test(path);
+/** Las que no le sirven a quien ya entró. */
+const isEntrance = (path: string) => path === "/" || path === "/entrar" || path === "/recuperar";
 
 function start() {
   startLook();
@@ -54,6 +57,10 @@ function wanted(search: string): string | null {
   return back && /^\/(?![/\\])/.test(back) && !back.startsWith("/entrar") ? back : null;
 }
 
+/** En gestión sin ser del personal, o del lado del colaborador sin tener cursos. */
+const isWrongSide = (me: Me, match: Match | null) =>
+  match?.route.shell === "staff" ? !isStaff(me) : match?.route.shell === "learner" ? !me.learns && isStaff(me) : false;
+
 /** Null: se queda donde está. */
 function whereTo({ status, me, ended }: SessionState, { path, search }: Place, match: Match | null, leftNow: boolean): string | null {
   if (status === "starting" || status === "checking" || !path) {
@@ -68,19 +75,16 @@ function whereTo({ status, me, ended }: SessionState, { path, search }: Place, m
     return path === "/" || (leftNow && ended !== "expired") ? "/entrar" : `/entrar?volver=${encodeURIComponent(path + search)}`;
   }
   if (me.mustChangePassword) {
-    const back = wanted(search);
-    return path === FORCED || isAccessLink(path) ? null : back ? `${FORCED}?volver=${encodeURIComponent(back)}` : FORCED;
+    if (path === FORCED || (isOpen(match) && !isEntrance(path))) {
+      return null;
+    }
+    const back = wanted(search) ?? (isEntrance(path) ? null : path + search);
+    return back ? `${FORCED}?volver=${encodeURIComponent(back)}` : FORCED;
   }
-  if (path === "/" || path === "/entrar" || path === "/recuperar" || path === FORCED) {
+  if (isEntrance(path) || path === FORCED) {
     return wanted(search) ?? homeOf(me);
   }
-  if (match && !isStaff(me) && match.route.shell === "staff") {
-    return homeOf(me);
-  }
-  if (match && !me.learns && isStaff(me) && match.route.shell === "learner") {
-    return "/gestion";
-  }
-  return null;
+  return isWrongSide(me, match) ? homeOf(me) : null;
 }
 
 export function Root() {
@@ -90,7 +94,10 @@ export function Root() {
 
   const wasIn = useRef(false);
   const match = place.path ? findRoute(place.path) : null;
-  const go = whereTo(session, place, match, wasIn.current);
+  const { status, me } = session;
+  // Hoy le pudieron dar otro papel: antes de sacar a alguien de una pantalla se pregunta si ya puede.
+  const doubt = me !== null && !session.confirmed && !me.mustChangePassword && isWrongSide(me, match);
+  const go = doubt ? null : whereTo(session, place, match, wasIn.current);
   useEffect(() => {
     wasIn.current = session.status === "in";
   }, [session.status]);
@@ -100,9 +107,8 @@ export function Root() {
     }
   }, [go]);
 
-  const { status, me } = session;
-  if (status === "checking") {
-    return <WhoIs />;
+  if (status === "checking" || doubt) {
+    return <WhoIs saved={doubt} />;
   }
   if (status === "starting" || !place.path || go) {
     return <Splash />;
@@ -111,7 +117,7 @@ export function Root() {
     <>
       {me && !isOpen(match) ? (
         <DataProvider key={me.id} userId={me.id}>
-          <Signed me={me} match={match} path={place.path} />
+          <Signed me={me} confirmed={session.confirmed} match={match} path={place.path} />
         </DataProvider>
       ) : (
         <PublicShell>
@@ -124,18 +130,24 @@ export function Root() {
   );
 }
 
-/** Hay sesión guardada pero falta saber de quién es (viene de una versión anterior de la app). */
-function WhoIs() {
+/** Hay sesión guardada y falta saber de quién es (viene de una versión anterior de la app) o qué puede hoy. */
+function WhoIs({ saved }: { saved: boolean }) {
   const [problem, setProblem] = useState<ReturnType<typeof asProblem> | null>(null);
   const [round, setRound] = useState(0);
   useEffect(() => {
     let current = true;
     setProblem(null);
-    refreshMe().catch((error: unknown) => current && setProblem(asProblem(error)));
+    refreshMe().catch((error: unknown) => {
+      if (saved) {
+        trustSaved();
+      } else if (current) {
+        setProblem(asProblem(error));
+      }
+    });
     return () => {
       current = false;
     };
-  }, [round]);
+  }, [round, saved]);
   if (!problem) {
     return <Splash />;
   }
@@ -176,21 +188,25 @@ function useSide(me: Me, match: Match | null): "learner" | "staff" {
   return next;
 }
 
-function Signed({ me, match, path }: { me: Me; match: Match | null; path: string }) {
+function Signed({ me, confirmed, match, path }: { me: Me; confirmed: boolean; match: Match | null; path: string }) {
   const side = useSide(me, match);
   useEffect(() => startOutbox(me.id), [me.id]);
+  useEffect(() => startRollCall(me.id), [me.id]);
+  useEffect(() => sendPendingExams(me.id), [me.id]);
   useKeepFresh();
   useReadyOffline(me);
   useIdle(match?.route.shell === "focus");
 
-  const screen =
-    match?.route.allow && !match.route.allow(me) ? (
-      <Empty icon={TriangleAlert} title="Tu cuenta no tiene acceso a esta parte" action={<Button href={homeOf(me)}>Ir al inicio</Button>}>
-        Si la necesitas, pídele a quien administra la plataforma que te dé el permiso.
-      </Empty>
-    ) : (
-      <Screen match={match} path={path} home={homeOf(me)} />
-    );
+  const allowed = !match?.route.allow || match.route.allow(me);
+  const screen = allowed ? (
+    <Screen match={match} path={path} home={homeOf(me)} />
+  ) : confirmed ? (
+    <Empty icon={TriangleAlert} title="Tu cuenta no tiene acceso a esta parte" action={<Button href={homeOf(me)}>Ir al inicio</Button>}>
+      Si la necesitas, pídele a quien administra la plataforma que te dé el permiso.
+    </Empty>
+  ) : (
+    <Bones />
+  );
   if (match?.route.shell === "focus") {
     return <FocusShell>{screen}</FocusShell>;
   }
@@ -207,7 +223,7 @@ function useKeepFresh() {
     const look = () => {
       if (document.visibilityState === "visible" && Date.now() - last > 3 * 60_000) {
         last = Date.now();
-        void refreshMe().catch(() => {});
+        void refreshMe().catch(trustSaved);
       }
     };
     look();

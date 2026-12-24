@@ -20,7 +20,7 @@ import { closeExpiredAttempts } from "../src/lib/exam-closing.js";
 import { sendReminders } from "../src/lib/reminders.js";
 import { listText } from "../src/lib/text.js";
 import { localParts } from "../src/lib/time.js";
-import { CLIENTS, GUARDS, PASSWORD, SIGNATORIES, STAFF, type Guard, type ProfileName, type ServiceKey } from "./cast.js";
+import { CLIENTS, GUARDS, PASSWORD, SIGNATORIES, STAFF, STUDYING_STAFF, type Guard, type ProfileName, type ServiceKey } from "./cast.js";
 import { demoFile } from "./client.js";
 import { COURSES } from "./courses/index.js";
 import { loadCourse } from "./load-course.js";
@@ -130,25 +130,42 @@ export async function readNotices({ prisma, people, end }: World): Promise<void>
     WHERE "readAt" IS NULL AND "userId" = ANY(${staff}) AND "createdAt" < ${new Date(end.getTime() - 2 * 86_400_000)}`;
 }
 
+/** La última vez que entró cada quien fue el día de lo último que hizo. */
+export async function settleLogins({ prisma }: World): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "User" SET "lastLoginAt" = seen.at
+    FROM (
+      SELECT "userId", max(at) AS at
+      FROM (
+        SELECT "userId", "lastSeenAt" AS at FROM "LessonProgress"
+        UNION ALL SELECT "userId", "startedAt" FROM "QuizAttempt"
+        UNION ALL SELECT "actorId", "createdAt" FROM "AuditEvent" WHERE "actorId" IS NOT NULL
+      ) did
+      GROUP BY "userId"
+    ) seen
+    WHERE "User".id = seen."userId" AND ("User"."lastLoginAt" IS NULL OR "User"."lastLoginAt" < seen.at)`;
+}
+
 /** Quiénes van a estudiar hoy, a qué hora y qué curso: el que se les vence primero. */
 async function todaysVisits(world: World, ago: number): Promise<Moment[]> {
   const { prisma, random, people, courseKeys, guards } = world;
   const open = await prisma.enrollment.findMany({
     where: { status: "ACTIVE", reinforcementPending: false, course: { status: "PUBLISHED" }, user: { status: "ACTIVE" } },
-    orderBy: [{ expiresAt: { sort: "asc", nulls: "last" } }, { enrolledAt: "asc" }],
+    orderBy: [{ expiresAt: { sort: "asc", nulls: "last" } }, { enrolledAt: "asc" }, { course: { title: "asc" } }],
     select: { userId: true, courseId: true, trainedAt: true, progressPercent: true, course: { select: { requiresSession: true } } }
   });
   const moments: Moment[] = [];
   for (const guard of guards.values()) {
     const who = people.get(guard.key);
-    if (!who) {
+    // El día que se va ya no estudia.
+    if (!who || guard.leaves === ago) {
       continue;
     }
     for (const entry of guard.diary ?? []) {
       if (entry.ago === ago) {
         moments.push({
           at: momentOf(world, ago, entry.time),
-          run: () => study(world, guard, { courseKey: entry.course, ...(entry.lessons ? { lessons: entry.lessons } : {}), ...(entry.exam ? { exam: entry.exam } : {}) })
+          run: () => study(world, guard, { courseKey: entry.course, exam: entry.exam, ...(entry.lessons ? { lessons: entry.lessons } : {}) })
         });
       }
     }
@@ -256,6 +273,17 @@ function scriptedMoments(world: World): Moment[] {
         });
       }
     });
+  }
+
+  for (const { key, course, days } of STUDYING_STAFF) {
+    for (const [round, ago] of days.entries()) {
+      on(ago, "19:20", async () => {
+        if (round > 0) {
+          await as(key).post(`/courses/${need(courses, course)}/renew`);
+        }
+        await study(world, { key, skill: 1 }, { courseKey: course, lessons: 20, exam: "pass" });
+      });
+    }
   }
 
   for (const guard of GUARDS) {
@@ -390,7 +418,7 @@ function recentDays(world: World, on: Schedule) {
       on(4, "10:10", () => giveSession(world, id, "conato-de-incendio"));
     }
   });
-  on(8, "16:20", () => pauseOne(world, "hector", "Está de vacaciones. Se retoma cuando regrese."));
+  on(8, "16:20", () => pauseOne(world, "norma", "primeros-auxilios", "Primero termina los cursos que ya empezó."));
   on(6, "11:00", () => draftCourses(world));
   on(3, "17:05", () =>
     announce("diana", {
@@ -449,15 +477,12 @@ async function reportOf(world: World, service: ServiceKey, { sent, plan = null }
 }
 
 /** Alguien pidió una pausa: su plazo deja de correr hasta que se le reanude. */
-async function pauseOne({ prisma, api, people }: World, key: string, reason: string) {
-  const open = await prisma.enrollment.findFirst({
-    where: { userId: need(people, key).id, status: "ACTIVE", reinforcementPending: false },
-    orderBy: { enrolledAt: "desc" },
+async function pauseOne({ prisma, api, people, courses }: World, key: string, course: string, reason: string) {
+  const { id } = await prisma.enrollment.findUniqueOrThrow({
+    where: { userId_courseId: { userId: need(people, key).id, courseId: need(courses, course) } },
     select: { id: true }
   });
-  if (open) {
-    await api.as(need(people, "karla")).post("/assignments/bulk", { ids: [open.id], action: "PAUSE", reason });
-  }
+  await api.as(need(people, "karla")).post("/assignments/bulk", { ids: [id], action: "PAUSE", reason });
 }
 
 async function someCertificate({ prisma, people }: World, key: string) {

@@ -18,7 +18,7 @@ import { GUARDS, PASSWORD, SUPERADMIN } from "./cast.js";
 import { apiClient } from "./client.js";
 import { startClock } from "./clock.js";
 import { createRandom } from "./random.js";
-import { FIRST_DAY, readNotices, settleEmails, tellStory } from "./story.js";
+import { FIRST_DAY, readNotices, settleEmails, settleLogins, tellStory } from "./story.js";
 import { summary } from "./summary.js";
 import { momentOf, type World } from "./world.js";
 
@@ -79,6 +79,7 @@ if ((await prisma.user.count()) > 0) {
     await tellStory(world);
     await settleEmails(world);
     await readNotices(world);
+    await settleLogins(world);
   } finally {
     await clock.stop();
   }

@@ -1,0 +1,130 @@
+/* "3 servicios" no se parte en dos renglones. */
+.pair {
+  display: grid;
+  white-space: nowrap;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.name > :first-child {
+  font-family: var(--font-body);
+}
+
+/* Los temas se acomodan en columnas sin dejar huecos entre una tarjeta corta y una larga. */
+.groups {
+  columns: 340px 2;
+  column-gap: var(--s-5);
+}
+.groups > * {
+  break-inside: avoid;
+  margin-bottom: var(--s-5);
+}
+
+/* Quién puede qué: el permiso se queda a la vista al recorrer a mucha gente hacia un lado. */
+.matrixBox {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.matrix th,
+.matrix td {
+  padding: 11px var(--s-4);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.matrix tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+.matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 270px;
+  background: var(--card);
+}
+.matrix thead th {
+  vertical-align: bottom;
+  min-width: 104px;
+  text-align: center;
+}
+.matrix thead th:first-child {
+  text-align: left;
+}
+.matrix thead a {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  color: var(--text-strong);
+  font-size: var(--size-sm);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.matrix tbody th {
+  color: var(--text);
+  font-weight: 500;
+}
+.matrix .group th {
+  padding-top: var(--s-5);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 600;
+}
+.matrix td {
+  text-align: center;
+}
+.matrix td svg {
+  width: 20px;
+  height: 20px;
+  margin-inline: auto;
+  color: var(--ok-text);
+}
+.matrix td .no {
+  color: var(--text-faint);
+}
+
+/* Una pregunta de la evaluación */
+.question {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4);
+}
+.question + .question {
+  border-top: 1px solid var(--line);
+}
+.questionFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+@media (min-width: 768px) {
+  .question {
+    grid-template-columns: minmax(0, 1fr) 210px auto;
+    align-items: end;
+    padding: var(--s-4) var(--s-5);
+  }
+  .questionFoot {
+    min-height: 48px;
+  }
+}
+
+.comments {
+  display: grid;
+  gap: var(--s-3);
+}
+.comments li {
+  padding-left: var(--s-4);
+  border-left: 2px solid var(--line-strong);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}

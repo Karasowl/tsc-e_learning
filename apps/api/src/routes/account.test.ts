@@ -49,8 +49,11 @@ if (app) {
     const now = Math.floor(Date.now() / 1000);
     const old = (days: number, extra = {}) =>
       withToken(guard, app.server.jwt.sign({ sub: guard.id, v: 0, iat: now - days * 86_400, ...extra })).get("/me");
+    const entered = async () => (await prisma.user.findUniqueOrThrow({ where: { id: guard.id } })).lastLoginAt;
     assert.equal((await old(0)).headers["x-session-token"], undefined);
+    assert.equal(await entered(), null);
     const renewed = String((await old(2)).headers["x-session-token"]);
+    assert.ok(await entered(), "cuenta como la última vez que entró");
     assert.equal((await withToken(guard, renewed).get("/me")).status, 200);
     assert.equal((await old(2, { shared: true })).headers["x-session-token"], undefined);
   });

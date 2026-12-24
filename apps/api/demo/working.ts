@@ -76,15 +76,22 @@ export const PRACTICES: Record<string, Pick<SessionPlan, "title" | "durationMin"
   }
 };
 
-/** Quién sigue esperando la capacitación en sitio de un curso en un servicio, y sus compañeros, que van de repaso. */
-async function invited({ prisma, courses, services }: World, courseKey: string, service: ServiceKey) {
+/**
+ * Quién sigue esperando la capacitación en sitio de un curso en un servicio, y sus compañeros, que
+ * van de repaso. Quien tiene ese curso en su diario no va de repaso: ya está contado cuándo lo toma.
+ */
+async function invited(world: World, courseKey: string, service: ServiceKey) {
+  const { prisma, courses, services } = world;
   const people = await prisma.user.findMany({
     where: { status: "ACTIVE", serviceAssignments: { some: { serviceId: need(services, service), endedAt: null } } },
     orderBy: { displayName: "asc" },
     select: { id: true, enrollments: { where: { courseId: need(courses, courseKey), status: "ACTIVE", trainedAt: null }, select: { id: true } } }
   });
-  const waiting = people.filter((person) => person.enrollments.length > 0);
-  return { waiting: waiting.map((person) => person.id), others: people.filter((person) => !waiting.includes(person)).map((person) => person.id) };
+  const waiting = people.filter((person) => person.enrollments.length > 0).map((person) => person.id);
+  const others = people
+    .map((person) => person.id)
+    .filter((id) => !waiting.includes(id) && !guardOf(world, id)?.diary?.some((entry) => entry.course === courseKey));
+  return { waiting, others };
 }
 
 /** Sin nadie esperando no hace falta la práctica, a menos que sea un repaso para todo el servicio. */
@@ -179,6 +186,7 @@ export async function renew(world: World): Promise<void> {
   const soon = new Date(clock.now().getTime() + 29 * 86_400_000);
   const rows = await prisma.enrollment.findMany({
     where: { status: "COMPLETED", accreditedUntil: { lte: soon }, user: { status: "ACTIVE" } },
+    orderBy: [{ accreditedUntil: "asc" }, { id: "asc" }],
     select: { id: true, userId: true, courseId: true, accreditedUntil: true }
   });
   for (const row of rows) {

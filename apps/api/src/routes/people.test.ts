@@ -195,6 +195,11 @@ if (app) {
     assert.deepEqual(await options(`courseId=${other.id}`), ["Lista Tarde"]);
     assert.deepEqual(new Set(await options(`courseId=${other.id}&exclude=enrolled`)), new Set(["Lista Lía", "Lista Óscar Núñez", "Lista Vacía", "Lista Vencida"]));
     assert.equal((await options("limit=2")).length, 2);
+
+    // De costumbre salen colaboradores. Para nombrar a alguien se busca entre todas las cuentas.
+    await app.user({ name: "Buscada Instructora", roles: ["TEACHER"] });
+    const search = async (role: string) => names((await app.as(admin).get(`/people/options?search=buscada${role}`)).body);
+    assert.deepEqual([await search(""), await search("&role=ANY")], [[], ["Buscada Instructora"]]);
   });
 
   test("corregir a alguien lo cambia de servicio, le pone al día sus cursos y dice el antes y el ahora", async () => {

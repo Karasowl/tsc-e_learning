@@ -19,9 +19,11 @@ export type SessionState = {
   me: Me | null;
   /** Por qué se cerró sola, para decirlo en la entrada. idle: nadie usó un teléfono compartido. */
   ended: "expired" | "idle" | null;
+  /** Falso mientras `me` es lo que se guardó la última vez: su papel o sus permisos pudieron cambiar. */
+  confirmed: boolean;
 };
 
-const STARTING: SessionState = { status: "starting", me: null, ended: null };
+const STARTING: SessionState = { status: "starting", me: null, ended: null, confirmed: false };
 
 let state: SessionState = STARTING;
 let token: string | null = null;
@@ -124,7 +126,7 @@ export function startSession() {
     shared = Boolean(onlyHere);
     token = own ?? onlyHere;
     const me = token ? readMe(attempt(() => (shared ? sessionStorage : localStorage).getItem(USER)) ?? null) : null;
-    set({ status: token ? (me ? "in" : "checking") : "out", me, ended: null });
+    set({ status: token ? (me ? "in" : "checking") : "out", me, ended: null, confirmed: false });
   };
   read();
   // Entrar, salir o cambiar de cuenta en otra pestaña se nota en esta.
@@ -140,7 +142,7 @@ export function startSession() {
 export function openSession(session: Session, options: { shared?: boolean } = {}) {
   shared = options.shared ?? false;
   token = session.token;
-  set({ status: "in", me: session.user, ended: null });
+  set({ status: "in", me: session.user, ended: null, confirmed: true });
   store();
 }
 
@@ -154,14 +156,21 @@ export function keepToken(next: string | null | undefined) {
 
 export function keepMe(me: Me) {
   if (token) {
-    set({ status: "in", me, ended: null });
+    set({ status: "in", me, ended: null, confirmed: true });
     store();
+  }
+}
+
+/** Sin señal no hay a quién preguntarle: se sigue con lo que se sabía de la persona. */
+export function trustSaved() {
+  if (state.me && !state.confirmed) {
+    set({ ...state, confirmed: true });
   }
 }
 
 export function closeSession(reason: SessionState["ended"] = null) {
   token = null;
-  set({ status: "out", me: null, ended: reason });
+  set({ status: "out", me: null, ended: reason, confirmed: false });
   store();
   shared = false;
   for (const clean of onEnd) {

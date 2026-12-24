@@ -55,7 +55,7 @@ const optionsQuery = z.object({
   serviceId: id.optional(),
   courseId: id.optional(),
   exclude: z.literal("enrolled").optional(),
-  role: roleSchema.default("STUDENT"),
+  role: roleSchema.or(z.literal("ANY")).default("STUDENT"),
   limit: z.coerce.number().int().min(1).default(20)
 });
 
@@ -114,7 +114,7 @@ export async function registerPeopleRoutes(server: FastifyInstance) {
       where: {
         AND: [
           await peopleMatching(query.search),
-          { status: { not: "DISABLED" }, roles: { some: { role: query.role } } },
+          { status: { not: "DISABLED" }, ...(query.role === "ANY" ? {} : { roles: { some: { role: query.role } } }) },
           query.serviceId ? { serviceAssignments: { some: { serviceId: query.serviceId, endedAt: null } } } : {},
           query.courseId ? { enrollments: query.exclude ? { none: enrolled } : { some: enrolled } } : {}
         ]

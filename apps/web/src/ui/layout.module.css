@@ -179,7 +179,19 @@
   flex: 1 1 320px;
   min-width: 0;
 }
+/* Un menú solo no ocupa su propio renglón en el teléfono: se queda junto al título. */
+@media (max-width: 767px) {
+  .header:has(> .actions > :only-child > [aria-haspopup="menu"]) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .header:has(> .actions > :only-child > [aria-haspopup="menu"]) .headerText {
+    flex-basis: 0;
+  }
+}
+/* Queda encima del título: si no, sus últimos pixeles no se pueden tocar. */
 .back {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -307,6 +319,15 @@
   margin-top: 2px;
   color: var(--text-soft);
   font-size: var(--size-sm);
+}
+/* Con la letra más grande en un teléfono, el botón baja en vez de partir las palabras del nombre. */
+@container (max-width: 17.9rem) {
+  .item {
+    flex-wrap: wrap;
+  }
+  .itemText {
+    flex-basis: 8.5rem;
+  }
 }
 a.item,
 button.item {

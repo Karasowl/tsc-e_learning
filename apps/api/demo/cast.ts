@@ -71,6 +71,12 @@ export const STAFF: Staff[] = [
   }
 ];
 
+/** Mario además de capacitar toma los cursos de todos, y los renueva antes de que venzan. */
+export const STUDYING_STAFF = [
+  { key: "mario", course: "control-de-accesos", days: [394, 40] },
+  { key: "mario", course: "bitacora-y-reportes", days: [387, 33] }
+];
+
 /** Firman las constancias además de quien capacitó. */
 export const SIGNATORIES = [
   { name: "Irene Duarte Solano", jobTitle: "Dirección general", signature: "firma-direccion.png" },
@@ -191,8 +197,8 @@ export type Guard = {
   /** Qué tan bien contesta: la probabilidad de acertar una pregunta. */
   skill: number;
   stops?: Record<string, Stop>;
-  /** Lo que hizo en días precisos. Esos cursos ya no los toca al azar. */
-  diary?: Array<{ ago: number; time: string; course: string; lessons?: number; exam?: "yes" | "no" | "fail" | "abandon" }>;
+  /** Lo que hizo en días precisos, y cómo le fue. Esos cursos ya no los toca al azar. */
+  diary?: Array<{ ago: number; time: string; course: string; lessons?: number; exam: "pass" | "no" | "fail" }>;
   /** Días que tarda en activar su cuenta. Sin decir, la activa en el momento. Null: nunca la activó. */
   activates?: number | null;
   /** Cuándo se dio de baja. */
@@ -217,7 +223,7 @@ export const GUARDS: Guard[] = [
     diary: [
       { ago: 356, time: "19:10", course: "control-de-accesos", lessons: 3, exam: "no" },
       { ago: 354, time: "20:05", course: "control-de-accesos", lessons: 9, exam: "no" },
-      { ago: 353, time: "19:30", course: "control-de-accesos", exam: "yes" },
+      { ago: 353, time: "19:30", course: "control-de-accesos", exam: "pass" },
       { ago: 10, time: "19:40", course: "consignas-planta", lessons: 1, exam: "no" },
       { ago: 8, time: "20:15", course: "cadena-de-suministro", lessons: 2, exam: "no" },
       { ago: 6, time: "13:20", course: "conato-de-incendio", lessons: 2, exam: "no" },
@@ -502,7 +508,9 @@ export const GUARDS: Guard[] = [
     phone: "7220000023",
     profile: "Guardia",
     pace: 0.5,
-    skill: 0.9
+    skill: 0.9,
+    // Con dos cursos a medias, su servicio queda en amarillo.
+    stops: { "conato-de-incendio": 1, "cadena-de-suministro": 4 }
   },
   {
     key: "claudia",

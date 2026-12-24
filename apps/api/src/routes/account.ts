@@ -1,4 +1,5 @@
 /** La cuenta propia: datos, foto, firma, contraseña y sesiones. Contrato, sección 1. */
+import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Me } from "../contract.js";
@@ -62,6 +63,8 @@ export async function registerAccountRoutes(server: FastifyInstance) {
     const renewed = renewedSession(request);
     if (renewed) {
       reply.header("x-session-token", renewed);
+      // Con la sesión abierta nadie vuelve a escribir su contraseña, pero hoy sí entró.
+      await getPrisma().user.update({ where: { id: auth.userId }, data: { lastLoginAt: new Date() } });
     }
     return buildMe(auth.userId);
   });
