@@ -186,7 +186,7 @@
   }
 }
 @media (hover: hover) {
-  .table tbody tr.clickable:hover {
+  .table tbody tr.clickable:not(.picked):hover {
     background-color: var(--card-hover);
   }
   .table tbody tr.clickable:hover .main strong {

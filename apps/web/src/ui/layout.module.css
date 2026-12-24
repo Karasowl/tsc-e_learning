@@ -8,6 +8,9 @@
 :where(.stack) > :where([data-snug]) {
   align-self: flex-start;
 }
+:where(.page, .section) > :where([data-snug]) {
+  justify-self: start;
+}
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -103,6 +106,7 @@
 
 .section {
   display: grid;
+  align-content: start;
   gap: var(--s-3);
   min-width: 0;
 }
@@ -128,6 +132,12 @@
   width: 20px;
   height: 20px;
   color: var(--red-text);
+}
+.sectionAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
 }
 .count {
   color: var(--text-faint);

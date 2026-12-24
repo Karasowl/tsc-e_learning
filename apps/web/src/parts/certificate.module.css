@@ -1,0 +1,156 @@
+.wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+/* Papel: mismos colores en los dos temas. */
+.face {
+  position: relative;
+  padding: 14px;
+  border-radius: var(--r);
+  background: #fffdf8;
+  color: #3b4449;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  color-scheme: light;
+}
+.top,
+.bottom {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34%;
+  max-width: 230px;
+  height: auto;
+}
+.bottom {
+  inset: auto 0 0 auto;
+  width: 26%;
+  transform: rotate(180deg);
+}
+.frame {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 26px 16px 18px;
+  border: 1.5px solid #c99a3f;
+}
+.frame header {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  justify-self: end;
+  gap: 10px;
+  color: #3b4449;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: left;
+  --brand: #1b2529;
+}
+.frame header strong {
+  display: block;
+  color: #1b2529;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+.kind {
+  position: relative;
+  margin: 22px 0 10px;
+  color: #8c1d29;
+  font-family: var(--font-display);
+  font-size: clamp(2.125rem, 11cqi, 3.5rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.frame h2,
+.frame h3 {
+  color: #15191c;
+}
+.frame h2 {
+  max-width: 22ch;
+  margin-block: 2px 8px;
+  font-size: clamp(1.625rem, 6.4cqi, 2.5rem);
+}
+.frame h3 {
+  max-width: 30ch;
+  margin-top: 2px;
+  font-size: clamp(1.25rem, 4.4cqi, 1.625rem);
+}
+.frame dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 28px;
+  margin-top: 18px;
+}
+.frame dt {
+  color: #5c666d;
+  font-size: 0.8125rem;
+}
+.frame dd {
+  color: #15191c;
+  font-weight: 600;
+}
+.topics {
+  max-width: 60ch;
+  margin-top: 12px;
+  font-size: 0.875rem;
+}
+.frame footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 22px 30px;
+  margin-top: 30px;
+}
+.sign {
+  min-width: 150px;
+  padding-top: 8px;
+  border-top: 1px solid #8a939a;
+  font-size: 0.8125rem;
+}
+.sign strong {
+  display: block;
+  color: #15191c;
+  font-size: 0.9375rem;
+}
+.folio {
+  margin-top: 12px;
+  color: #5c666d;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+/* Ya no vale: se alcanza a leer de quién era, pero nadie la confunde con una buena. */
+.void .frame > :not(.kind),
+.void .kind span {
+  opacity: 0.45;
+}
+.stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 4px 18px;
+  border: 4px solid #a82431;
+  border-radius: 8px;
+  background: rgba(255, 253, 248, 0.86);
+  color: #a82431;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  transform: translate(-50%, -50%) rotate(-7deg);
+}
+@container (min-width: 620px) {
+  .face {
+    padding: 20px;
+  }
+  .frame {
+    padding: 30px 40px 24px;
+  }
+  .kind {
+    margin-top: 4px;
+  }
+}

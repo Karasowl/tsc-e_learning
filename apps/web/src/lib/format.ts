@@ -132,6 +132,8 @@ export function percentText(value: number | null | undefined): string {
   const cut = Math.floor(value * 10 + 1e-6) / 10;
   return `${NUMBER.format(cut)}%`;
 }
+/** Para una celda o un renglón: nada si todavía no hay calificación. */
+export const scoreText = (value: number | null | undefined) => (value === null || value === undefined ? "" : percentText(value));
 
 /** "45 min", "1 h 30 min", "90 s" */
 export function minutesText(minutes: number): string {

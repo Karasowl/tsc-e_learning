@@ -1,0 +1,63 @@
+.count,
+.percent {
+  flex: none;
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: var(--size-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.percent {
+  min-width: 3.2ch;
+  font-size: var(--size-lg);
+  text-align: right;
+}
+
+.day {
+  display: grid;
+  flex: none;
+  grid-template-rows: 18px 1fr;
+  width: 46px;
+  height: 50px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--field);
+  text-align: center;
+  overflow: hidden;
+}
+.day small {
+  display: grid;
+  place-items: center;
+  background: var(--red);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.day strong {
+  display: grid;
+  place-items: center;
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.off small {
+  background: var(--raised);
+  color: var(--text-soft);
+}
+
+.service {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.service > :global(div) {
+  width: 100%;
+  max-width: 340px;
+}
+.folio {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}

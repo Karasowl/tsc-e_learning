@@ -119,7 +119,7 @@ export function Section({
           <span>{title}</span>
           {count !== undefined ? <span className={styles.count}>{count}</span> : null}
         </Title>
-        {action}
+        {action ? <div className={styles.sectionAction}>{action}</div> : null}
       </div>
       {lead ? <p className={styles.sectionLead}>{lead}</p> : null}
       {children}

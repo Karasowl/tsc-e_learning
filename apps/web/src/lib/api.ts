@@ -205,13 +205,16 @@ export function canShareFiles(): boolean {
   }
 }
 
-/** Abre el menú de compartir del teléfono. Falso si la persona lo cerró o no se pudo. */
-export async function shareFile({ blob, name }: Download, text?: string): Promise<boolean> {
+/**
+ * Abre el menú de compartir del teléfono. BLOCKED: el navegador pide otro toque, porque el
+ * archivo tardó en llegar y ya no lo relaciona con el primero.
+ */
+export async function shareFile({ blob, name }: Download, text?: string): Promise<"SHARED" | "CLOSED" | "BLOCKED"> {
   try {
     await navigator.share({ files: [new File([blob], name, { type: blob.type || "application/pdf" })], ...(text ? { text } : {}) });
-    return true;
-  } catch {
-    return false;
+    return "SHARED";
+  } catch (error) {
+    return error instanceof DOMException && error.name === "AbortError" ? "CLOSED" : "BLOCKED";
   }
 }
 

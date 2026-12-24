@@ -1,0 +1,44 @@
+"use client";
+
+/**
+ * Filtros por servicio, cliente, curso e instructor. Van dentro de `<Filters>` y guardan el
+ * identificador, listo para la dirección de la pantalla.
+ *
+ *   <ServiceFilter value={query.serviceId} onChange={(serviceId) => setQuery({ serviceId })} />
+ */
+import type { CourseOption, PersonOption, ServiceRow } from "@/lib/contract";
+import { useApi } from "@/lib/data";
+import { SelectField } from "@/ui";
+
+type Props = { value: string; onChange: (id: string) => void };
+const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "es");
+
+/** Los que esta persona puede ver. Con `clientId`, solo los de ese cliente. */
+export function ServiceFilter({ value, onChange, clientId }: Props & { clientId?: string }) {
+  const { data = [] } = useApi<ServiceRow[]>("/services");
+  const options = data
+    .filter((service) => !clientId || service.client?.id === clientId)
+    .map((service) => ({ value: service.id, label: service.client ? `${service.name}, ${service.client.name}` : service.name }))
+    .sort(byName);
+  return <SelectField hideLabel label="Servicio" empty="Todos los servicios" value={value} onChange={onChange} options={options} />;
+}
+
+/** Los clientes salen de sus servicios: así también los ve quien no administra clientes. */
+export function ClientFilter({ value, onChange }: Props) {
+  const { data = [] } = useApi<ServiceRow[]>("/services");
+  const clients = new Map(data.flatMap((service) => (service.client ? [[service.client.id, service.client.name] as const] : [])));
+  const options = [...clients].map(([id, label]) => ({ value: id, label })).sort(byName);
+  return <SelectField hideLabel label="Cliente" empty="Todos los clientes" value={value} onChange={onChange} options={options} />;
+}
+
+export function CourseFilter({ value, onChange }: Props) {
+  const { data = [] } = useApi<CourseOption[]>("/admin/courses/options");
+  const options = data.map((course) => ({ value: course.id, label: course.title })).sort(byName);
+  return <SelectField hideLabel label="Curso" empty="Todos los cursos" value={value} onChange={onChange} options={options} />;
+}
+
+export function InstructorFilter({ value, onChange }: Props) {
+  const { data = [] } = useApi<PersonOption[]>("/people/options", { role: "TEACHER", limit: 100 });
+  const options = data.map((person) => ({ value: person.id, label: person.name })).sort(byName);
+  return <SelectField hideLabel label="Instructor" empty="Todos los instructores" value={value} onChange={onChange} options={options} />;
+}

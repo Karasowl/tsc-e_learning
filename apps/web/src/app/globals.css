@@ -403,9 +403,10 @@ hr {
   }
 }
 
-/* Con una ventana abierta la página de atrás se queda quieta. */
+/* Con una ventana abierta la página de atrás se queda quieta. El hueco de la barra se oscurece igual que lo demás. */
 html:has(dialog[open]) {
   overflow: hidden;
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--bg);
 }
 
 /* Al saltar a un apartado o a un campo con error, que no quede debajo de la barra. */

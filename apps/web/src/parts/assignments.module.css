@@ -1,0 +1,40 @@
+.late,
+.soon {
+  color: var(--bad-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.soon {
+  color: var(--warn-text);
+}
+.pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.course {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.course strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.course small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.progress {
+  display: inline-grid;
+  grid-template-columns: minmax(56px, 88px) auto;
+  align-items: center;
+  gap: var(--s-2);
+}
+.label {
+  color: var(--text-strong);
+  font-weight: 600;
+}
