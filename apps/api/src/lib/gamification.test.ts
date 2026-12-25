@@ -65,21 +65,21 @@ function makeFakePrisma(seedRows: Array<{ userId: string; points: number; title?
 }
 
 describe("rankInfo", () => {
-  it("mapea 450 XP al rango Guardia avanzando hacia Guardia 1ª", () => {
+  it("mapea 450 XP al rango Bronce avanzando hacia Plata", () => {
     const info = rankInfo(450);
-    assert.equal(info.name, "Guardia");
+    assert.equal(info.name, "Bronce");
     assert.equal(info.level, 2);
     assert.equal(info.next, 1000);
-    assert.equal(info.nextName, "Guardia 1ª");
+    assert.equal(info.nextName, "Plata");
     assert.equal(info.toNext, 550);
     assert.equal(info.xp, 450);
     // (450 - 400) / (1000 - 400) = 50/600 = 8.33%
     assert.equal(info.percent, 8.33);
   });
 
-  it("ubica 0 XP en Aspirante con 0% de avance", () => {
+  it("ubica 0 XP en Hierro con 0% de avance", () => {
     const info = rankInfo(0);
-    assert.equal(info.name, "Aspirante");
+    assert.equal(info.name, "Hierro");
     assert.equal(info.level, 1);
     assert.equal(info.next, 400);
     assert.equal(info.toNext, 400);
@@ -88,12 +88,12 @@ describe("rankInfo", () => {
 
   it("trata cada umbral exacto como inicio del nuevo rango", () => {
     const expected = [
-      { floor: 0, name: "Aspirante", level: 1, terminal: false },
-      { floor: 400, name: "Guardia", level: 2, terminal: false },
-      { floor: 1000, name: "Guardia 1ª", level: 3, terminal: false },
-      { floor: 1500, name: "Supervisor", level: 4, terminal: false },
-      { floor: 2400, name: "Jefe de Turno", level: 5, terminal: false },
-      { floor: 3600, name: "Comandante", level: 6, terminal: true }
+      { floor: 0, name: "Hierro", level: 1, terminal: false },
+      { floor: 400, name: "Bronce", level: 2, terminal: false },
+      { floor: 1000, name: "Plata", level: 3, terminal: false },
+      { floor: 1500, name: "Oro", level: 4, terminal: false },
+      { floor: 2400, name: "Platino", level: 5, terminal: false },
+      { floor: 3600, name: "Diamante", level: 6, terminal: true }
     ];
     for (const rank of expected) {
       const info = rankInfo(rank.floor);
@@ -105,31 +105,31 @@ describe("rankInfo", () => {
   });
 
   it("un XP por debajo de un umbral sigue en el rango anterior", () => {
-    assert.equal(rankInfo(399).name, "Aspirante");
+    assert.equal(rankInfo(399).name, "Hierro");
     assert.equal(rankInfo(399).percent, 99.75); // 399/400
-    assert.equal(rankInfo(999).name, "Guardia");
-    assert.equal(rankInfo(1499).name, "Guardia 1ª");
-    assert.equal(rankInfo(3599).name, "Jefe de Turno");
+    assert.equal(rankInfo(999).name, "Bronce");
+    assert.equal(rankInfo(1499).name, "Plata");
+    assert.equal(rankInfo(3599).name, "Platino");
   });
 
   it("satura en el rango maximo: next/toNext null y percent 100", () => {
     const top = rankInfo(3600);
-    assert.equal(top.name, "Comandante");
+    assert.equal(top.name, "Diamante");
     assert.equal(top.level, 6);
     assert.equal(top.next, null);
     assert.equal(top.toNext, null);
     assert.equal(top.percent, 100);
 
     const beyond = rankInfo(99999);
-    assert.equal(beyond.name, "Comandante");
+    assert.equal(beyond.name, "Diamante");
     assert.equal(beyond.next, null);
     assert.equal(beyond.percent, 100);
   });
 
-  it("es total ante entradas invalidas (negativo / NaN => Aspirante 0)", () => {
-    assert.equal(rankInfo(-50).name, "Aspirante");
+  it("es total ante entradas invalidas (negativo / NaN => Hierro 0)", () => {
+    assert.equal(rankInfo(-50).name, "Hierro");
     assert.equal(rankInfo(-50).xp, 0);
-    assert.equal(rankInfo(Number.NaN).name, "Aspirante");
+    assert.equal(rankInfo(Number.NaN).name, "Hierro");
     assert.equal(rankInfo(Number.NaN).xp, 0);
   });
 
@@ -137,58 +137,58 @@ describe("rankInfo", () => {
     assert.deepEqual(
       RANKS.map((rank) => [rank.floor, rank.name]),
       [
-        [0, "Aspirante"],
-        [400, "Guardia"],
-        [1000, "Guardia 1ª"],
-        [1500, "Supervisor"],
-        [2400, "Jefe de Turno"],
-        [3600, "Comandante"]
+        [0, "Hierro"],
+        [400, "Bronce"],
+        [1000, "Plata"],
+        [1500, "Oro"],
+        [2400, "Platino"],
+        [3600, "Diamante"]
       ]
     );
   });
 });
 
 describe("detectAscension", () => {
-  it("detecta el ascenso al cruzar 400 hacia Guardia (395 -> 405)", () => {
+  it("detecta el ascenso al cruzar 400 hacia Bronce (395 -> 405)", () => {
     const result = detectAscension(395, 405);
     assert.equal(result.ascended, true);
-    assert.equal(result.rankName, "Guardia");
+    assert.equal(result.rankName, "Bronce");
   });
 
-  it("cuenta el umbral exacto como ascenso (399 -> 400 = Guardia)", () => {
+  it("cuenta el umbral exacto como ascenso (399 -> 400 = Bronce)", () => {
     const result = detectAscension(399, 400);
     assert.equal(result.ascended, true);
-    assert.equal(result.rankName, "Guardia");
+    assert.equal(result.rankName, "Bronce");
   });
 
-  it("detecta el ascenso al cruzar 1000 hacia Guardia 1ª (995 -> 1005)", () => {
+  it("detecta el ascenso al cruzar 1000 hacia Plata (995 -> 1005)", () => {
     const result = detectAscension(995, 1005);
     assert.equal(result.ascended, true);
-    assert.equal(result.rankName, "Guardia 1ª");
+    assert.equal(result.rankName, "Plata");
   });
 
-  it("sumar XP sin cruzar umbral no es ascenso (450 -> 460 sigue Guardia)", () => {
+  it("sumar XP sin cruzar umbral no es ascenso (450 -> 460 sigue Bronce)", () => {
     const result = detectAscension(450, 460);
     assert.equal(result.ascended, false);
-    assert.equal(result.rankName, "Guardia");
+    assert.equal(result.rankName, "Bronce");
   });
 
   it("sin delta no hay ascenso (500 -> 500)", () => {
     const result = detectAscension(500, 500);
     assert.equal(result.ascended, false);
-    assert.equal(result.rankName, "Guardia");
+    assert.equal(result.rankName, "Bronce");
   });
 
   it("es total ante entradas invalidas: negativo/NaN se tratan como 0, no lanza", () => {
     assert.doesNotThrow(() => detectAscension(Number.NaN, Number.NaN));
-    // NaN antes y despues => ambos Aspirante (0 XP), sin ascenso.
+    // NaN antes y despues => ambos Hierro (0 XP), sin ascenso.
     const nanResult = detectAscension(Number.NaN, Number.NaN);
     assert.equal(nanResult.ascended, false);
-    assert.equal(nanResult.rankName, "Aspirante");
-    // Negativo antes se comporta como 0 (Aspirante); cruzar a 405 asciende a Guardia.
+    assert.equal(nanResult.rankName, "Hierro");
+    // Negativo antes se comporta como 0 (Hierro); cruzar a 405 asciende a Bronce.
     const negResult = detectAscension(-50, 405);
     assert.equal(negResult.ascended, true);
-    assert.equal(negResult.rankName, "Guardia");
+    assert.equal(negResult.rankName, "Bronce");
   });
 });
 

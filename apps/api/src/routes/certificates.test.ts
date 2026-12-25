@@ -1,6 +1,7 @@
 /** Constancias: emitir, revocar, comprobar, entregar e imprimir. Contrato, sección 10. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import sharp from "sharp";
 import type { CertificateCheck, CertificateRow, CertificateService, PendingCertificate } from "../contract.js";
 import { renewEnrollment } from "../lib/assignments.js";
 import { certificateSeal, readSnapshot } from "../lib/issue-certificate.js";
@@ -61,6 +62,14 @@ if (app) {
     assert.match(String(pdf.headers["content-disposition"]), /^attachment; filename="Constancia Ana Pena Solis Control de accesos\.pdf"/);
     assert.match(String((await as(person).get(`/certificates/${first.id}/pdf`)).headers["content-disposition"]), /^inline;/);
     assert.equal((await pdfPages(pdf.raw)).length, 1);
+    // En la app se ve la misma hoja. A quien no le toca, tampoco la imagen.
+    const image = await as(person).get(`/certificates/${first.id}/image`);
+    assert.deepEqual([image.status, image.headers["content-type"]], [200, "image/webp"]);
+    const { format, width, height } = await sharp(image.raw).metadata();
+    assert.deepEqual([format, width, height], ["webp", 1584, 1224]);
+    const other = await app.user();
+    assert.equal((await as(other).get(`/certificates/${first.id}/image`)).status, (await as(other).get(`/certificates/${first.id}`)).status);
+    assert.notEqual((await as(other).get(`/certificates/${first.id}/image`)).status, 200);
 
     const valid = await verify(first.verificationCode);
     assert.equal(valid.result, "VALID");
@@ -85,6 +94,7 @@ if (app) {
       const blocked = await as(user).get(`/certificates/${first.id}/pdf`);
       assert.deepEqual([blocked.status, blocked.body.code], [410, "REVOKED"]);
       assert.match(blocked.body.error, /Motivo: Nombre equivocado\./);
+      assert.equal((await as(user).get(`/certificates/${first.id}/image`)).status, 410);
     }
     assert.equal((await as(person).get(`/certificates/${first.id}`)).body.revokeReason, "Nombre equivocado");
     // A quien la comprueba no se le dice de quién era.

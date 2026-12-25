@@ -78,7 +78,7 @@ Salida medible: usuario nuevo aterriza en oscuro; `STUDENT` ve cáscara móvil; 
 **Objetivo:** el guardia entra a su app móvil oscura, ve su rango/XP reales y completa un curso de principio a fin con recompensas trazadas en BD.
 Backend (server-side, idempotente, sobre eventos reales):
 - Ledger de XP reutilizando/extendiendo `AchievementEvent` (idempotencia por `LESSON:<id>` / `CERT:<id>`); preserva puntos GamiPress migrados.
-- Rangos derivados (`rankInfo(xp)`) con umbrales Aspirante 0 / Guardia 400 / Guardia 1ª 1000 / Supervisor 1500 / Jefe de Turno 2400 / Comandante 3600.
+- Rangos derivados (`rankInfo(xp)`) con umbrales Hierro 0 / Bronce 400 / Plata 1000 / Oro 1500 / Platino 2400 / Diamante 3600.
 - `GET /me/progress` (xp, rango, pct, toNext, conteos reales) y `GET /me/badges`.
 - Otorgar XP en hooks reales: `+10` en `POST /lessons/:id/complete` (primera vez), `+240` en `POST /certificates/issue`; devolver `{xpDelta, xpTotal, ascended, rankName}`. Unificar recompensa a **+240** (resolver inconsistencia +150 del proto).
 - Insignias reusando `Achievement`/`AchievementStep` (trigger `COURSE_COMPLETED`) + `AchievementAward` al completar curso.

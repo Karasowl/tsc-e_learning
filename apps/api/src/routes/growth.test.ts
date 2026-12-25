@@ -125,7 +125,7 @@ if (app) {
       growth.badges.flatMap((item) => (item.earnedAt ? [[item.title, item.earnedAt]] : [])),
       [["Primera constancia", passedAt.toISOString()]]
     );
-    assert.deepEqual([growth.rank.name, growth.ranks.map((rank) => rank.reached)], ["Aspirante", [true, ...Array(5).fill(false)]]);
+    assert.deepEqual([growth.rank.name, growth.ranks.map((rank) => rank.reached)], ["Hierro", [true, ...Array(5).fill(false)]]);
     assert.deepEqual([growth.stats.examsPassed, growth.path.map((step) => step.state)], [1, ["CURRENT", "NEXT", "LATER"]]);
   });
 

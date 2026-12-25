@@ -29,17 +29,17 @@ export const XP_CERTIFICATE_ISSUED = 240;
 export type Rank = { level: number; name: string; floor: number };
 
 /**
- * Umbrales y nombres de la carrera. `level` es 1-based (Aspirante = nivel 1)
+ * Umbrales y nombres de la carrera. `level` es 1-based (Hierro = nivel 1)
  * para que el front pueda mostrar "Nivel N" de forma natural y para que
  * `after.level > before.level` detecte un ascenso.
  */
 export const RANKS: Rank[] = [
-  { level: 1, name: "Aspirante", floor: 0 },
-  { level: 2, name: "Guardia", floor: 400 },
-  { level: 3, name: "Guardia 1ª", floor: 1000 },
-  { level: 4, name: "Supervisor", floor: 1500 },
-  { level: 5, name: "Jefe de Turno", floor: 2400 },
-  { level: 6, name: "Comandante", floor: 3600 }
+  { level: 1, name: "Hierro", floor: 0 },
+  { level: 2, name: "Bronce", floor: 400 },
+  { level: 3, name: "Plata", floor: 1000 },
+  { level: 4, name: "Oro", floor: 1500 },
+  { level: 5, name: "Platino", floor: 2400 },
+  { level: 6, name: "Diamante", floor: 3600 }
 ];
 
 /**

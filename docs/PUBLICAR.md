@@ -1,5 +1,8 @@
 # Publicar una versión
 
+> Para tener todo en una computadora de la oficina se sigue [OFICINA.md](./OFICINA.md). Esto es para la web en
+> Vercel y la API en un servidor propio.
+
 La web vive en Vercel y la API, la base y los archivos en el servidor propio. Las dos partes se
 publican el mismo día: la web de una versión no entiende a la API de otra.
 

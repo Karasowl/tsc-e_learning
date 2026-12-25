@@ -83,7 +83,7 @@ function Streak({ days, activeToday }: Growth["streak"]) {
   );
 }
 
-/** Los rangos se llaman parecido a los puestos: se dice cómo se ganan y que no son lo mismo. */
+/** Cómo se ganan, y que no son lo mismo que los puestos. */
 function Ladder({ ranks, level }: { ranks: Growth["ranks"]; level: number }) {
   return (
     <>

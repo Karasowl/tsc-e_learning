@@ -151,7 +151,38 @@
   }
 }
 
-/* Una constancia: lo que se hace con ella */
+/* Una constancia: la hoja del PDF, con su misma proporción desde antes de que llegue */
+.sheet {
+  position: relative;
+  aspect-ratio: 792 / 612;
+  border-radius: var(--r);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 4px 18px;
+  border: 4px solid #a82431;
+  border-radius: 8px;
+  background: rgba(255, 253, 248, 0.86);
+  color: #a82431;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 7vw, 3rem);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  transform: translate(-50%, -50%) rotate(-7deg);
+}
+
+/* Lo que se hace con ella */
 .buttons,
 .dock {
   display: flex;

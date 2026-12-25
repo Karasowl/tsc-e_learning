@@ -1366,6 +1366,7 @@ export type UploadSession = { id: string; partBytes: number };
 // GET    /certificates/verify/:code           público            → CertificateCheck (acepta el código o el folio)
 // GET    /certificates/:id                                       → CertificateCard (la propia, o con PEOPLE_VIEW)
 // GET    /certificates/:id/pdf ?variant=digital|print&download=1 → PDF
+// GET    /certificates/:id/image                                 → WebP, la misma hoja del PDF digital
 // GET    /certificates ?search&courseId&serviceId&clientId&stage&status&from&to&page   [PEOPLE_VIEW] → CertificatesPage
 // GET    /certificates/services               [PEOPLE_VIEW]      → CertificateService[] (donde trabaja la gente de las que alcanza a ver)
 // GET    /certificates/pending                [CERTIFICATES_ISSUE] → PendingCertificate[] (acreditados sin constancia)

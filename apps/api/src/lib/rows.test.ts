@@ -102,7 +102,7 @@ if (app) {
       ["Jefe de servicio", "LATER", 0, 0]
     ]);
     const stats = await personStats(person.id, now);
-    assert.deepEqual([stats.accredited, stats.averageScore, stats.rank.name], [1, 90, "Aspirante"]);
+    assert.deepEqual([stats.accredited, stats.averageScore, stats.rank.name], [1, 90, "Hierro"]);
 
     const newcomer = await app.user();
     assert.equal((await jobPath(newcomer.id, now))[0]?.state, "NEXT");

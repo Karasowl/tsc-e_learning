@@ -6,6 +6,7 @@ import type { CertificateCard, CertificateCheck, CertificateRow, CertificateServ
 import { logAdminAction, type AuditActionName } from "../lib/audit.js";
 import { authenticate, authorize, isAdmin, type AuthContext } from "../lib/auth.js";
 import { checkCertificate } from "../lib/certificate-check.js";
+import { sheetImage } from "../lib/certificate-image.js";
 import { renderCertificates } from "../lib/certificate-pdf.js";
 import {
   assertNoneRevoked,
@@ -83,6 +84,16 @@ export async function registerCertificateRoutes(server: FastifyInstance) {
     const pdf = await renderCertificates([item], variant);
     const name = `Constancia ${item.snapshot.personName} ${item.snapshot.courseTitle}.pdf`;
     return sendPdf(reply, pdf, name, download === "1");
+  });
+
+  server.get("/certificates/:id/image", async (request, reply) => {
+    const auth = await authenticate(request);
+    const row = await visibleCertificate(auth, parse(idParams, request.params).id);
+    if (row.status === "REVOKED") {
+      throw await revokedError(row);
+    }
+    const pdf = await renderCertificates([await printableCertificate(row)], "digital");
+    return reply.type("image/webp").send(await sheetImage(pdf));
   });
 
   // -------------------------------------------------------------------------

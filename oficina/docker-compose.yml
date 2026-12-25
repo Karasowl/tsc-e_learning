@@ -1,0 +1,137 @@
+# La plataforma completa en una computadora de la oficina: web, API, base, respaldos y entrada con HTTPS.
+# No se usa directo: oficina/tsc.sh trae los comandos. La guía es docs/OFICINA.md.
+name: tsc-oficina
+
+x-siempre: &siempre
+  # Se enciende sola con la computadora y se levanta si se cae.
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  db:
+    <<: *siempre
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: tsc_capacita
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: tsc_capacita
+    volumes:
+      - base:/var/lib/postgresql/data
+    shm_size: 256m
+    # Tiempo para cerrar bien al apagar la computadora.
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tsc_capacita -d tsc_capacita"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Pone la base al día con la versión que se va a encender. Agrega lo que falta y, si algo se fuera a
+  # perder, se detiene.
+  prepara:
+    image: localhost/tsc-api
+    pull_policy: never
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+    environment: &base
+      DATABASE_URL: postgresql://tsc_capacita:${POSTGRES_PASSWORD}@db:5432/tsc_capacita
+    command: ["npm", "run", "--prefix", "/app/packages/db", "prisma:push"]
+
+  api:
+    <<: *siempre
+    image: localhost/tsc-api
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      db: { condition: service_healthy }
+      prepara: { condition: service_completed_successfully }
+    env_file: .env
+    environment:
+      <<: *base
+      NODE_ENV: production
+      API_PORT: "4000"
+      WEB_PUBLIC_URL: https://${WEB_DOMAIN}
+      API_PUBLIC_URL: https://${API_DOMAIN}
+      LOCAL_STORAGE_ROOT: /app/storage
+    volumes:
+      - archivos:/app/storage
+    # Alcanza a terminar un examen que se está entregando.
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+
+  web:
+    <<: *siempre
+    image: localhost/tsc-web
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
+    environment:
+      HOSTNAME: 0.0.0.0
+
+  puerta:
+    <<: *siempre
+    image: docker.io/library/caddy:2-alpine
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      ESQUEMA: ${ESQUEMA:-https://}
+      CONFIAR_EN: ${CONFIAR_EN:-127.0.0.1/32}
+    ports:
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+
+  # Solo si se entra por túnel (COMPOSE_PROFILES=tunel).
+  tunel:
+    <<: *siempre
+    image: docker.io/cloudflare/cloudflared:latest
+    profiles: [tunel]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
+  respaldo:
+    <<: *siempre
+    image: docker.io/library/postgres:16-alpine
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      TZ: America/Mexico_City
+      PGHOST: db
+      PGUSER: tsc_capacita
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: tsc_capacita
+      HORA_RESPALDO: ${HORA_RESPALDO:-3}
+      DIAS_RESPALDO: ${DIAS_RESPALDO:-30}
+    entrypoint: ["sh", "/respaldar.sh"]
+    init: true
+    volumes:
+      - ./respaldar.sh:/respaldar.sh:ro
+      - ./.env:/secretos.env:ro
+      - archivos:/archivos
+      - ${CARPETA_RESPALDOS:-./respaldos}:/respaldos
+    # En rojo si el último tiene más de 26 horas.
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /respaldos -maxdepth 1 -name 'base-*.dump' -mmin -1560)\""]
+      interval: 5m
+      timeout: 10s
+      start_period: 10m
+
+volumes:
+  base:
+  archivos:
+  certificados:

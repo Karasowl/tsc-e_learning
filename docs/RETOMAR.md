@@ -1,6 +1,6 @@
 # Para retomar el trabajo
 
-Dónde quedó la plataforma el 24 de diciembre de 2026, qué falta y qué le toca decidir a Ismael.
+Dónde quedó la plataforma el 25 de diciembre de 2026, qué falta y qué le toca decidir a Ismael.
 Cuando esto se termine, este archivo se borra.
 
 - Rama: `claude/determined-pascal-v04wyo`, con su
@@ -51,7 +51,8 @@ capacita y reporte para el cliente.
 ## Qué falta, en orden
 
 1. **Que Ismael vea** las capturas por rol y los PDF, y conteste lo de la tabla de abajo.
-2. **Publicar**, solo con su sí, siguiendo [PUBLICAR.md](./PUBLICAR.md).
+2. **Instalar en la oficina de TSC**, solo con su sí, siguiendo [OFICINA.md](./OFICINA.md). Es el destino que
+   pidió el 25 de diciembre. [PUBLICAR.md](./PUBLICAR.md) describe el camino anterior, con Vercel y Hostinger.
 
 Los 16 detalles que estaban anotados aquí ya están corregidos. El de la casilla para escoger de
 `parts/assign.tsx` no necesitó cambio: responde al toque todo su renglón, que mide 65 px de alto.
@@ -75,7 +76,6 @@ Cada una ya tiene un valor puesto, así que nada está detenido por esto.
 | ¿Sale en el reporte al cliente un curso que alguien tomó y que su servicio no pide? | No. El reporte mide lo que pide el servicio. |
 | ¿Cuánto tiempo se guardan los correos que no salieron? | Se quedan en la lista. |
 | ¿Quién lee el comentario que acompaña a las estrellas de un curso? | Se guarda y nadie lo ve. Hay que enseñárselo al personal o quitarlo. |
-| ¿Cambian de nombre los rangos por puntos? | Se llaman casi igual que los puestos de TSC y se pueden confundir. |
 | ¿Se agregan Consultoría y Monitoreo a los tipos de servicio? | No están. |
 | ¿Se permiten imágenes de otros sitios dentro de una clase? | Sí. El otro sitio alcanza a ver la dirección de internet de quien la abre. |
 

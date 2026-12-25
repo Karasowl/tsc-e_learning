@@ -11,9 +11,9 @@ import { dateLong, hoursText, listText, percentText } from "@/lib/format";
 import { useMedia } from "@/lib/hooks";
 import { useParams, useTitle } from "@/lib/router";
 import { can, useMe } from "@/lib/session";
-import { CertificateFace } from "@/parts/certificate";
 import { Bones, Card, CertificatePill, Facts, Loaded, Page, PageHeader, Split, Stack } from "@/ui";
 import { CertificateButtons } from "./CertificateButtons";
+import { CertificateSheet } from "./CertificateSheet";
 import { CertificateStatus } from "./CertificateStatus";
 import styles from "./certificates.module.css";
 
@@ -43,10 +43,10 @@ export default function Certificate() {
 
 function Sheet({ certificate, notice }: { certificate: CertificateCard; notice: ReactNode }) {
   const wide = useMedia("(min-width: 1024px)");
-  const { status, current, daysLeft, course, verifyUrl } = certificate;
+  const { status, current, daysLeft } = certificate;
   const revoked = status === "REVOKED";
   const expired = daysLeft !== null && daysLeft < 0;
-  const face = <CertificateFace of={{ ...certificate, courseTitle: course.title }} verifyUrl={verifyUrl} stamp={revoked ? "Revocada" : expired ? "Vencida" : undefined} />;
+  const face = <CertificateSheet certificate={certificate} stamp={revoked ? "Revocada" : expired ? "Vencida" : undefined} />;
   // Si venció o hay una más nueva, lo principal es lo que dice el aviso de arriba.
   const main = current && !expired;
   const buttons = revoked ? null : <CertificateButtons certificate={certificate} main={main} docked={main && !wide} />;
