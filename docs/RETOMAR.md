@@ -3,9 +3,9 @@
 Dónde quedó la plataforma el 24 de diciembre de 2026, qué falta y qué le toca decidir a Ismael.
 Cuando esto se termine, este archivo se borra.
 
-- Rama: `claude/bold-wozniak-eehztw`. Sale de `claude/determined-pascal-v04wyo`, la del
-  [PR en borrador](https://github.com/Karasowl/tsc-e_learning/pull/1) hacia `redesign/dark-first-flows`, que
-  todavía no trae lo último.
+- Rama: `claude/determined-pascal-v04wyo`, con su
+  [PR en borrador](https://github.com/Karasowl/tsc-e_learning/pull/1) hacia `redesign/dark-first-flows`. Ya trae
+  todo lo que estaba en `claude/bold-wozniak-eehztw`.
 - Qué hace la plataforma y sus reglas: [PRODUCTO.md](./PRODUCTO.md). Cómo está hecha la API:
   [API_RUNTIME.md](./API_RUNTIME.md). Cómo está hecha la web: [WEB.md](./WEB.md).
 
@@ -14,7 +14,7 @@ Cuando esto se termine, este archivo se borra.
 Las versiones de las piezas cambiaron, así que hay que instalar aunque ya exista `node_modules`.
 
 ```bash
-git fetch origin claude/bold-wozniak-eehztw && git checkout claude/bold-wozniak-eehztw
+git fetch origin claude/determined-pascal-v04wyo && git checkout claude/determined-pascal-v04wyo
 ```
 
 ```bash
