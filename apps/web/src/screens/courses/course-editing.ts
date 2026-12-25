@@ -29,6 +29,7 @@ type CourseDraft = {
   certificateValidityMonths: number | null;
   certificateHours: number | null;
   certificateTemplateId: string;
+  signatoryIds: string[];
   surveyMode: CourseEditor["surveyMode"];
   approvedByName: string;
   approvedAt: string | null;
@@ -46,6 +47,7 @@ const draftOf = (course: CourseEditor): CourseDraft => ({
   certificateValidityMonths: course.certificateValidityMonths,
   certificateHours: course.certificateHours,
   certificateTemplateId: course.certificateTemplateId ?? "",
+  signatoryIds: course.signatories.map(({ id }) => id),
   surveyMode: course.surveyMode,
   approvedByName: course.approvedByName ?? "",
   approvedAt: course.approvedAt,

@@ -110,7 +110,7 @@ export function certificateHours(explicit: number | null, courseSeconds: number 
 
 /** Arma lo que dirá el papel con los datos de hoy. */
 export async function buildSnapshot(tx: Db, input: { userId: string; courseId: string }): Promise<CertificateSnapshot> {
-  const [person, course, enrollment, signatories] = await Promise.all([
+  const [person, course, enrollment, usual] = await Promise.all([
     tx.user.findUniqueOrThrow({ where: { id: input.userId }, select: { displayName: true, employeeCode: true } }),
     tx.course.findUniqueOrThrow({
       where: { id: input.courseId },
@@ -123,7 +123,8 @@ export async function buildSnapshot(tx: Db, input: { userId: string; courseId: s
         modules: { select: { title: true }, orderBy: { position: "asc" } },
         // La posición de una clase se cuenta dentro de su módulo.
         lessons: { select: { title: true, durationSec: true }, orderBy: [{ module: { position: "asc" } }, { position: "asc" }] },
-        templateLinks: { select: { template: { select: { body: true } } }, take: 1 }
+        templateLinks: { select: { template: { select: { body: true } } }, take: 1 },
+        signatoryLinks: { select: { signatory: true }, orderBy: { position: "asc" } }
       }
     }),
     tx.enrollment.findUnique({
@@ -132,6 +133,9 @@ export async function buildSnapshot(tx: Db, input: { userId: string; courseId: s
     }),
     tx.signatory.findMany({ where: { active: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 3 })
   ]);
+  // Un curso con firmantes propios sale con ellos y no con los de siempre.
+  const own = course.signatoryLinks.map((link) => link.signatory);
+  const signatories = own.length > 0 ? own : usual;
   // Quien le dio la capacitación en sitio o, si no la hubo, quien imparte el curso. Nadie firma la suya.
   const trainerId = enrollment?.trainedById ?? course.teacherId;
   const trainer = trainerId && trainerId !== input.userId

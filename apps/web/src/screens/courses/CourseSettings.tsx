@@ -7,6 +7,7 @@ import { dateLong, hoursText, numberText } from "@/lib/format";
 import { Card, DateField, Facts, Field, Grid, NumberField, RichEditor, RichText, Section, SelectField, Stack, TagsField, TextArea, TextField } from "@/ui";
 import { PART } from "./CourseChecklist";
 import { CourseCoverField } from "./CourseCoverField";
+import { CourseSigners, signersText } from "./CourseSigners";
 import { CourseTeacher } from "./CourseTeacher";
 import type { CourseActions } from "./course-actions";
 import { LIMITS, type CourseEditing } from "./course-editing";
@@ -78,6 +79,7 @@ function SettingsForm({ editing }: { editing: CourseEditing }) {
           </Grid>
         </Card>
       </Section>
+      {values.certificateEnabled ? <CourseSigners editing={editing} /> : null}
       <Section title="Visto bueno" lead={orders ? "Quién de parte del cliente las aprobó. Sale en las consignas." : "Quién aprobó el contenido, si alguien lo hizo. Sale en el curso."}>
         <Card>
           <Grid min={220} gap={4}>
@@ -119,6 +121,7 @@ function SettingsFacts({ course }: { course: CourseEditor }) {
               ["Instructor", course.teacher?.name ?? "Todavía no tiene"],
               ["Horas en su constancia", course.certificateHours ? hoursText(course.certificateHours) : null],
               ["Diseño de su constancia", template?.name ?? (course.certificateEnabled ? "El de siempre" : null)],
+              ["Firman su constancia", course.certificateEnabled ? signersText(course) : null],
               ["Visto bueno", approved],
               ["Versión", numberText(course.version)]
             ]}

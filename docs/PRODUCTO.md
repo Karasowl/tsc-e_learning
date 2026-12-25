@@ -109,7 +109,10 @@ persona. El catálogo está en `apps/api/src/lib/permissions.ts`.
 ## Reglas de la constancia
 
 - Dice nombre completo, curso, temas, horas, fecha, folio, vigencia y calificación, con la
-  firma de quien capacitó y la de las personas que TSC decida.
+  firma de quien capacitó y la de las personas que TSC decida: tres cuando mucho, las mismas para
+  todos los cursos.
+- Un curso puede tener firmantes propios, que salen en lugar de los de siempre. Los escoge quien puede
+  diseñar constancias, en los ajustes del curso. Una copia del curso empieza con los de siempre.
 - Todo queda congelado el día que se emite. Corregir después un nombre o un curso no cambia
   constancias anteriores.
 - La constancia de quien imparte el curso la emite otra persona, y no la firma quien la recibe.

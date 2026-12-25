@@ -102,6 +102,10 @@ export async function registerCertificateDesignRoutes(server: FastifyInstance) {
     const { id } = parse(idParams, request.params);
     const row = await designChange(async (tx) => {
       const current = await findSignatory(tx, id);
+      if (current.courseLinks.length > 0) {
+        const courses = listText(current.courseLinks.map(({ course }) => course.title), 3);
+        throw conflict(`Firma en ${courses}. Escoge ahí a alguien más y después quítalo.`, "IN_USE");
+      }
       await tx.signatory.delete({ where: { id } });
       return current;
     });
@@ -251,11 +255,17 @@ const signatorySelect = {
   jobTitle: true,
   active: true,
   position: true,
-  signatureAsset: { select: assetLinkSelect }
+  signatureAsset: { select: assetLinkSelect },
+  // Uno archivado ya no da constancias: no detiene a nadie.
+  courseLinks: { where: { course: { status: { not: "ARCHIVED" } } }, orderBy: { course: { title: "asc" } }, select: { course: { select: courseSelect } } }
 } satisfies Prisma.SignatorySelect;
 type SignatoryData = Prisma.SignatoryGetPayload<{ select: typeof signatorySelect }>;
 
-const signatoryView = ({ signatureAsset, ...row }: SignatoryData): Signatory => ({ ...row, signatureUrl: optionalAssetUrl(signatureAsset) });
+const signatoryView = ({ signatureAsset, courseLinks, ...row }: SignatoryData): Signatory => ({
+  ...row,
+  signatureUrl: optionalAssetUrl(signatureAsset),
+  courses: courseLinks.map(({ course }) => courseRef(course))
+});
 
 const SIGNATORY_FIELDS = [
   ["name", "Nombre"],

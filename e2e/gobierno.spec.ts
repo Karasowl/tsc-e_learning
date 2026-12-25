@@ -4,7 +4,7 @@
  */
 import { readFile } from "node:fs/promises";
 import type { Browser, Download, Locator, Page } from "@playwright/test";
-import type { AnnouncementRow, CertificateRow, CertificateTemplate, EmailRule, OrgSettings, Page as Rows, Signatory } from "../apps/api/src/contract";
+import type { AnnouncementRow, CertificateRow, CertificateTemplate, CourseEditor, EmailRule, OrgSettings, Page as Rows, Signatory } from "../apps/api/src/contract";
 import { type Api, expect, keepSession, type NewCourse, type NewPerson, settled, tag, test, type Who } from "./support";
 
 /** Gente que acredita ese curso. Su constancia sale sola. */
@@ -160,6 +160,8 @@ test("un diseño no acepta decir DC-3 ni un fondo que se vería borroso, y no se
   const editor = page.getByRole("dialog", { name: "Nuevo diseño" });
   await editor.getByLabel("Nombre del diseño").fill(name);
   await editor.getByRole("group", { name: "Datos para título" }).getByRole("button", { name: "Curso" }).click();
+  // El cursor vuelve al título un instante después del toque: escribir antes caería ahí.
+  await expect(editor.getByRole("textbox", { name: "Título" })).toBeFocused();
   const legend = editor.getByRole("textbox", { name: "Leyenda" });
   await legend.fill("Constancia DC-3 de habilidades");
   await expect(editor.getByText("Esta es una constancia interna de TSC y no puede llamarse DC-3.")).toBeVisible();
@@ -219,6 +221,45 @@ test("un firmante nuevo firma con el dedo y su nombre sale en la siguiente const
   } finally {
     const mine = (await api.as("admin").get<Signatory[]>("/signatories")).filter((item) => item.name === name);
     await Promise.all(mine.map(({ id }) => api.as("admin").delete(`/signatories/${id}`)));
+  }
+});
+
+test("un curso escoge a su propio firmante, y el que se agrega ahí no firma en los demás", async ({ api, enter }) => {
+  const [mine, other] = [await shortCourse(api), await shortCourse(api)];
+  const name = `Ofelia Propia ${tag()}`;
+  const page = await enter("admin", `/gestion/cursos/${mine.id}?vista=ajustes`);
+  const signers = page.locator("section").filter({ has: page.getByRole("heading", { name: "Quién firma su constancia" }) });
+  const usual = signers.getByRole("radio", { name: /^Los de siempre/ });
+  try {
+    await expect(usual).toBeChecked();
+    await signers.getByRole("radio", { name: /^Otros, solo en este curso/ }).check();
+    await expect(signers.getByText("Escoge al menos a uno. Mientras tanto firman los de siempre.")).toBeVisible();
+    await signers.getByRole("button", { name: "Agregar a alguien nuevo" }).click();
+    const data = page.getByRole("dialog", { name: "Agregar firmante" });
+    await data.getByLabel("Nombre completo").fill(name);
+    await data.getByLabel("Cargo").fill("Cliente");
+    await data.getByRole("button", { name: "Seguir con la firma" }).click();
+    await page.getByRole("dialog", { name: `Firma de ${name}` }).getByRole("button", { name: "Dejarla para firmar a mano" }).click();
+    await expect(signers.getByRole("checkbox", { name })).toBeChecked();
+    await expect(signers.getByText(`Firma: ${name}.`)).toBeVisible();
+    const saved = async () => (await api.as("admin").get<CourseEditor>(`/admin/courses/${mine.id}`)).signatories.map((item) => item.name);
+    await expect.poll(saved).toEqual([name]);
+    const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(content).toBeLessThanOrEqual(screen!);
+    await page.reload();
+    await expect(signers.getByRole("checkbox", { name })).toBeChecked();
+
+    await Promise.all([accredit(api, mine, [`Hilario Propio ${tag()}`]), accredit(api, other, [`Rufina Siempre ${tag()}`])]);
+    const signersOf = async (course: NewCourse) => (await certificatesOf(api, course))[0]!.signatories.map((item) => item.name);
+    expect(await signersOf(mine)).toContain(name);
+    expect(await signersOf(other)).not.toContain(name);
+
+    await usual.check();
+    await expect.poll(saved).toEqual([]);
+  } finally {
+    await api.as("admin").put(`/admin/courses/${mine.id}`, { signatoryIds: [] });
+    const added = (await api.as("admin").get<Signatory[]>("/signatories")).filter((item) => item.name === name);
+    await Promise.all(added.map(({ id }) => api.as("admin").delete(`/signatories/${id}`)));
   }
 });
 

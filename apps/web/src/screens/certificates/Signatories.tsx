@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Pencil, PenLine, Plus, Trash2, UserCheck, UserX } f
 import { api, fileUrl } from "@/lib/api";
 import type { Ok, Signatory } from "@/lib/contract";
 import { refresh, useAction, useApi } from "@/lib/data";
-import { firstName } from "@/lib/format";
+import { firstName, listText } from "@/lib/format";
 import { Button, Card, confirmAction, cx, Empty, List, ListItem, Loaded, Menu, Pill, Section, Stack } from "@/ui";
 import styles from "./design.module.css";
 import { SignatoryDialog } from "./SignatoryDialog";
@@ -28,7 +28,7 @@ export function Signatories() {
   return (
     <Section
       title="Quién firma"
-      lead="Primero firma quien dio el curso, y después ellos. Los cambios valen para las que salgan desde ahora."
+      lead="Primero firma quien dio el curso, y después ellos. Un curso puede tener otros firmantes: se escogen en sus ajustes. Los cambios valen para las que salgan desde ahora."
       action={
         <Button icon={Plus} onClick={() => setEditing({ signatory: null, step: "data" })}>
           Agregar
@@ -69,7 +69,7 @@ function SignatoryList({ items, onEdit }: { items: Signatory[]; onEdit: (signato
   const askRemove = async (of: Signatory) => {
     const sure = await confirmAction({
       title: `¿Quitar a ${of.name} de los firmantes?`,
-      body: "Las constancias que ya salieron conservan su nombre y su firma. Las nuevas salen sin ella. Si es solo por un tiempo, escoge mejor que no firme por ahora.",
+      body: "Las constancias que ya salieron conservan su nombre y su firma. Las nuevas salen sin ella. Si es solo por un tiempo, escoge mejor que ya no firme en todos.",
       confirm: "Quitar firmante",
       danger: true
     });
@@ -96,7 +96,7 @@ function SignatoryList({ items, onEdit }: { items: Signatory[]; onEdit: (signato
           </span>
         }
         title={item.name}
-        detail={item.jobTitle}
+        detail={item.courses.length > 0 ? `${item.jobTitle}. Se escogió en ${listText(item.courses.map(({ title }) => title), 2)}` : item.jobTitle}
         status={item.signatureUrl ? null : <Pill tone="warn">Se firma a mano</Pill>}
         end={
           <Menu
@@ -108,15 +108,21 @@ function SignatoryList({ items, onEdit }: { items: Signatory[]; onEdit: (signato
               place >= 0 && place < active.length - 1 && { label: "Que firme después", icon: ArrowDown, onSelect: () => move(item, 1) },
               "line",
               item.active
-                ? { label: "Que no firme por ahora", hint: "Se queda guardado con su firma", icon: UserX, onSelect: () => void change.run([{ of: item, patch: { active: false } }]) }
+                ? { label: "Que ya no firme en todos", hint: "Se queda para los cursos que lo escojan", icon: UserX, onSelect: () => void change.run([{ of: item, patch: { active: false } }]) }
                 : {
-                    label: "Que firme desde ahora",
+                    label: "Que firme en todos",
                     icon: UserCheck,
                     disabled: full,
                     ...(full ? { hint: `Ya firman ${ACTIVE_MAX}, que son los que caben` } : {}),
                     onSelect: () => void change.run([{ of: item, patch: { active: true } }])
                   },
-              { label: `Quitar a ${firstName(item.name)}`, icon: Trash2, danger: true, onSelect: () => void askRemove(item) }
+              {
+                label: `Quitar a ${firstName(item.name)}`,
+                icon: Trash2,
+                danger: true,
+                ...(item.courses.length > 0 ? { disabled: true, hint: "Primero escoge a otro en los cursos donde firma" } : {}),
+                onSelect: () => void askRemove(item)
+              }
             ]}
           />
         }
@@ -127,7 +133,7 @@ function SignatoryList({ items, onEdit }: { items: Signatory[]; onEdit: (signato
     <Stack gap={5}>
       {active.length > 0 ? (
         <Card flush>
-          <List label="Firman, en este orden">{active.map(row)}</List>
+          <List label="Firman en todos, en este orden">{active.map(row)}</List>
         </Card>
       ) : (
         <Empty icon={PenLine} title="Por ahora no firma ninguno">
@@ -135,9 +141,9 @@ function SignatoryList({ items, onEdit }: { items: Signatory[]; onEdit: (signato
         </Empty>
       )}
       {resting.length > 0 ? (
-        <Section level={3} title="No firman por ahora">
+        <Section level={3} title="Solo firman donde los escojan">
           <Card flush>
-            <List label="No firman por ahora">{resting.map(row)}</List>
+            <List label="Solo firman donde los escojan">{resting.map(row)}</List>
           </Card>
         </Section>
       ) : null}

@@ -13,7 +13,7 @@ import { badRequest, conflict, forbidden } from "./http.js";
 import { transaction, type Db } from "./notify.js";
 import { cleanHtml } from "./rich-text.js";
 import { assertCanGiveAll, courseScope } from "./scope.js";
-import { plural } from "./text.js";
+import { listText, plural } from "./text.js";
 
 const AUDIENCE_TEXT: Record<CourseAudience, string> = {
   SELECTED: "a quien se le asigne",
@@ -25,8 +25,8 @@ const AUDIENCE_TEXT: Record<CourseAudience, string> = {
 export type CourseChanges = Omit<CourseInput, "approvedAt"> & { approvedAt?: Date | null | undefined };
 
 export async function updateCourse(auth: AuthContext, courseId: string, changes: CourseChanges): Promise<void> {
-  const { minutes, objectives, description, approvedAt, certificateTemplateId, teacherId, ...same } = changes;
-  const { course, audience, newTeacher } = await editCourse(auth, courseId, async (tx, course) => {
+  const { minutes, objectives, description, approvedAt, certificateTemplateId, signatoryIds, teacherId, ...same } = changes;
+  const { course, audience, newTeacher, newSigners } = await editCourse(auth, courseId, async (tx, course) => {
     const { audience, surveyMode } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { audience: true, surveyMode: true } });
     const changesSurvey = same.surveyMode !== undefined && same.surveyMode !== surveyMode;
     if (changesSurvey && course.teacherId === auth.userId && !can(auth, "INSTRUCTORS_MANAGE")) {
@@ -48,11 +48,19 @@ export async function updateCourse(auth: AuthContext, courseId: string, changes:
     if (certificateTemplateId !== undefined) {
       await chooseTemplate(tx, courseId, certificateTemplateId);
     }
-    return { course, audience, newTeacher: teacherId === undefined ? null : await changeTeacher(tx, auth, course, teacherId) };
+    return {
+      course,
+      audience,
+      newTeacher: teacherId === undefined ? null : await changeTeacher(tx, auth, course, teacherId),
+      newSigners: signatoryIds === undefined ? null : await chooseSignatories(tx, auth, course, signatoryIds)
+    };
   });
 
   if (newTeacher) {
     await logCourse(auth, courseId, "COURSE_UPDATED", newTeacher);
+  }
+  if (newSigners) {
+    await logCourse(auth, courseId, "COURSE_UPDATED", newSigners);
   }
   if (same.audience !== undefined && same.audience !== audience) {
     // Va aparte: el turno para asignar se toma antes de apartar el curso, nunca al revés.
@@ -102,6 +110,30 @@ async function chooseTemplate(tx: Db, courseId: string, templateId: string | nul
   if (templateId) {
     await tx.certificateTemplateCourse.createMany({ data: [{ courseId, templateId }], skipDuplicates: true });
   }
+}
+
+/** Quién firma en lugar de los de siempre. Regresa qué anotar, o null si quedan los mismos. */
+async function chooseSignatories(tx: Db, auth: AuthContext, course: OpenedCourse, wanted: string[]): Promise<string | null> {
+  const before = await tx.courseSignatory.findMany({
+    where: { courseId: course.id },
+    orderBy: { position: "asc" },
+    select: { signatoryId: true }
+  });
+  if (before.map((link) => link.signatoryId).join() === wanted.join()) {
+    return null;
+  }
+  if (!can(auth, "CERTIFICATES_DESIGN")) {
+    throw forbidden("No puedes cambiar quién firma la constancia. Pídeselo a la administración.");
+  }
+  const found = await tx.signatory.findMany({ where: { id: { in: wanted } }, select: { id: true, name: true } });
+  if (found.length < wanted.length) {
+    const message = "Uno de los firmantes ya no está. Actualiza la lista y escoge otra vez.";
+    throw badRequest(message, { signatoryIds: message });
+  }
+  await tx.courseSignatory.deleteMany({ where: { courseId: course.id } });
+  await tx.courseSignatory.createMany({ data: wanted.map((signatoryId, position) => ({ courseId: course.id, signatoryId, position })) });
+  const names = wanted.map((id) => found.find((row) => row.id === id)!.name);
+  return `Cambió quién firma la constancia de "${course.title}": ahora ${names.length > 0 ? listText(names, 3) : "los de siempre"}.`;
 }
 
 /** Cursos que hay que acreditar antes de empezar este. La lista llega completa. */

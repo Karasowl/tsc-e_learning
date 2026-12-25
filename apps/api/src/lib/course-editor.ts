@@ -169,6 +169,7 @@ const editorSelect = {
   thumbnailAsset: { select: assetLinkSelect },
   teacher: { select: personSelect },
   templateLinks: { take: 1, select: { templateId: true } },
+  signatoryLinks: { orderBy: { position: "asc" }, select: { signatory: { select: { id: true, name: true, jobTitle: true } } } },
   modules: {
     orderBy: { position: "asc" },
     select: {
@@ -236,6 +237,7 @@ export async function courseEditor(auth: AuthContext, courseId: string): Promise
     certificateValidityMonths: course.certificateValidityMonths,
     certificateHours: numberOrNull(course.certificateHours),
     certificateTemplateId: course.templateLinks[0]?.templateId ?? null,
+    signatories: course.signatoryLinks.map((link) => link.signatory),
     requiresSession: course.requiresSession,
     surveyMode: course.surveyMode,
     approvedByName: course.approvedByName,

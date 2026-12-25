@@ -91,6 +91,51 @@ if (app) {
     await prisma.signatory.deleteMany();
   });
 
+  test("un curso con firmantes propios sale con ellos, y los demás con los de siempre", async () => {
+    const add = async (name: string, active: boolean): Promise<Signatory> => (await as(admin).post("/signatories", { name, jobTitle: "Dirección", active })).body;
+    const [usual, first, second] = [await add("Raúl Vega", true), await add("Sofía Cano", false), await add("Tomás Rey", false)];
+    const teacher = await app.user({ name: "Luz Mora", roles: ["TEACHER"] });
+    const [own, other] = [await app.course({ title: "Rondines propios", teacherId: teacher.id }), await app.course({ teacherId: teacher.id })];
+    const path = `/admin/courses/${own.id}`;
+    const signersOf = async (courseId: string): Promise<string[]> => {
+      const { id } = await issueTo(courseId);
+      const row = await prisma.certificate.findUniqueOrThrow({ where: { id } });
+      return (row.snapshot as { signatories: Array<{ name: string }> }).signatories.map(({ name }) => name);
+    };
+
+    const chosen = await as(admin).put(path, { signatoryIds: [second.id, first.id] });
+    assert.equal(chosen.status, 200, JSON.stringify(chosen.body));
+    assert.deepEqual(chosen.body.signatories.map((item: Signatory) => item.name), ["Tomás Rey", "Sofía Cano"]);
+    assert.deepEqual(await signersOf(own.id), ["Luz Mora", "Tomás Rey", "Sofía Cano"]);
+    assert.deepEqual(await signersOf(other.id), ["Luz Mora", "Raúl Vega"]);
+
+    // Quien imparte sigue guardando su curso, pero no decide quién firma.
+    assert.equal((await as(teacher).put(path, { signatoryIds: [] })).status, 403);
+    assert.equal((await as(teacher).put(path, { excerpt: "Otra frase", signatoryIds: [second.id, first.id] })).status, 200);
+    assert.equal((await as(admin).put(path, { signatoryIds: ["no-existe"] })).status, 400);
+    assert.equal((await as(admin).put(path, { signatoryIds: ["a", "b", "c", "d"] })).status, 400);
+
+    // Una copia empieza con los de siempre: se escogieron para ese curso en específico.
+    const copy = await as(admin).post(`${path}/duplicate`);
+    assert.deepEqual([copy.status, copy.body.signatories], [201, []]);
+
+    const kept = await as(admin).delete(`/signatories/${first.id}`);
+    assert.deepEqual([kept.status, kept.body.code], [409, "IN_USE"]);
+    assert.match(kept.body.error, /Rondines propios/);
+    const listed: Signatory[] = (await as(admin).get("/signatories")).body;
+    assert.deepEqual(listed.map((row) => row.courses.length), [0, 1, 1]);
+
+    assert.deepEqual((await as(admin).put(path, { signatoryIds: [] })).body.signatories, []);
+    assert.deepEqual(await signersOf(own.id), ["Luz Mora", "Raúl Vega"]);
+    assert.equal((await as(admin).delete(`/signatories/${first.id}`)).status, 200);
+    const log = await prisma.auditEvent.findMany({ where: { targetId: own.id, summary: { startsWith: "Cambió quién firma" } }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(log.map((event) => event.summary), [
+      'Cambió quién firma la constancia de "Rondines propios": ahora Tomás Rey y Sofía Cano.',
+      'Cambió quién firma la constancia de "Rondines propios": ahora los de siempre.'
+    ]);
+    await prisma.signatory.deleteMany({ where: { id: { in: [usual.id, second.id] } } });
+  });
+
   test("cambiar o borrar una firma no toca las constancias que ya la llevan", async () => {
     const teacher = await app.user({ name: "Luz Mora", roles: ["TEACHER"] });
     const course = await app.course({ teacherId: teacher.id });

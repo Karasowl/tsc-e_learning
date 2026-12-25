@@ -1171,6 +1171,8 @@ export type CourseInput = Partial<{
   certificateValidityMonths: number | null;
   certificateHours: number | null;
   certificateTemplateId: string | null;
+  /** Firmantes propios del curso, en su orden: tres cuando mucho. Vacía, firman los de siempre. Cambiarla pide CERTIFICATES_DESIGN. */
+  signatoryIds: string[];
   requiresSession: boolean;
   surveyMode: "NEVER" | "SOMETIMES" | "ALWAYS";
   approvedByName: string | null;
@@ -1205,6 +1207,8 @@ export type CourseEditor = CourseRef & {
   certificateValidityMonths: number | null;
   certificateHours: number | null;
   certificateTemplateId: string | null;
+  /** Sus firmantes propios, en su orden. Vacía: firman los de siempre. */
+  signatories: Array<{ id: string; name: string; jobTitle: string }>;
   requiresSession: boolean;
   surveyMode: "NEVER" | "SOMETIMES" | "ALWAYS";
   approvedByName: string | null;
@@ -1378,7 +1382,7 @@ export type UploadSession = { id: string; partBytes: number };
 // GET    /signatories                         [CERTIFICATES_DESIGN] → Signatory[]
 // POST   /signatories        SignatoryInput   [CERTIFICATES_DESIGN] → 201 Signatory
 // PUT    /signatories/:id    SignatoryInput   [CERTIFICATES_DESIGN] → Signatory
-// DELETE /signatories/:id                     [CERTIFICATES_DESIGN] → Ok (las constancias ya emitidas conservan su firma)
+// DELETE /signatories/:id                     [CERTIFICATES_DESIGN] → Ok (las constancias ya emitidas conservan su firma)   409 IN_USE (es firmante propio de un curso)
 // POST   /signatories/:id/signature multipart file (PNG)  [CERTIFICATES_DESIGN] → Signatory
 // GET    /certificate-templates               [personal]           → CertificateTemplate[]
 // POST   /certificate-templates TemplateInput [CERTIFICATES_DESIGN] → 201 CertificateTemplate
@@ -1451,8 +1455,11 @@ export type Signatory = {
   name: string;
   jobTitle: string;
   signatureUrl: string | null;
+  /** Es de los de siempre: firma en todos los cursos que no tienen firmantes propios. */
   active: boolean;
   position: number;
+  /** Los cursos que lo escogieron como firmante propio. */
+  courses: CourseRef[];
 };
 export type SignatoryInput = { name: string; jobTitle: string; active?: boolean; position?: number };
 

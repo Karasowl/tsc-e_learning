@@ -15,6 +15,7 @@ export function SignatoryDialog({
   signatory,
   step: first,
   full,
+  onlyHere,
   onClose,
   onSaved
 }: {
@@ -23,8 +24,11 @@ export function SignatoryDialog({
   step: "data" | "signature";
   /** Ya firman todos los que caben: uno nuevo se guarda sin firmar todavía. */
   full: boolean;
+  /** Uno nuevo que firma en un curso y no en todos. */
+  onlyHere?: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  /** Al agregarlo y cada vez que cambia. */
+  onSaved: (saved: Signatory) => void;
 }) {
   const [current, setCurrent] = useState(signatory);
   const [step, setStep] = useState(first);
@@ -33,10 +37,11 @@ export function SignatoryDialog({
   ) : (
     <DataStep
       of={signatory}
-      waits={full && !signatory}
+      waits={full && !signatory && !onlyHere}
+      rests={onlyHere}
       onClose={onClose}
       onSaved={(saved) => {
-        onSaved();
+        onSaved(saved);
         if (signatory) {
           onClose();
         } else {
@@ -48,11 +53,11 @@ export function SignatoryDialog({
   );
 }
 
-function DataStep({ of: signatory, waits, onClose, onSaved }: { of: Signatory | null; waits: boolean; onClose: () => void; onSaved: (saved: Signatory) => void }) {
+function DataStep({ of: signatory, waits, rests, onClose, onSaved }: { of: Signatory | null; waits: boolean; rests?: boolean | undefined; onClose: () => void; onSaved: (saved: Signatory) => void }) {
   const form = useForm<SignatoryInput>({ name: signatory?.name ?? "", jobTitle: signatory?.jobTitle ?? "" });
   const { name, jobTitle } = form.values;
   const save = useAction(
-    () => (signatory ? api.put<Signatory>(`/signatories/${signatory.id}`, { name, jobTitle }) : api.post<Signatory>("/signatories", { name, jobTitle, active: !waits })),
+    () => (signatory ? api.put<Signatory>(`/signatories/${signatory.id}`, { name, jobTitle }) : api.post<Signatory>("/signatories", { name, jobTitle, active: !waits && !rests })),
     { ...(signatory ? { ok: "Datos guardados." } : {}), inline: true, onDone: onSaved }
   );
   return (
@@ -74,7 +79,7 @@ function DataStep({ of: signatory, waits, onClose, onSaved }: { of: Signatory | 
     >
       <Stack gap={4}>
         {waits ? (
-          <Callout title="Ya firman tres, que son los que caben">Se guarda sin firmar por ahora. Cuando otro deje de firmar, lo pones en su lugar.</Callout>
+          <Callout title="Ya firman tres, que son los que caben">Se guarda para los cursos que lo escojan. Cuando otro deje de firmar en todos, lo pones en su lugar.</Callout>
         ) : null}
         <TextField label="Nombre completo" hint="Como va debajo de su firma." autoCapitalize="words" maxLength={80} autoFocus {...form.field("name")} error={save.fields.name} />
         <TextField label="Cargo" placeholder="Dirección general" maxLength={80} {...form.field("jobTitle")} error={save.fields.jobTitle} />
@@ -84,15 +89,15 @@ function DataStep({ of: signatory, waits, onClose, onSaved }: { of: Signatory | 
   );
 }
 
-function SignatureStep({ of: signatory, isNew, onClose, onSaved }: { of: Signatory; isNew: boolean; onClose: () => void; onSaved: () => void }) {
+function SignatureStep({ of: signatory, isNew, onClose, onSaved }: { of: Signatory; isNew: boolean; onClose: () => void; onSaved: (saved: Signatory) => void }) {
   const name = firstName(signatory.name);
   // Al firmar desde la orilla, el teléfono lo puede tomar como "atrás": se pregunta antes de perder el trazo.
   const [drawn, setDrawn] = useState(false);
   const send = useAction((image: Blob) => upload<Signatory>(`/signatories/${signatory.id}/signature`, image instanceof File ? image : new File([image], "firma.png", { type: "image/png" })), {
     ok: `Ya quedó la firma de ${name}.`,
     inline: true,
-    onDone: () => {
-      onSaved();
+    onDone: (saved) => {
+      onSaved(saved);
       onClose();
     }
   });

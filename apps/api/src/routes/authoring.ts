@@ -77,6 +77,11 @@ const courseChanges = z.object({
   certificateValidityMonths: z.number().int().min(1).max(120).nullable().exactOptional(),
   certificateHours: z.number().min(0.5).max(999).nullable().exactOptional(),
   certificateTemplateId: id.nullable().exactOptional(),
+  signatoryIds: z
+    .array(id)
+    .max(3, "En la hoja caben tres firmantes.")
+    .transform((ids) => [...new Set(ids)])
+    .exactOptional(),
   requiresSession: z.boolean().exactOptional(),
   surveyMode: z.enum(["NEVER", "SOMETIMES", "ALWAYS"]).exactOptional(),
   approvedByName: blankToNull(120).exactOptional(),
