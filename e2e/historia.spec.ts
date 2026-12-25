@@ -6,7 +6,7 @@
  */
 import type { Browser, Page } from "@playwright/test";
 import type { ClientReportDetail, MyCertificates, PersonCreated } from "../apps/api/src/contract";
-import { expect, keepSession, type NewPerson, PASSWORD, settled, tag, test } from "./support";
+import { accept, expect, keepSession, type NewPerson, PASSWORD, settled, tag, test } from "./support";
 
 async function device(browser: Browser, path: string, who?: NewPerson): Promise<Page> {
   const context = await browser.newContext();
@@ -46,7 +46,7 @@ async function present(page: Page, answers: string[]) {
     }
   }
   await page.getByRole("button", { name: "Entregar examen" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Entregar examen" }).click(CALM);
+  await accept(page, "Entregar examen");
 }
 
 test("de nombrar a quien administra al reporte para el cliente, con todo lo que pasa en medio", async ({ api, enter, browser }) => {

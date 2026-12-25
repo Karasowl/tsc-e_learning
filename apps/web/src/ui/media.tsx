@@ -536,11 +536,20 @@ export function ImageField({
 // Código QR
 // ---------------------------------------------------------------------------
 
+const loadQr = () => import("qrcode");
+
+/** Trae de una vez lo que dibuja el código, para que se vea aunque después no haya señal. */
+export function useQrReady() {
+  useEffect(() => {
+    loadQr().catch(() => undefined);
+  }, []);
+}
+
 export function Qr({ value, size = 180, label }: { value: string; size?: number; label: string }) {
   const [image, setImage] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    void import("qrcode")
+    void loadQr()
       .then((qr) => qr.toString(value, { type: "svg", margin: 0, errorCorrectionLevel: "M" }))
       .then((svg) => current && setImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`));
     return () => {

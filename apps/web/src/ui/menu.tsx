@@ -22,6 +22,9 @@ export type MenuItem =
   | null
   | false;
 
+/** La pantalla puede venir todavía acomodándose cuando se abre. En ese rato el menú sigue a su botón, no se cierra. */
+const SETTLING_MS = 300;
+
 /** Mientras se mide. Con `visibility: hidden` el cursor no podría entrar al menú. */
 const UNSEEN: CSSProperties = { opacity: 0 };
 
@@ -62,8 +65,8 @@ export function Menu({
     }
   }, []);
 
-  useLayoutEffect(() => {
-    if (!open || !anchor.current || !menu.current) {
+  const settle = useCallback(() => {
+    if (!anchor.current || !menu.current) {
       return;
     }
     const button = anchor.current.getBoundingClientRect();
@@ -73,20 +76,32 @@ export function Menu({
       top: below ? button.bottom + 6 : Math.max(8, button.top - 6 - height),
       left: Math.min(Math.max(12, button.right - width), window.innerWidth - width - 12)
     });
-    menu.current.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
-  }, [open]);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) {
+      settle();
+      menu.current?.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
+    }
+  }, [open, settle]);
 
   useEffect(() => {
     if (!open) {
       return;
     }
+    const openedAt = performance.now();
     const onDown = (event: Event) => {
       if (event.target instanceof Node && !menu.current?.contains(event.target) && !anchor.current?.contains(event.target)) {
         close(false);
       }
     };
     const onMove = (event: Event) => {
-      if (!(event.target instanceof Node && menu.current?.contains(event.target))) {
+      if (event.target instanceof Node && menu.current?.contains(event.target)) {
+        return;
+      }
+      if (performance.now() - openedAt < SETTLING_MS) {
+        settle();
+      } else {
         close(false);
       }
     };
@@ -98,7 +113,7 @@ export function Menu({
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
     };
-  }, [open, close]);
+  }, [open, close, settle]);
 
   const shown = items.filter((item) => item !== null && item !== false);
   if (shown.length === 0) {

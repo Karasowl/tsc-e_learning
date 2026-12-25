@@ -1,7 +1,7 @@
 /** El examen: contestarlo sin que se pierda nada, pase lo que pase, y saber enseguida si aprobó. */
 import type { Page } from "@playwright/test";
 import type { ExamAttempt, ExamIntro, QuestionInput } from "../apps/api/src/contract";
-import { expect, test, type Api, type NewCourse, type Who } from "./support";
+import { accept, expect, test, type Api, type NewCourse, type Who } from "./support";
 
 /** Alguien nuevo que ya terminó las clases del curso: solo le falta el examen. */
 async function ready(api: Api, input: Parameters<Api["newCourse"]>[0] = {}) {
@@ -37,10 +37,6 @@ async function answer(page: Page, course: NewCourse, from: number, to: number, h
     }
   }
 }
-
-/** La ventana de entregar no hace caso al segundo toque de un doble toque. Este toque es largo. */
-const CALM = { delay: 700 };
-const accept = (page: Page, name: string) => page.getByRole("dialog").getByRole("button", { name }).click(CALM);
 
 test("aprueba aunque toque dos veces los botones, y abre su constancia", async ({ api, enter, page }) => {
   const { course, guard } = await ready(api, { author: "instructor" });

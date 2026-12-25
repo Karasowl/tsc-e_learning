@@ -1,7 +1,7 @@
 /** Lo que más se usa: saber qué sigue, tomar un curso clase por clase y qué falta para acreditarlo. */
 import type { Page } from "@playwright/test";
 import type { AssignmentsPage, CourseDetail } from "../apps/api/src/contract";
-import { expect, settled, tag, test, type Api, type NewCourse, type NewPerson, type Who } from "./support";
+import { accept, expect, settled, tag, test, type Api, type NewCourse, type NewPerson, type Who } from "./support";
 
 /** Alguien nuevo con ese curso por vencer, para que sea lo primero que le sale en el inicio. */
 async function learner(api: Api, course: NewCourse): Promise<NewPerson> {
@@ -193,7 +193,7 @@ test("quien da un curso que también lleva lo prueba como si empezara, y el suyo
   await page.getByRole("button", { name: "Comenzar" }).click();
   await page.getByText(course.questions[0]!.right, { exact: true }).click();
   await page.getByRole("button", { name: "Entregar examen" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Entregar examen" }).click(CALM);
+  await accept(page, "Entregar examen");
   await page.getByRole("link", { name: "Probar otra vez" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Prueba el examen" })).toBeVisible();
 

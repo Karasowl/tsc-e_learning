@@ -7,7 +7,7 @@ import type { CertificateCard, ExternalCertificate, MyCertificates } from "@/lib
 import { useApi } from "@/lib/data";
 import { dateLong, dateShort, daysUntil } from "@/lib/format";
 import { CertificateItem } from "@/parts/rows";
-import { Bones, Button, Card, CertificatePill, Empty, IconTile, List, ListItem, Loaded, Page, PageHeader, Pill, Section, Stack } from "@/ui";
+import { Bones, Button, Card, CertificatePill, Empty, IconTile, List, ListItem, Loaded, Page, PageHeader, Pill, Section, Stack, useQrReady } from "@/ui";
 import { Diploma } from "./Diploma";
 import { HowToEarn } from "./HowToEarn";
 import { RenewButton, useRenewable } from "./RenewButton";
@@ -15,6 +15,7 @@ import styles from "./certificates.module.css";
 
 export default function Certificates() {
   const certificates = useApi<MyCertificates>("/me/certificates");
+  useQrReady();
   return (
     <Page>
       <PageHeader title="Mis constancias" />

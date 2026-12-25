@@ -65,6 +65,17 @@ const FIRST = ["Ramiro", "Eulalia", "Fermín", "Ofelia", "Teodoro", "Amparo", "L
 const LAST = ["Zaldívar", "Montiel", "Arriaga", "Villaseñor", "Cisneros", "Peralta", "Bermúdez", "Olvera", "Quiroz", "Tapia"];
 const pick = <T>(list: readonly T[]) => list[randomInt(list.length)]!;
 
+/**
+ * Acepta una ventana como una persona: primero la lee. Recién salida todavía se está acomodando, y un toque
+ * de inmediato cae donde el botón ya no está o cuenta como doble toque.
+ */
+export async function accept(page: Page, name: string) {
+  const button = page.getByRole("dialog").getByRole("button", { name });
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(700);
+  await button.click();
+}
+
 /** Cinco cifras que no se repiten entre pruebas, para nombres, correos y celulares. */
 export const tag = () => String(randomInt(10_000, 99_999));
 

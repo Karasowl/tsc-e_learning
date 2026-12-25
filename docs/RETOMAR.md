@@ -39,11 +39,12 @@ Todo lo que pidió Ismael tiene su pantalla y su API, con pruebas:
   ajustes.
 - **Seguridad:** una revisión completa y su corrección, en la API y en la web.
 - **Datos de ejemplo:** una empresa inventada con un año de historia, 12 cursos y 141 preguntas.
+- **Servidor en la oficina:** instalación, respaldo diario y restauración, en `oficina/`.
 
-El 24 de diciembre se corrió todo con el paquete cerrado. Pasaron los tipos, las 453 pruebas de la API y
-las dos imágenes de Docker, que se armaron y encendieron contra una base vacía. En el navegador pasaron
-239, 49 se omiten a propósito y 13 fallaron: 11 por la prueba y 2, la misma en teléfono y en computadora,
-por la app, que enseñaba "Presentar el examen" a quien acababa de empezarlo. Ya corregidas, las 13 pasan.
+El 25 de diciembre se corrió todo con el paquete cerrado. Pasaron los tipos y las 453 pruebas de la API, sobre
+el mismo PostgreSQL 16 que usa la oficina. En el navegador pasaron 251, 49 se omiten a propósito y falló una:
+un menú que se cerraba solo si la pantalla todavía se estaba acomodando. Ya corregido, esa prueba pasó 40 veces
+seguidas y se repitieron los once archivos que usan menús, constancias o exámenes.
 `e2e/historia.spec.ts` recorre todo con gente nueva: nombrar a un administrador, que esa persona nombre a
 un instructor, armar curso y examen, asignar, reprobar, reforzar, aprobar, constancia, evaluación de quien
 capacita y reporte para el cliente.
@@ -52,13 +53,21 @@ capacita y reporte para el cliente.
 
 1. **Que Ismael vea** las capturas por rol y los PDF, y conteste lo de la tabla de abajo.
 2. **Instalar en la oficina de TSC**, solo con su sí, siguiendo [OFICINA.md](./OFICINA.md). Es el destino que
-   pidió el 25 de diciembre. [PUBLICAR.md](./PUBLICAR.md) describe el camino anterior, con Vercel y Hostinger.
+   pidió el 25 de diciembre. Se probó completa en otra computadora, menos `actualizar` y el túnel con un dominio
+   de verdad. [PUBLICAR.md](./PUBLICAR.md) describe el camino anterior, con Vercel y Hostinger.
 
 Los 16 detalles que estaban anotados aquí ya están corregidos. El de la casilla para escoger de
 `parts/assign.tsx` no necesitó cambio: responde al toque todo su renglón, que mide 65 px de alto.
 
 La app instalada ya lleva sus capturas. Abrirla por primera vez baja entre 337 y 436 KB, ya con los datos
 y según la pantalla.
+
+## Lo que se decidió el 25 de diciembre
+
+Ismael pidió que se decidiera sin él. Las dos se pueden deshacer.
+
+- La constancia que se ve en la app es la hoja del PDF. Sin señal, o si ya no vale, sale una versión sencilla.
+- Los rangos se llaman Hierro, Bronce, Plata, Oro, Platino y Diamante, para no confundirse con los puestos.
 
 ## Qué le toca decidir a Ismael
 
@@ -94,6 +103,8 @@ Google, escanear e imprimir una constancia, y los enlaces directos en Vercel.
 
 - En la nube, `/opt/tsc/entorno.sh` define `DATABASE_URL` y le gana al `.env`. Para usar otra base se
   escribe la variable delante del comando.
+- La prueba que busca "pena" y encuentra "Peña" en la bitácora pasa en `postgres:16-alpine` y falló en un
+  PostgreSQL portable. La causa no está comprobada.
 - Todas las pruebas de la API a la vez necesitan más de 100 conexiones de PostgreSQL. Con el límite de
   costumbre fallan salteadas con un 500. Se arregla con `max_connections = 400`.
 - `packages/db` y `packages/wp-compat` se usan ya compilados: después de cambiarlos, `pnpm preparar`.

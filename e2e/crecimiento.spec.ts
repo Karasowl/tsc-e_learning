@@ -40,7 +40,11 @@ async function enterAside(browser: Browser, person: NewPerson, path: string): Pr
   return page;
 }
 
+/** La hoja del PDF. */
 const sheetOf = (page: Page, { personName, course }: CertificateCard) =>
+  page.getByRole("img", { name: `Constancia de ${personName}, ${course.title}` });
+/** La versión sencilla, cuando la hoja no se puede traer o ya no vale. */
+const plainOf = (page: Page, { personName, course }: CertificateCard) =>
   page.getByRole("article", { name: `Constancia de ${personName}, ${course.title}` });
 const tileOf = (page: Page, { course }: CertificateCard) => page.getByRole("link", { name: new RegExp(course.title) });
 const downloadPdf = (page: Page) => page.getByRole("button", { name: "Descargar PDF" });
@@ -107,7 +111,7 @@ test("quien empieza ve lo que le toca y no puros ceros, aunque repruebe, y al ac
   await expect(page.getByRole("dialog", { name: "Primera constancia" })).toContainText("La ganaste el");
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: `Obtuviste tu constancia de "${course.title}"` }).click();
-  await expect(page.getByRole("article", { name: `Constancia de ${guard.name}, ${course.title}` })).toBeVisible();
+  await expect(page.getByRole("img", { name: `Constancia de ${guard.name}, ${course.title}` })).toBeVisible();
 });
 
 test("descarga su constancia, enseña el código y copia el enlace con que la comprueban", async ({ api, enter, page, context }) => {
@@ -149,7 +153,7 @@ test("una revocada dice por qué ya no vale y no se descarga, y la nueva sale co
   await tileOf(page, old).click();
   await expect(page.getByText("Esta constancia ya no vale")).toBeVisible();
   await expect(page.getByText("Motivo: Su nombre salió mal escrito. Sigues con el curso acreditado.")).toBeVisible();
-  await expect(sheetOf(page, old)).toContainText("Revocada");
+  await expect(plainOf(page, old)).toContainText("Revocada");
   await expect(downloadPdf(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Código QR" })).toHaveCount(0);
 
@@ -157,7 +161,8 @@ test("una revocada dice por qué ya no vale y no se descarga, y la nueva sale co
   expect(fresh.folio).not.toBe(old.folio);
   await page.reload();
   await page.getByRole("link", { name: "Ver la más nueva" }).click();
-  await expect(sheetOf(page, fresh)).toContainText(fresh.folio);
+  await expect(sheetOf(page, fresh)).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(fresh.folio);
   await expect(downloadPdf(page)).toBeVisible();
 });
 
@@ -217,14 +222,14 @@ test("sin señal abre sus constancias, aunque sea la primera vez, y enseña el c
 
   await context.setOffline(true);
   await tileOf(page, unseen).click();
-  await expect(sheetOf(page, unseen)).toContainText(unseen.folio);
+  await expect(plainOf(page, unseen)).toContainText(unseen.folio);
   await page.getByRole("button", { name: "Código QR" }).click();
   const code = page.getByRole("dialog", { name: "Código para comprobarla" });
   await expect(code.getByRole("img", { name: `Código QR de la constancia ${unseen.folio}` })).toBeVisible();
   await code.getByRole("button", { name: "Cerrar" }).click();
   await downloadPdf(page).click();
   await expect(page.getByText(NO_SIGNAL)).toBeVisible();
-  await expect(sheetOf(page, unseen)).toBeVisible();
+  await expect(plainOf(page, unseen)).toBeVisible();
 });
 
 test("con la letra más grande nada se sale de un teléfono chico", async ({ api, enter, page, context, isMobile }) => {
