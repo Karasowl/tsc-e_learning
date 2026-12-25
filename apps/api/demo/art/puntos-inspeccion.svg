@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 916" width="1200" height="916">
+  <title>Remolque visto de lado y en corte, con los siete puntos de revisión numerados</title>
+  <!-- Orden de la guía de CTPAT, el mismo de la clase. El frente queda a la derecha, por eso el lado de acá es el derecho -->
+  <style>@import "letra.css"</style>
+  <rect width="1200" height="916" fill="#f4f2ec"/>
+  <g transform="translate(0 -100)">
+  <path d="M28 652H1172V676H28Z" fill="#dfe0dc"/>
+  <path d="M28 652H1172" stroke="#849296" stroke-width="6"/>
+
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- vigas, patas y llantas -->
+    <path d="M312 532H1096V562H312Z" fill="#5f727a"/>
+    <path d="M930 562H956V636H930ZM914 636H972V650H914Z" fill="#aab2b3"/>
+    <path d="M330 562H600V578H330Z" fill="#3a525d"/>
+    <g fill="#21343d"><circle cx="396" cy="598" r="52"/><circle cx="524" cy="598" r="52"/></g>
+    <g fill="#aab2b3"><circle cx="396" cy="598" r="23"/><circle cx="524" cy="598" r="23"/></g>
+
+    <!-- por dentro: lado izquierdo, pared del frente y piso -->
+    <path d="M400 146H980V446H400Z" fill="#c6cac8"/>
+    <path d="M580 236V446M660 236V446M740 236V446M820 236V446M900 236V446" stroke="#aab2b3" stroke-width="5"/>
+    <path d="M980 146L1110 230V530L980 446Z" fill="#aab2b3"/>
+    <path d="M400 446H980L1110 530H400Z" fill="#849296"/>
+    <path d="M400 474H1023M400 502H1067" stroke="#5f727a" stroke-width="5"/>
+    <path d="M400 446H980L1110 530" fill="none"/>
+
+    <!-- techo -->
+    <path d="M160 146H980L1110 230H290Z" fill="#e5e5e1"/>
+    <path d="M296 146L426 230M432 146L562 230M568 146L698 230M704 146L834 230M840 146L970 230" stroke="#c6cac8" stroke-width="5"/>
+    <path d="M160 146H980L1110 230H290Z" fill="none"/>
+
+    <!-- lado derecho, cortado -->
+    <path d="M290 230H540L516 292L548 356L512 420L544 480L528 530H290Z" fill="#f4f2ec"/>
+    <path d="M340 246V514M390 246V514M440 246V514M490 246V514" stroke="#c6cac8" stroke-width="5"/>
+    <path d="M290 230H540L516 292L548 356L512 420L544 480L528 530H290Z" fill="none"/>
+    <path d="M1110 230V530H528" fill="none"/>
+
+    <!-- puertas de atrás -->
+    <path d="M160 146L290 230V530L160 446Z" fill="#d8dad7"/>
+    <path d="M225 188V488"/>
+    <path d="M196 172V466M254 210V504" stroke="#5f727a" stroke-width="9"/>
+    <path d="M160 200L172 208M160 300L172 308M160 400L172 408M290 284L278 276M290 384L278 376M290 484L278 476" stroke-width="10"/>
+    <path d="M238 388L272 410V428L238 406Z" fill="#aab2b3" stroke-width="4"/>
+    <path d="M244 410H266V446H244Z" fill="#a82431" stroke-width="5"/>
+  </g>
+
+  <!-- puntos -->
+  <g stroke="#121e23" stroke-width="6" stroke-linecap="round" fill="none"><path d="M820 604V552"/><path d="M100 330L186 340"/></g>
+  <g fill="#f4f2ec" stroke="#121e23" stroke-width="6"><circle cx="820" cy="547" r="11"/><circle cx="196" cy="341" r="11"/></g>
+  <g fill="#121e23" stroke="#f4f2ec" stroke-width="4">
+    <circle cx="820" cy="614" r="38"/><circle cx="74" cy="328" r="38"/><circle cx="414" cy="372" r="38"/><circle cx="740" cy="340" r="38"/><circle cx="1046" cy="352" r="38"/><circle cx="636" cy="188" r="38"/><circle cx="690" cy="489" r="38"/>
+  </g>
+  <g class="titulo centro" font-size="54" fill="#f4f2ec">
+    <text x="820" y="633">1</text><text x="74" y="347">2</text><text x="414" y="391">3</text><text x="740" y="359">4</text><text x="1046" y="371">5</text><text x="636" y="207">6</text><text x="690" y="508">7</text>
+  </g>
+
+  <!-- nombres -->
+  <g fill="#121e23"><circle cx="60" cy="744" r="32"/><circle cx="60" cy="816" r="32"/><circle cx="60" cy="888" r="32"/><circle cx="60" cy="960" r="32"/><circle cx="700" cy="744" r="32"/><circle cx="700" cy="816" r="32"/><circle cx="700" cy="888" r="32"/></g>
+  <g class="titulo centro" font-size="45" fill="#f4f2ec">
+    <text x="60" y="760">1</text><text x="60" y="832">2</text><text x="60" y="904">3</text><text x="60" y="976">4</text><text x="700" y="760">5</text><text x="700" y="832">6</text><text x="700" y="904">7</text>
+  </g>
+  <g class="fuerte" font-size="43" fill="#121e23">
+    <text x="110" y="759">Por fuera y por abajo</text><text x="110" y="831">Puertas</text><text x="110" y="903">Lado derecho</text><text x="110" y="975">Lado izquierdo</text>
+    <text x="750" y="759">Pared del frente</text><text x="750" y="831">Techo</text><text x="750" y="903">Piso</text>
+  </g>
+  </g>
+</svg>

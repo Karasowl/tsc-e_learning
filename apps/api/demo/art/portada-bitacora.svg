@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Bitácora abierta con una pluma roja escribiendo la última novedad</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+
+  <g transform="translate(828 396) rotate(-6) scale(0.96)">
+    <!-- pastas -->
+    <rect x="-384" y="-246" width="768" height="504" rx="18" fill="#3a525d"/>
+    <path d="M-384 240H384V240A18 18 0 0 1 366 258H-366A18 18 0 0 1 -384 240Z" fill="#21343d"/>
+    <!-- hojas -->
+    <rect x="-360" y="-222" width="720" height="456" rx="8" fill="#aab2b3"/>
+    <rect x="-360" y="-228" width="720" height="452" rx="8" fill="#d8dad7"/>
+    <rect x="-352" y="-234" width="704" height="448" rx="8" fill="#f4f2ec"/>
+    <path d="M-34 -234H34V214H-34Z" fill="#e5e5e1"/>
+    <path d="M-3 -234H3V214H-3Z" fill="#aab2b3"/>
+
+    <!-- renglones -->
+    <path d="M-332 -146H-54M-332 -92H-54M-332 -38H-54M-332 16H-54M-332 70H-54M-332 124H-54M-332 178H-54M54 -146H332M54 -92H332M54 -38H332M54 16H332M54 70H332M54 124H332M54 178H332" stroke="#d8dad7" stroke-width="4"/>
+    <path d="M-262 -156V194M124 -156V194" stroke="#a82431" stroke-width="5"/>
+
+    <!-- lo ya escrito -->
+    <g stroke="#21343d" stroke-width="16" stroke-linecap="round">
+      <path d="M-322 -190H-200M-322 -110H-284M-322 -56H-284M-322 -2H-284M-322 52H-284M-322 106H-284M-322 160H-284"/>
+      <path d="M64 -190H186M64 -110H102M64 -56H102M64 -2H102M64 52H102"/>
+    </g>
+    <g stroke="#849296" stroke-width="16" stroke-linecap="round">
+      <path d="M-240 -110H-104M-240 -56H-82M-240 -2H-128M-240 52H-74M-240 106H-94M-240 160H-140"/>
+      <path d="M146 -110H262M146 -56H300M146 -2H282M146 52H206"/>
+    </g>
+
+    <!-- pluma -->
+    <g transform="translate(222 52) rotate(-58)">
+      <path d="M0 0L52 -17V17Z" fill="#c6cac8"/>
+      <path d="M0 0L20 -6.5V6.5Z" fill="#121e23"/>
+      <rect x="50" y="-19" width="86" height="38" fill="#21343d"/>
+      <path d="M68 -19V19M86 -19V19M104 -19V19" stroke="#3a525d" stroke-width="5"/>
+      <path d="M136 -19H346Q358 -19 358 -7V7Q358 19 346 19H136Z" fill="#a82431"/>
+      <path d="M136 6H358V7Q358 19 346 19H136Z" fill="#8a232e"/>
+      <path d="M322 -19V-31H212A6 6 0 0 0 212 -19Z" fill="#c6cac8"/>
+    </g>
+  </g>
+</svg>

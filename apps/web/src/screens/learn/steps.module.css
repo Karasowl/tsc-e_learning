@@ -1,0 +1,52 @@
+/* Mide lo mismo que el cuadro de icono de un renglón, para que los textos queden en la misma línea. */
+.mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+.mark svg {
+  width: 18px;
+  height: 18px;
+}
+.done {
+  border-color: transparent;
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.now {
+  border-color: transparent;
+  background: var(--red);
+  color: #fff;
+}
+.wait {
+  border-color: transparent;
+  background: var(--info-wash);
+  color: var(--info-text);
+}
+.closed {
+  border-color: transparent;
+  background: var(--mute-wash);
+  color: var(--text-faint);
+}
+
+/* Las clases de una sección, con su nombre arriba. */
+.group + .group {
+  border-top: 1px solid var(--line);
+}
+.group h3 {
+  padding: var(--s-4) var(--s-5) 0;
+  color: var(--text-soft);
+  font-family: var(--font-body);
+  font-size: var(--size-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}

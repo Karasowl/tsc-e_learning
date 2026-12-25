@@ -1,0 +1,142 @@
+.empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--s-2);
+  padding: var(--s-8) var(--s-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+.bare {
+  border: 0;
+}
+.empty > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--s-1);
+  color: var(--text-faint);
+}
+.empty :is(strong, h1) {
+  color: var(--text-strong);
+  font-size: var(--size-lg);
+  font-weight: 600;
+}
+.empty p {
+  max-width: 46ch;
+  color: var(--text-soft);
+}
+.action {
+  margin-top: var(--s-3);
+}
+
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--mute-wash);
+}
+.callout > svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.calloutText {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.calloutText strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.calloutAction {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.info {
+  border-color: color-mix(in srgb, var(--info) 45%, transparent);
+  background: var(--info-wash);
+}
+.info > svg {
+  color: var(--info-text);
+}
+.ok {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: var(--ok-wash);
+}
+.ok > svg {
+  color: var(--ok-text);
+}
+.warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-wash);
+}
+.warn > svg {
+  color: var(--warn-text);
+}
+.bad {
+  border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+  background: var(--bad-wash);
+}
+.bad > svg {
+  color: var(--bad-text);
+}
+
+.stale {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.stale svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Aparece solo si tarda: lo que llega rápido no parpadea. */
+.bones {
+  display: grid;
+  gap: var(--s-4);
+  animation: appear 200ms 180ms both;
+}
+.bone {
+  position: relative;
+  height: 20px;
+  border-radius: var(--r);
+  background: var(--mute-wash);
+  overflow: hidden;
+}
+.bone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--mute-wash), transparent);
+  animation: shine 1.4s infinite;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes shine {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.fading {
+  opacity: 0.55;
+  transition: opacity var(--slow) 200ms;
+}

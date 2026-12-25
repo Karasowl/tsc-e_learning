@@ -48,9 +48,29 @@ describe("WordPress password compatibility", () => {
     assert.equal(result.algorithm, "md5");
   });
 
+  it("no detiene al resto del programa mientras compara", async () => {
+    const hash = await hashApplicationPassword("secret-password");
+    let longest = 0;
+    let last = performance.now();
+    const watch = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 5);
+    const answers = await Promise.all(
+      ["secret-password", "otra-distinta", "secret-password"].map((password) => verifyWordPressPassword(password, hash))
+    );
+    clearInterval(watch);
+    assert.deepEqual(answers.map((answer) => answer.ok), [true, false, true]);
+    assert.ok(longest < 100, `todo lo demás esperó ${Math.round(longest)} ms`);
+  });
+
   it("creates modern application hashes", async () => {
     const hash = await hashApplicationPassword("secret-password");
     assert.equal(hash.startsWith("$2"), true);
-    assert.equal((await verifyWordPressPassword("secret-password", hash)).ok, true);
+    assert.deepEqual(await verifyWordPressPassword("secret-password", hash), {
+      ok: true,
+      algorithm: "bcrypt",
+      needsRehash: false
+    });
   });
 });

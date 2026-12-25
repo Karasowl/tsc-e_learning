@@ -1,119 +1,188 @@
+import { constants } from "node:zlib";
+import compress from "@fastify/compress";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
-import Fastify from "fastify";
-import type { AppConfig } from "./lib/config.js";
-import { startNotificationWorker } from "./lib/notifications-worker.js";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { sessionUserId } from "./lib/auth.js";
+import { setConfig, type AppConfig } from "./lib/config.js";
+import { registerErrorHandling } from "./lib/http.js";
+import { networkOf } from "./lib/limits.js";
 import { registerAccountRoutes } from "./routes/account.js";
-import { registerAdminOverviewRoutes } from "./routes/admin-overview.js";
 import { registerAnnouncementRoutes } from "./routes/announcements.js";
 import { registerAssetRoutes } from "./routes/assets.js";
+import { registerAssignmentRoutes } from "./routes/assignments.js";
+import { registerAuditRoutes } from "./routes/audit.js";
 import { registerAuthRoutes } from "./routes/auth.js";
-import { registerInvitationRoutes } from "./routes/invitations.js";
+import { registerAuthoringRoutes } from "./routes/authoring.js";
+import { registerAuthoringQuizRoutes } from "./routes/authoring-quizzes.js";
 import { registerCertificateRoutes } from "./routes/certificates.js";
-import { registerCertificateTemplateRoutes } from "./routes/certificate-templates.js";
-import { registerInAppNotificationRoutes } from "./routes/notifications-inapp.js";
-import { registerCourseAdminRoutes } from "./routes/courses-admin.js";
-import { registerCourseRoutes } from "./routes/courses.js";
-import { registerDirectoryRoutes } from "./routes/directory.js";
-import { registerEnrollmentAdminRoutes } from "./routes/enrollments-admin.js";
-import { registerGamificationRoutes } from "./routes/gamification.js";
+import { registerCertificateDesignRoutes } from "./routes/certificate-design.js";
+import { registerClientRoutes } from "./routes/clients.js";
+import { registerClientReportRoutes } from "./routes/client-reports.js";
+import { registerDashboardRoutes } from "./routes/dashboards.js";
+import { registerEmailRoutes } from "./routes/emails.js";
+import { registerExamRoutes } from "./routes/exams.js";
+import { registerGrowthRoutes } from "./routes/growth.js";
 import { registerHealthRoutes } from "./routes/health.js";
-import { registerInventoryRoutes } from "./routes/inventory.js";
-import { registerNotificationRoutes } from "./routes/notifications.js";
-import { registerQuizAdminRoutes } from "./routes/quizzes-admin.js";
-import { registerQuizRoutes } from "./routes/quizzes.js";
+import { registerJobProfileRoutes } from "./routes/job-profiles.js";
+import { registerLearningRoutes } from "./routes/learning.js";
+import { registerNoticeRoutes } from "./routes/notices.js";
+import { registerPeopleRoutes } from "./routes/people.js";
+import { registerReinforcementRoutes } from "./routes/reinforcements.js";
 import { registerReportRoutes } from "./routes/reports.js";
-import { registerReviewRoutes } from "./routes/reviews.js";
-import { registerUserAdminRoutes } from "./routes/users-admin.js";
+import { registerServiceRoutes } from "./routes/services.js";
+import { registerSessionRoutes } from "./routes/sessions.js";
+import { registerSettingsRoutes } from "./routes/settings.js";
+import { registerStaffRoutes } from "./routes/staff.js";
+import { registerSurveyRoutes } from "./routes/surveys.js";
 
-export async function buildServer(config: AppConfig) {
-  const allowedOrigins = new Set<string>([config.webPublicUrl, ...config.corsOrigins]);
+const AREAS: Array<(server: FastifyInstance) => Promise<void>> = [
+  registerHealthRoutes,
+  // Entrada, cuentas y ajustes
+  registerAuthRoutes,
+  registerAccountRoutes,
+  registerPeopleRoutes,
+  registerStaffRoutes,
+  registerSettingsRoutes,
+  registerJobProfileRoutes,
+  // Operación
+  registerClientRoutes,
+  registerServiceRoutes,
+  registerAssignmentRoutes,
+  registerSessionRoutes,
+  // Colaborador
+  registerLearningRoutes,
+  registerGrowthRoutes,
+  // Examen
+  registerExamRoutes,
+  registerReinforcementRoutes,
+  registerSurveyRoutes,
+  // Armar cursos
+  registerAuthoringRoutes,
+  registerAuthoringQuizRoutes,
+  registerAssetRoutes,
+  // Constancias
+  registerCertificateRoutes,
+  registerCertificateDesignRoutes,
+  // Reportes
+  registerReportRoutes,
+  registerClientReportRoutes,
+  registerDashboardRoutes,
+  registerAuditRoutes,
+  // Avisos
+  registerNoticeRoutes,
+  registerAnnouncementRoutes,
+  registerEmailRoutes
+];
+
+/**
+ * De la dirección se anota qué se pidió y no con qué datos: ahí van la llave de un enlace y el
+ * nombre o el celular de quien alguien buscó. Las llaves son lo único que trae 40 letras seguidas.
+ */
+export function loggedUrl(url: string): string {
+  const [address = "", query = ""] = url.split("?", 2);
+  const names = [...new URLSearchParams(query).keys()].join("&");
+  return address.replace(/[\w-]{40,}/g, "[oculto]") + (names && `?${names}`);
+}
+
+const loggedRequest = (request: { method: string; url: string; ip: string }) => ({
+  method: request.method,
+  url: loggedUrl(request.url),
+  remoteAddress: request.ip
+});
+
+/**
+ * Desde qué páginas se puede llamar a la API. Una entrada con asterisco, como
+ * https://tsc-capacita-*-equipo.vercel.app, vale por cualquier texto sin puntos.
+ */
+function originMatcher(config: AppConfig): (origin: string) => boolean {
+  const allowed = [config.webPublicUrl, "https://tsc-capacita.vercel.app", ...config.corsOrigins];
   if (config.nodeEnv !== "production") {
-    for (const origin of [
-      "http://localhost:3000",
-      "http://127.0.0.1:3000",
-      "http://localhost:3001",
-      "http://127.0.0.1:3001"
-    ]) {
-      allowedOrigins.add(origin);
-    }
+    allowed.push("http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001", "http://127.0.0.1:3001");
   }
-  // Allow this project's Vercel deployments (production alias + previews) so the
-  // web works before/after the DNS cutover without reconfiguring the API.
-  const vercelOrigin = /^https:\/\/tsc-capacita[a-z0-9-]*\.vercel\.app$/;
+  const patterns = allowed.map(
+    (entry) => new RegExp(`^${entry.replace(/\/+$/, "").split("*").map(escapeRegExp).join("[a-z0-9-]+")}$`, "i")
+  );
+  return (origin) => patterns.some((pattern) => pattern.test(origin));
+}
 
-  const server = Fastify({
-    logger: {
-      level: config.nodeEnv === "production" ? "info" : "debug"
-    }
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Fotos, video, tramos de una subida y la revisión de salud no gastan el cupo de nadie. */
+function hasOwnPace(request: FastifyRequest): boolean {
+  const route = request.routeOptions.url ?? "";
+  return route.startsWith("/health") || route === "/assets/:id/file" || route === "/assets/uploads/:id";
+}
+
+/** `onRoute` recibe cada ruta registrada. Lo usa la prueba que las compara con el contrato. */
+export async function buildServer(
+  config: AppConfig,
+  onRoute?: (route: { method: string | string[]; url: string }) => void
+): Promise<FastifyInstance> {
+  setConfig(config);
+
+  const server: FastifyInstance = Fastify({
+    logger:
+      config.nodeEnv === "test"
+        ? false
+        : { level: config.nodeEnv === "production" ? "info" : "debug", serializers: { req: loggedRequest } },
+    bodyLimit: 2 * 1024 * 1024,
+    // Quien comprueba una constancia puede pegar la dirección completa en vez del código.
+    routerOptions: { maxParamLength: 300 },
+    // Sin esto, detrás del servidor intermedio toda la empresa parece una sola persona.
+    trustProxy: config.trustProxy
   });
+  if (onRoute) {
+    server.addHook("onRoute", ({ method, url }) => onRoute({ method, url }));
+  }
+  registerErrorHandling(server);
 
+  const allowedOrigin = originMatcher(config);
   await server.register(cors, {
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin) || vercelOrigin.test(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(null, false);
-    },
-    // @fastify/cors v11 defaults to "GET,HEAD,POST" only. The authoring console
-    // relies on PUT/PATCH/DELETE (save cover, publish course, edit lessons,
-    // delete), so they must be declared explicitly or the browser preflight
-    // rejects them ("Method PUT is not allowed by Access-Control-Allow-Methods").
+    origin: (origin, callback) => callback(null, !origin || allowedOrigin(origin)),
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: true
+    exposedHeaders: ["Content-Disposition", "Retry-After", "X-Session-Token"],
+    // El navegador recuerda este permiso dos horas en vez de preguntar en cada petición.
+    maxAge: 7200
   });
 
-  await server.register(jwt, {
-    secret: config.jwtSecret,
-    sign: { expiresIn: config.jwtExpiresIn }
+  await server.register(compress, {
+    globalDecompression: false,
+    encodings: ["br", "gzip"],
+    // La calidad de costumbre comprime apenas mejor y tarda mucho más.
+    brotliOptions: { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }
   });
+
+  await server.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: config.jwtExpiresIn } });
 
   await server.register(multipart, {
-    limits: {
-      fileSize: 1024 * 1024 * 1024
+    limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 30, fieldSize: 200_000 },
+    throwFileSizeLimit: false
+  });
+  // Los tramos de un archivo llegan tal cual y se escriben a disco conforme llegan.
+  server.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
+
+  // Con sesión, cada persona tiene su propio cupo. Sin ella, se cuenta por dirección.
+  await server.register(rateLimit, {
+    max: config.rateLimitMax,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => sessionUserId(request) ?? networkOf(request.ip),
+    allowList: hasOwnPace
+  });
+
+  // Lo que regresa la API es de quien lo pidió: ni el navegador ni nadie en medio lo guarda.
+  server.addHook("onSend", async (_request, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    if (!reply.hasHeader("cache-control")) {
+      reply.header("cache-control", "no-store");
     }
   });
 
-  // Throttle abuse globally; /auth/login overrides with a stricter limit. El tope
-  // (300 en producción) es configurable vía RATE_LIMIT_MAX para poder elevarlo en la
-  // suite e2e, que emite todo su tráfico desde una sola IP en poco tiempo.
-  await server.register(rateLimit, {
-    global: true,
-    max: config.rateLimitMax,
-    timeWindow: "1 minute"
-  });
-
-  await registerAccountRoutes(server);
-  await registerAdminOverviewRoutes(server, config);
-  await registerAnnouncementRoutes(server);
-  await registerAssetRoutes(server, config);
-  await registerAuthRoutes(server, config);
-  await registerCertificateRoutes(server, config);
-  await registerCertificateTemplateRoutes(server);
-  await registerCourseAdminRoutes(server, config);
-  await registerCourseRoutes(server);
-  await registerDirectoryRoutes(server);
-  await registerEnrollmentAdminRoutes(server);
-  await registerGamificationRoutes(server);
-  await registerHealthRoutes(server);
-  await registerInventoryRoutes(server);
-  await registerInvitationRoutes(server);
-  await registerInAppNotificationRoutes(server);
-  await registerNotificationRoutes(server, config);
-  await registerQuizAdminRoutes(server);
-  await registerQuizRoutes(server);
-  await registerReportRoutes(server);
-  await registerReviewRoutes(server);
-  await registerUserAdminRoutes(server, config);
-
-  const notificationWorker = startNotificationWorker(config, server.log);
-  server.addHook("onClose", async () => {
-    notificationWorker.stop();
-  });
-
+  for (const register of AREAS) {
+    await register(server);
+  }
   return server;
 }

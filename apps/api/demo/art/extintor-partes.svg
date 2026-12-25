@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1120" width="1200" height="1120">
+  <title>Extintor de polvo químico con cinco partes numeradas</title>
+  <!-- 1 seguro, 2 manija, 3 manómetro, 4 manguera, 5 etiqueta de recarga -->
+  <style>@import "letra.css"</style>
+  <rect width="1200" height="1120" fill="#f4f2ec"/>
+  <ellipse cx="600" cy="1056" rx="250" ry="16" fill="#d8dad7"/>
+
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- manguera y boquilla -->
+    <path d="M636 262H706C780 262 806 306 806 372V640" fill="none" stroke-width="46"/>
+    <path d="M636 262H706C780 262 806 306 806 372V640" fill="none" stroke="#3a525d" stroke-width="34"/>
+    <path d="M780 640H832L842 838H770Z" fill="#21343d"/>
+    <path d="M776 640H836V668H776Z" fill="#849296"/>
+
+    <!-- cuerpo -->
+    <path d="M470 1006H730V1034Q730 1048 716 1048H484Q470 1048 470 1034Z" fill="#21343d"/>
+    <path d="M456 470C456 396 506 352 556 338H644C694 352 744 396 744 470V996Q744 1018 722 1018H478Q456 1018 456 996Z" fill="#a82431"/>
+    <path d="M676 350C716 372 744 412 744 470V996Q744 1018 722 1018H684Q694 1010 694 990V470C694 420 690 380 676 350Z" fill="#8a232e" stroke="none"/>
+    <path d="M482 470C484 424 504 396 536 378" fill="none" stroke="#f4f2ec" stroke-width="12" opacity="0.32"/>
+    <path d="M456 470C456 396 506 352 556 338H644C694 352 744 396 744 470V996Q744 1018 722 1018H478Q456 1018 456 996Z" fill="none"/>
+
+    <!-- faja que detiene la manguera -->
+    <path d="M744 556H836V584H744" fill="#849296"/>
+
+    <!-- manija de abajo, la que no se mueve -->
+    <path d="M604 214H372C350 214 338 226 338 244" fill="none" stroke-width="36"/>
+    <path d="M604 214H372C350 214 338 226 338 244" fill="none" stroke="#3a525d" stroke-width="24"/>
+    <!-- cuello y válvula -->
+    <path d="M548 308H652V342H548Z" fill="#849296"/>
+    <path d="M560 206H640V312H560Z" fill="#c6cac8"/>
+    <path d="M636 240H668V284H636Z" fill="#849296"/>
+
+    <!-- palanca de arriba, la que se aprieta -->
+    <path d="M612 176L388 104C370 98 356 100 344 108" fill="none" stroke-width="36"/>
+    <path d="M612 176L388 104C370 98 356 100 344 108" fill="none" stroke="#21343d" stroke-width="24"/>
+    <path d="M572 214V168Q572 150 590 150H622Q640 150 640 168V214Z" fill="#aab2b3"/>
+    <circle cx="616" cy="178" r="9" fill="#121e23" stroke="none"/>
+
+    <!-- seguro con su argolla -->
+    <path d="M556 196H676" stroke-width="16"/>
+    <path d="M556 196H676" stroke="#f4f2ec" stroke-width="5"/>
+    <circle cx="716" cy="196" r="40" fill="none" stroke-width="18"/>
+    <circle cx="716" cy="196" r="40" fill="none" stroke="#c6cac8" stroke-width="7"/>
+
+    <!-- manómetro con la aguja en cargado -->
+    <circle cx="600" cy="274" r="58" fill="#121e23"/>
+    <circle cx="600" cy="274" r="46" fill="#f4f2ec" stroke="none"/>
+    <g stroke="none">
+      <path d="M600 274L559.4 252.4A46 46 0 0 1 584.3 230.8Z" fill="#a82431"/>
+      <path d="M600 274L615.7 230.8A46 46 0 0 1 640.6 252.4Z" fill="#a82431"/>
+      <path d="M600 274L584.3 230.8A46 46 0 0 1 615.7 230.8Z" fill="#2f8f5e"/>
+    </g>
+    <path d="M600 284V238" stroke-width="7"/>
+    <circle cx="600" cy="276" r="8" fill="#121e23" stroke="none"/>
+
+    <!-- etiqueta de uso -->
+    <rect x="496" y="488" width="196" height="246" rx="8" fill="#f4f2ec"/>
+    <g stroke="none">
+      <g fill="#21343d"><circle cx="526" cy="526" r="15"/><circle cx="526" cy="570" r="15"/><circle cx="526" cy="614" r="15"/></g>
+      <g fill="#849296"><rect x="554" y="518" width="112" height="14" rx="7"/><rect x="554" y="562" width="92" height="14" rx="7"/><rect x="554" y="606" width="104" height="14" rx="7"/></g>
+      <g fill="#21343d"><rect x="516" y="658" width="46" height="52" rx="5"/><rect x="571" y="658" width="46" height="52" rx="5"/><rect x="626" y="658" width="46" height="52" rx="5"/></g>
+      <g class="titulo centro" fill="#f4f2ec" font-size="38"><text x="539" y="697">A</text><text x="594" y="697">B</text><text x="649" y="697">C</text></g>
+    </g>
+
+    <!-- etiqueta de recarga: meses y años con una perforación -->
+    <rect x="496" y="810" width="196" height="150" rx="8" fill="#f4f2ec"/>
+    <path d="M496 840V818Q496 810 504 810H684Q692 810 692 818V840Z" fill="#21343d"/>
+    <g fill="#c6cac8" stroke="none">
+      <rect x="512" y="854" width="22" height="22" rx="4"/><rect x="540" y="854" width="22" height="22" rx="4"/><rect x="568" y="854" width="22" height="22" rx="4"/><rect x="596" y="854" width="22" height="22" rx="4"/><rect x="624" y="854" width="22" height="22" rx="4"/><rect x="652" y="854" width="22" height="22" rx="4"/>
+      <rect x="512" y="884" width="22" height="22" rx="4"/><rect x="540" y="884" width="22" height="22" rx="4"/><rect x="568" y="884" width="22" height="22" rx="4"/><rect x="596" y="884" width="22" height="22" rx="4"/><rect x="624" y="884" width="22" height="22" rx="4"/><rect x="652" y="884" width="22" height="22" rx="4"/>
+      <rect x="512" y="920" width="48" height="24" rx="4"/><rect x="569" y="920" width="48" height="24" rx="4"/><rect x="626" y="920" width="48" height="24" rx="4"/>
+    </g>
+    <g fill="#121e23" stroke="none"><circle cx="579" cy="865" r="9"/><circle cx="593" cy="932" r="9"/></g>
+  </g>
+
+  <!-- números -->
+  <g fill="none" stroke="#121e23" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M946 196H770"/>
+    <path d="M194 108H334"/>
+    <path d="M194 330H446L534 293"/>
+    <path d="M986 452H832"/>
+    <path d="M194 884H480"/>
+  </g>
+  <g fill="#f4f2ec" stroke="#121e23" stroke-width="6">
+    <circle cx="756" cy="196" r="11"/><circle cx="348" cy="108" r="11"/><circle cx="546" cy="288" r="11"/><circle cx="818" cy="452" r="11"/><circle cx="496" cy="884" r="11"/>
+  </g>
+  <g fill="#121e23">
+    <circle cx="990" cy="196" r="48"/><circle cx="150" cy="108" r="48"/><circle cx="150" cy="330" r="48"/><circle cx="1030" cy="452" r="48"/><circle cx="150" cy="884" r="48"/>
+  </g>
+  <g class="titulo centro" fill="#f4f2ec" font-size="68">
+    <text x="990" y="220">1</text><text x="150" y="132">2</text><text x="150" y="354">3</text><text x="1030" y="476">4</text><text x="150" y="908">5</text>
+  </g>
+</svg>

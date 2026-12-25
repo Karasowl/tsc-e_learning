@@ -14,15 +14,74 @@ enum UserStatus {
 }
 
 enum Role {
+  SUPERADMIN
   ADMIN
   TEACHER
   STUDENT
 }
 
+// Catálogo cerrado de permisos. Son 14 a propósito: el tope acordado es de 15.
+// El superadministrador los tiene todos siempre. Los demás roles arrancan con los
+// permisos de costumbre de su rol y alguien con más alcance los puede ajustar.
+// Los textos y las reglas viven en apps/api/src/lib/permissions.ts.
+enum Permission {
+  COURSES_CREATE
+  COURSES_PUBLISH
+  COURSES_ALL
+  ASSIGNMENTS_MANAGE
+  TRAINING_RELEASE
+  PEOPLE_VIEW
+  PEOPLE_MANAGE
+  INSTRUCTORS_MANAGE
+  CERTIFICATES_ISSUE
+  CERTIFICATES_DESIGN
+  CLIENTS_MANAGE
+  CLIENT_REPORTS
+  ANNOUNCEMENTS_PUBLISH
+  AUDIT_VIEW
+}
+
+// ACTIVATION: la persona estrena su cuenta. RECOVERY: ya la tenía y olvidó la
+// contraseña. Los dos son enlaces de un solo uso con fecha de caducidad.
+enum TokenPurpose {
+  ACTIVATION
+  RECOVERY
+}
+
 enum CourseStatus {
   DRAFT
+  IN_REVIEW
   PUBLISHED
   ARCHIVED
+}
+
+// COURSE: un curso normal. SITE_ORDERS: las consignas de un servicio, es decir, lo
+// que hay que saber para trabajar en ese sitio.
+enum CourseKind {
+  COURSE
+  SITE_ORDERS
+}
+
+// A quién le toca un curso. SELECTED: a quien se elija. EVERYONE: a toda cuenta de
+// colaborador, también a las que se den de alta después. SERVICE: a quien trabaje
+// en los servicios ligados al curso.
+enum CourseAudience {
+  SELECTED
+  EVERYONE
+  SERVICE
+}
+
+// Cada cuánto se le pide al colaborador que evalúe a quien lo capacitó.
+enum SurveyMode {
+  NEVER
+  SOMETIMES
+  ALWAYS
+}
+
+enum SurveyQuestionKind {
+  RATING
+  YES_NO
+  TEXT
 }
 
 enum EnrollmentStatus {
@@ -32,9 +91,43 @@ enum EnrollmentStatus {
   EXPIRED
 }
 
+// Por qué está en pausa una asignación. Lo que alguien pausó a mano solo lo retoma una
+// persona. Lo demás se retoma solo cuando vuelve a hacer falta.
+enum PauseReason {
+  MANUAL
+  LEFT_SERVICE
+  COURSE_ARCHIVED
+}
+
 enum AnnouncementScope {
   GLOBAL
   COURSE
+  SERVICE
+}
+
+enum ClientStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum ServiceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// PENDING: el examen está cerrado y espera a que alguien refuerce al colaborador.
+// RELEASED: ya se reforzó y se abrió otro intento. CANCELLED: ya no aplica (por
+// ejemplo, porque le quitaron el curso).
+enum ReinforcementStatus {
+  PENDING
+  RELEASED
+  CANCELLED
+}
+
+enum TrainingSessionStatus {
+  SCHEDULED
+  DONE
+  CANCELLED
 }
 
 enum LessonKind {
@@ -81,6 +174,11 @@ enum NotificationEventType {
   COURSE_COMPLETED
   CERTIFICATE_ISSUED
   ANNOUNCEMENT_PUBLISHED
+  COURSE_ASSIGNED
+  DEADLINE_SOON
+  DEADLINE_MISSED
+  EXAM_RELEASED
+  CERTIFICATE_EXPIRING
 }
 
 enum AchievementStepTrigger {
@@ -102,51 +200,96 @@ enum EvidenceStatus {
 }
 
 model User {
-  id                 String       @id @default(cuid())
-  email              String       @unique
-  displayName        String
-  serviceLabel       String?
-  employeeCode       String?      @unique
-  status             UserStatus   @default(ACTIVE)
-  passwordHash       String?
-  legacyPasswordHash String?
-  legacyPasswordAlgo String?
-  sourceSystem       String?
-  sourceId           String?
-  lastLoginAt        DateTime?
-  currentStreak      Int          @default(0)
-  lastActiveDate     DateTime?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-  roles              UserRole[]
-  authoredCourses    Course[]     @relation("CourseTeacher")
-  enrollments        Enrollment[]
-  quizAttempts       QuizAttempt[]
-  lessonProgress     LessonProgress[]
-  certificates       Certificate[]
-  achievementAwards  AchievementAward[]
-  achievementEvents  AchievementEvent[]
-  courseReviews      CourseReview[]
-  invitationTokens   InvitationToken[]
-  auditEvents        AuditEvent[]      @relation("AuditActor")
-  authoredAnnouncements Announcement[] @relation("AnnouncementAuthor")
-  notifications      Notification[]
+  id                     String                @id @default(cuid())
+  // Hay colaboradores sin correo. Entran con su número de empleado o su celular.
+  email                  String?               @unique
+  // Solo dígitos, con lada (10 en México). La unicidad la cuida la API, no la base:
+  // así la tabla se puede actualizar sin avisos sobre datos que ya existen.
+  phone                  String?
+  displayName            String
+  // Puesto escrito a mano, para el personal de oficina. El de operación usa jobProfile.
+  jobTitle               String?
+  jobProfileId           String?
+  // Fecha de ingreso a la empresa.
+  hiredAt                DateTime?
+  bio                    String?
+  photoAssetId           String?
+  signatureAssetId       String?
+  serviceLabel           String?
+  employeeCode           String?               @unique
+  status                 UserStatus            @default(ACTIVE)
+  passwordHash           String?
+  legacyPasswordHash     String?
+  legacyPasswordAlgo     String?
+  sourceSystem           String?
+  sourceId               String?
+  lastLoginAt            DateTime?
+  currentStreak          Int                   @default(0)
+  lastActiveDate         DateTime?
+  // Sube en 1 al cambiar la contraseña o cerrar sesiones: los accesos que se
+  // entregaron con el número anterior dejan de valer en ese momento.
+  tokenVersion           Int                   @default(0)
+  mustChangePassword     Boolean               @default(false)
+  // Con permissionsSetAt vacío valen los permisos de costumbre del rol. En cuanto
+  // alguien los ajusta, manda esta lista.
+  permissions            Permission[]          @default([])
+  permissionsSetAt       DateTime?
+  permissionsSetById     String?
+  // Qué avisos quiere recibir y por dónde. Vacío: los de costumbre.
+  notificationPrefs      Json?
+  createdById            String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  jobProfile             JobProfile?           @relation(fields: [jobProfileId], references: [id], onDelete: SetNull)
+  photoAsset             Asset?                @relation("UserPhoto", fields: [photoAssetId], references: [id], onDelete: SetNull)
+  signatureAsset         Asset?                @relation("UserSignature", fields: [signatureAssetId], references: [id], onDelete: SetNull)
+  roles                  UserRole[]
+  authoredCourses        Course[]              @relation("CourseTeacher")
+  enrollments            Enrollment[]
+  quizAttempts           QuizAttempt[]
+  lessonProgress         LessonProgress[]
+  certificates           Certificate[]
+  achievementAwards      AchievementAward[]
+  achievementEvents      AchievementEvent[]
+  courseReviews          CourseReview[]
+  invitationTokens       InvitationToken[]
+  auditEvents            AuditEvent[]          @relation("AuditActor")
+  authoredAnnouncements  Announcement[]        @relation("AnnouncementAuthor")
+  notifications          Notification[]
+  serviceAssignments     ServiceAssignment[]
+  managedServices        ServiceManager[]
+  reinforcements         Reinforcement[]       @relation("ReinforcementUser")
+  assignedReinforcements Reinforcement[]       @relation("ReinforcementAssignee")
+  resolvedReinforcements Reinforcement[]       @relation("ReinforcementResolver")
+  enrollmentCycles       EnrollmentCycle[]
+  surveyResponses        SurveyResponse[]      @relation("SurveyRespondent")
+  surveysReceived        SurveyResponse[]      @relation("SurveyInstructor")
+  ledSessions            TrainingSession[]     @relation("SessionInstructor")
+  attendances            TrainingAttendance[]
+  pushSubscriptions      PushSubscription[]
+  clientReports          ClientReport[]
+  signatories            Signatory[]
+  externalCertificates   ExternalCertificate[]
 
   @@unique([sourceSystem, sourceId])
+  @@index([phone])
+  @@index([jobProfileId])
+  @@index([status, displayName])
 }
 
 // A single-use, expiring token that lets an INVITED user set their own password
 // and activate their account. The raw token is delivered by email (or shown to
 // the admin in dev); only its SHA-256 hash is persisted here.
 model InvitationToken {
-  id          String    @id @default(cuid())
+  id          String       @id @default(cuid())
   userId      String
-  tokenHash   String    @unique
+  tokenHash   String       @unique
   expiresAt   DateTime
   usedAt      DateTime?
   createdById String?
-  createdAt   DateTime  @default(now())
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose     TokenPurpose @default(ACTIVATION)
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -165,6 +308,7 @@ model AuditEvent {
   actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+  @@index([targetId, createdAt])
 }
 
 model UserRole {
@@ -175,46 +319,77 @@ model UserRole {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, role])
+  @@index([role])
 }
 
 model Course {
-  id              String         @id @default(cuid())
-  title           String
-  slug            String         @unique
-  description     String?
-  excerpt         String?
-  status          CourseStatus   @default(DRAFT)
-  version         Int            @default(1)
-  teacherId       String?
+  id                        String                      @id @default(cuid())
+  title                     String
+  slug                      String                      @unique
+  description               String?
+  excerpt                   String?
+  status                    CourseStatus                @default(DRAFT)
+  version                   Int                         @default(1)
+  teacherId                 String?
   // Línea de servicio a la que pertenece el curso (p. ej. "Protección ejecutiva").
   // Agrupa el cumplimiento del tablero de gobierno por especialidad. Nullable:
   // un curso sin clasificar cae en el grupo "Sin línea".
-  serviceLine     String?
-  level           String?
-  durationSec     Int?
-  thumbnailAssetId String?
-  thumbnailAsset  Asset?         @relation("CourseThumbnail", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
-  sourceSystem    String?
-  sourceId        String?
-  publishedAt     DateTime?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  teacher         User?          @relation("CourseTeacher", fields: [teacherId], references: [id])
-  modules         CourseModule[]
-  lessons         Lesson[]
-  quizzes         Quiz[]
-  enrollments     Enrollment[]
-  assets          Asset[]        @relation("CourseAssets")
-  certificates    Certificate[]
-  achievementSteps AchievementStep[]
-  achievementAwards AchievementAward[]
-  reviews         CourseReview[]
-  templateLinks   CertificateTemplateCourse[]
-  prerequisites     CoursePrerequisite[] @relation("CoursePrereqOwner")
-  requiredByCourses CoursePrerequisite[] @relation("CoursePrereqRequired")
-  announcements     Announcement[]
+  serviceLine               String?
+  level                     String?
+  durationSec               Int?
+  kind                      CourseKind                  @default(COURSE)
+  // Lo que la persona sabrá hacer al terminar. Sale en la portada del curso.
+  objectives                String?
+  audience                  CourseAudience              @default(SELECTED)
+  // Plazo de costumbre, en días, al asignar el curso. Vacío: sin fecha límite.
+  defaultDueDays            Int?
+  // Revisión antes de publicar, para quien no tiene permiso de publicar solo.
+  reviewRequestedAt         DateTime?
+  reviewNote                String?
+  certificateEnabled        Boolean                     @default(true)
+  // Meses que vale la constancia. Vacío: no caduca.
+  certificateValidityMonths Int?
+  // Horas que acredita la constancia. Vacío: se calculan con la duración del curso.
+  certificateHours          Decimal?                    @db.Decimal(5, 1)
+  // Quién del cliente dio el visto bueno a las consignas y cuándo.
+  approvedByName            String?
+  approvedAt                DateTime?
+  // Con esto encendido, el examen se abre hasta que alguien registra que la persona
+  // ya tomó la capacitación en sitio.
+  requiresSession           Boolean                     @default(false)
+  surveyMode                SurveyMode                  @default(SOMETIMES)
+  thumbnailAssetId          String?
+  thumbnailAsset            Asset?                      @relation("CourseThumbnail", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
+  sourceSystem              String?
+  sourceId                  String?
+  publishedAt               DateTime?
+  createdAt                 DateTime                    @default(now())
+  updatedAt                 DateTime                    @updatedAt
+  teacher                   User?                       @relation("CourseTeacher", fields: [teacherId], references: [id])
+  modules                   CourseModule[]
+  lessons                   Lesson[]
+  quizzes                   Quiz[]
+  enrollments               Enrollment[]
+  assets                    Asset[]                     @relation("CourseAssets")
+  certificates              Certificate[]
+  achievementSteps          AchievementStep[]
+  achievementAwards         AchievementAward[]
+  reviews                   CourseReview[]
+  templateLinks             CertificateTemplateCourse[]
+  signatoryLinks            CourseSignatory[]
+  prerequisites             CoursePrerequisite[]        @relation("CoursePrereqOwner")
+  requiredByCourses         CoursePrerequisite[]        @relation("CoursePrereqRequired")
+  announcements             Announcement[]
+  serviceCourses            ServiceCourse[]
+  jobProfiles               JobProfileCourse[]
+  enrollmentCycles          EnrollmentCycle[]
+  reinforcements            Reinforcement[]
+  surveyResponses           SurveyResponse[]
+  trainingSessions          TrainingSession[]
 
   @@unique([sourceSystem, sourceId])
+  @@index([teacherId])
+  @@index([status, audience])
 }
 
 // Un prerrequisito de curso: para inscribirse/avanzar en `courseId` (el curso que
@@ -249,65 +424,135 @@ model CourseModule {
 }
 
 model Lesson {
-  id           String       @id @default(cuid())
-  courseId     String
-  moduleId     String?
-  title        String
-  slug         String
-  kind         LessonKind   @default(MIXED)
-  body         String?
+  id            String           @id @default(cuid())
+  courseId      String
+  moduleId      String?
+  title         String
+  slug          String
+  kind          LessonKind       @default(MIXED)
+  body          String?
   videoProvider String?
   videoUrl      String?
   videoEmbed    String?
-  position     Int
-  durationSec  Int?
-  sourceSystem String?
-  sourceId     String?
-  course       Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  module       CourseModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
-  assets       Asset[]
-  progress     LessonProgress[]
+  // Video subido a la plataforma. Manda sobre videoUrl.
+  videoAssetId  String?
+  position      Int
+  durationSec   Int?
+  sourceSystem  String?
+  sourceId      String?
+  course        Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module        CourseModule?    @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  videoAsset    Asset?           @relation("LessonVideo", fields: [videoAssetId], references: [id], onDelete: SetNull)
+  assets        Asset[]          @relation("LessonAssets")
+  progress      LessonProgress[]
 
   @@unique([courseId, slug])
   @@unique([sourceSystem, sourceId])
+  @@index([moduleId, position])
 }
 
 model Asset {
-  id           String   @id @default(cuid())
-  courseId     String?
-  lessonId     String?
-  title        String
-  mimeType     String?
-  storageKey   String
-  originalUrl  String?
-  checksum     String?
-  sizeBytes    BigInt?
-  sourceSystem String?
-  sourceId     String?
-  createdAt    DateTime @default(now())
-  course       Course?  @relation("CourseAssets", fields: [courseId], references: [id], onDelete: SetNull)
-  lesson       Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
-  thumbnailForCourses Course[] @relation("CourseThumbnail")
+  id                   String                @id @default(cuid())
+  courseId             String?
+  lessonId             String?
+  title                String
+  mimeType             String?
+  storageKey           String
+  originalUrl          String?
+  checksum             String?
+  sizeBytes            BigInt?
+  sourceSystem         String?
+  sourceId             String?
+  // Quién lo subió. Mientras un archivo no pertenezca a un curso, solo esa persona
+  // (o quien edita los cursos de todos) lo puede ver o borrar.
+  uploadedById         String?
+  // Fotos de personas, firmas y evidencias: solo se entregan con un enlace firmado que
+  // la API da a quien tiene permiso de verlas.
+  private              Boolean               @default(false)
+  createdAt            DateTime              @default(now())
+  course               Course?               @relation("CourseAssets", fields: [courseId], references: [id], onDelete: SetNull)
+  lesson               Lesson?               @relation("LessonAssets", fields: [lessonId], references: [id], onDelete: SetNull)
+  videoForLessons      Lesson[]              @relation("LessonVideo")
+  thumbnailForCourses  Course[]              @relation("CourseThumbnail")
+  photoOfUsers         User[]                @relation("UserPhoto")
+  signatureOfUsers     User[]                @relation("UserSignature")
+  questionImages       Question[]            @relation("QuestionImage")
+  signatories          Signatory[]
+  sessionEvidence      TrainingSession[]
+  externalCertificates ExternalCertificate[]
 
   @@unique([sourceSystem, sourceId])
+  @@index([courseId])
+  @@index([lessonId])
 }
 
 model Enrollment {
-  id              String           @id @default(cuid())
-  userId          String
-  courseId        String
-  status          EnrollmentStatus @default(ACTIVE)
-  progressPercent Decimal          @default(0) @db.Decimal(5, 2)
-  enrolledAt      DateTime         @default(now())
-  completedAt     DateTime?
-  expiresAt       DateTime?
-  sourceSystem    String?
-  sourceId        String?
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  id                   String           @id @default(cuid())
+  userId               String
+  courseId             String
+  status               EnrollmentStatus @default(ACTIVE)
+  // Solo con status SUSPENDED. Vacío en las pausas de antes de llevar esta cuenta.
+  pauseReason          PauseReason?
+  progressPercent      Decimal          @default(0) @db.Decimal(5, 2)
+  enrolledAt           DateTime         @default(now())
+  completedAt          DateTime?
+  // Fecha límite para aprobar. Al pasar, la asignación queda "Fuera de plazo" y se
+  // avisa a TSC, pero la persona puede terminar el curso: tarde es mejor que nunca.
+  expiresAt            DateTime?
+  // Días de plazo que se le dieron. En los cursos con capacitación en sitio la fecha
+  // límite empieza a correr cuando se registra que ya la tomó (trainedAt).
+  dueDays              Int?
+  trainedAt            DateTime?
+  trainedById          String?
+  // Vuelta en la que va. Al renovar la capacitación sube en 1 y la vuelta anterior
+  // se guarda en EnrollmentCycle.
+  cycle                Int              @default(1)
+  // Tiene un examen cerrado que espera refuerzo (ver Reinforcement).
+  reinforcementPending Boolean          @default(false)
+  // Última calificación que sacó y calificación con la que acreditó el curso.
+  lastScorePercent     Decimal?         @db.Decimal(5, 2)
+  scorePercent         Decimal?         @db.Decimal(5, 2)
+  // Desde cuándo está acreditado y hasta cuándo le vale. Al renovar se conservan: la
+  // persona sigue acreditada con la vuelta anterior hasta que venza. Con accreditedAt
+  // vacío, una inscripción COMPLETED también cuenta como acreditada (datos de antes).
+  accreditedAt         DateTime?
+  accreditedUntil      DateTime?
+  assignedById         String?
+  // Servicio que originó la asignación, si vino de un servicio.
+  serviceId            String?
+  lastActivityAt       DateTime?
+  sourceSystem         String?
+  sourceId             String?
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course               Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([userId, courseId])
   @@unique([sourceSystem, sourceId])
+  @@index([courseId, status])
+  @@index([status, expiresAt])
+  @@index([accreditedUntil])
+  @@index([serviceId])
+}
+
+// Historia de las vueltas ya cerradas de un curso: cuándo lo terminó, con qué
+// calificación y por qué se le volvió a pedir.
+model EnrollmentCycle {
+  id            String    @id @default(cuid())
+  userId        String
+  courseId      String
+  cycle         Int
+  enrolledAt    DateTime
+  completedAt   DateTime?
+  scorePercent  Decimal?  @db.Decimal(5, 2)
+  courseVersion Int?
+  reason        String?
+  closedById    String?
+  closedAt      DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId, cycle])
+  @@index([courseId])
 }
 
 model LessonProgress {
@@ -320,50 +565,67 @@ model LessonProgress {
   lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   @@unique([userId, lessonId])
+  @@index([lessonId])
 }
 
 model Quiz {
-  id                 String        @id @default(cuid())
-  courseId           String
-  moduleId           String?
-  title              String
-  slug               String
-  status             QuizStatus    @default(DRAFT)
-  position           Int           @default(0)
-  timeLimitSec       Int?
-  passingScorePercent Decimal?     @db.Decimal(5, 2)
-  maxAttempts        Int?
-  feedbackMode       String?
-  questionsOrder     String?
-  autoStart          Boolean       @default(false)
-  hideTimeDisplay    Boolean       @default(false)
-  sourceSystem       String?
-  sourceId           String?
-  course             Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  module             CourseModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
-  questions          Question[]
-  attempts           QuizAttempt[]
-  achievementSteps   AchievementStep[]
+  id                  String            @id @default(cuid())
+  courseId            String
+  moduleId            String?
+  title               String
+  slug                String
+  status              QuizStatus        @default(DRAFT)
+  position            Int               @default(0)
+  timeLimitSec        Int?
+  passingScorePercent Decimal?          @db.Decimal(5, 2)
+  maxAttempts         Int?
+  feedbackMode        String?
+  questionsOrder      String?
+  autoStart           Boolean           @default(false)
+  hideTimeDisplay     Boolean           @default(false)
+  instructions        String?
+  // Cuántas preguntas salen en cada intento, tomadas al azar de todas las del
+  // examen. Vacío: salen todas.
+  questionsPerAttempt Int?
+  // Al reprobar, el examen se cierra hasta que alguien refuerce a la persona y lo
+  // libere. Apagado: puede repetirlo solo hasta agotar maxAttempts.
+  lockOnFail          Boolean           @default(false)
+  sourceSystem        String?
+  sourceId            String?
+  course              Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module              CourseModule?     @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  questions           Question[]
+  attempts            QuizAttempt[]
+  achievementSteps    AchievementStep[]
+  reinforcements      Reinforcement[]
 
   @@unique([courseId, slug])
-  @@index([courseId, moduleId, position])
   @@unique([sourceSystem, sourceId])
+  @@index([courseId, moduleId, position])
 }
 
 model Question {
-  id             String         @id @default(cuid())
-  quizId         String
-  type           QuestionType
-  prompt         String
-  description    String?
-  explanation    String?
-  position       Int
-  points         Decimal        @default(1) @db.Decimal(8, 2)
-  sourceSystem   String?
-  sourceId       String?
-  quiz           Quiz           @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  options        QuestionOption[]
-  answers        QuizAnswer[]
+  id           String           @id @default(cuid())
+  quizId       String
+  type         QuestionType
+  prompt       String
+  description  String?
+  explanation  String?
+  position     Int
+  points       Decimal          @default(1) @db.Decimal(8, 2)
+  // Tema o punto que mide la pregunta. Con él se le dice a la persona y a TSC qué
+  // domina y qué hay que reforzar.
+  topic        String?
+  imageAssetId String?
+  // Retirada del examen. No se borra si alguien ya la contestó: sus resultados la
+  // siguen citando.
+  archivedAt   DateTime?
+  sourceSystem String?
+  sourceId     String?
+  imageAsset   Asset?           @relation("QuestionImage", fields: [imageAssetId], references: [id], onDelete: SetNull)
+  quiz         Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options      QuestionOption[]
+  answers      QuizAnswer[]
 
   @@unique([quizId, position])
   @@unique([sourceSystem, sourceId])
@@ -387,54 +649,152 @@ model QuestionOption {
 }
 
 model QuizAttempt {
-  id             String        @id @default(cuid())
-  quizId         String
-  userId         String
-  status         AttemptStatus @default(IN_PROGRESS)
-  startedAt      DateTime      @default(now())
-  dueAt          DateTime?
-  submittedAt    DateTime?
-  scorePercent   Decimal?      @db.Decimal(5, 2)
-  totalQuestions  Int?
+  id                     String          @id @default(cuid())
+  quizId                 String
+  userId                 String
+  status                 AttemptStatus   @default(IN_PROGRESS)
+  startedAt              DateTime        @default(now())
+  dueAt                  DateTime?
+  submittedAt            DateTime?
+  scorePercent           Decimal?        @db.Decimal(5, 2)
+  // Mínimo para aprobar el día que lo presentó. Está también en rulesSnapshot, pero ese
+  // pesa mucho para traerlo en las listas.
+  passingPercent         Decimal?        @db.Decimal(5, 2)
+  totalQuestions         Int?
   totalAnsweredQuestions Int?
-  totalMarks      Decimal?      @db.Decimal(8, 2)
-  earnedMarks     Decimal?      @db.Decimal(8, 2)
-  result          String?
-  questionOrder   String[]      @default([])
-  rulesSnapshot   Json?
-  rulesVersion    Int?
-  sourceSystem   String?
-  sourceId       String?
-  quiz           Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  answers        QuizAnswer[]
+  totalMarks             Decimal?        @db.Decimal(8, 2)
+  earnedMarks            Decimal?        @db.Decimal(8, 2)
+  result                 String?
+  questionOrder          String[]        @default([])
+  rulesSnapshot          Json?
+  rulesVersion           Int?
+  // Vuelta del curso a la que pertenece el intento (ver Enrollment.cycle).
+  cycle                  Int             @default(1)
+  // Respuestas guardadas sobre la marcha. Si se acaba el tiempo o se apaga el
+  // teléfono, se califica con esto.
+  draftAnswers           Json?
+  draftSavedAt           DateTime?
+  timedOut               Boolean         @default(false)
+  // [{ topic, correct, total, percent }] calculado al calificar.
+  topicScores            Json?
+  // Veces que la persona salió de la pantalla del examen.
+  leftCount              Int             @default(0)
+  // Prueba hecha por quien arma el curso. No cuenta para nada.
+  preview                Boolean         @default(false)
+  sourceSystem           String?
+  sourceId               String?
+  quiz                   Quiz            @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user                   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers                QuizAnswer[]
+  reinforcement          Reinforcement?
+  surveyResponse         SurveyResponse?
 
-  @@index([quizId, userId])
   @@unique([sourceSystem, sourceId])
+  @@index([quizId, userId])
+  @@index([userId, startedAt])
+  @@index([status, dueAt])
+}
+
+// Un examen reprobado que quedó cerrado. Guarda qué temas falló la persona, a quién
+// le toca reforzarla, qué se repasó y quién liberó el nuevo intento.
+model Reinforcement {
+  id           String              @id @default(cuid())
+  userId       String
+  courseId     String
+  quizId       String
+  attemptId    String?             @unique
+  cycle        Int                 @default(1)
+  status       ReinforcementStatus @default(PENDING)
+  // Temas por reforzar: [{ topic, correct, total, percent }]
+  topics       Json
+  assigneeId   String?
+  scheduledFor DateTime?
+  // Cómo se reforzó: EN_SITIO, LLAMADA, VIDEOLLAMADA o PLATAFORMA.
+  method       String?
+  notes        String?
+  createdAt    DateTime            @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+  user         User                @relation("ReinforcementUser", fields: [userId], references: [id], onDelete: Cascade)
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  quiz         Quiz                @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  attempt      QuizAttempt?        @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  assignee     User?               @relation("ReinforcementAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  resolvedBy   User?               @relation("ReinforcementResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId, quizId, cycle])
+  @@index([assigneeId, status])
+}
+
+// Preguntas con las que el colaborador evalúa a quien lo capacitó.
+model SurveyQuestion {
+  id        String             @id @default(cuid())
+  prompt    String
+  kind      SurveyQuestionKind @default(RATING)
+  active    Boolean            @default(true)
+  position  Int                @default(0)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  answers   SurveyAnswer[]
+}
+
+// Una evaluación contestada. userId sirve solo para no preguntar de más: ninguna
+// pantalla ni reporte dice quién contestó.
+model SurveyResponse {
+  id           String         @id @default(cuid())
+  courseId     String
+  instructorId String?
+  userId       String?
+  attemptId    String?        @unique
+  createdAt    DateTime       @default(now())
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor   User?          @relation("SurveyInstructor", fields: [instructorId], references: [id], onDelete: SetNull)
+  user         User?          @relation("SurveyRespondent", fields: [userId], references: [id], onDelete: SetNull)
+  attempt      QuizAttempt?   @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  answers      SurveyAnswer[]
+
+  @@index([instructorId, createdAt])
+  @@index([courseId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model SurveyAnswer {
+  id         String         @id @default(cuid())
+  responseId String
+  questionId String
+  // RATING: 1 a 5. YES_NO: 0 o 1. TEXT: vacío.
+  value      Int?
+  text       String?
+  response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question   SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId])
+  @@index([questionId])
 }
 
 model QuizAnswer {
-  id          String      @id @default(cuid())
-  attemptId   String
-  questionId  String
-  response    Json
-  score       Decimal?    @db.Decimal(8, 2)
-  gradedAt    DateTime?
-  attempt     QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  id         String      @id @default(cuid())
+  attemptId  String
+  questionId String
+  response   Json
+  score      Decimal?    @db.Decimal(8, 2)
+  gradedAt   DateTime?
+  attempt    QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question   Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([attemptId, questionId])
 }
 
 model CertificateTemplate {
-  id              String     @id @default(cuid())
-  name            String
-  body            Json
+  id               String                      @id @default(cuid())
+  name             String
+  body             Json
   signatureAssetId String?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  courseLinks     CertificateTemplateCourse[]
-  certificates    Certificate[]
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+  courseLinks      CertificateTemplateCourse[]
+  certificates     Certificate[]
 }
 
 model CertificateTemplateCourse {
@@ -448,27 +808,291 @@ model CertificateTemplateCourse {
 }
 
 model Certificate {
-  id             String            @id @default(cuid())
-  userId         String
-  courseId       String
-  templateId     String?
-  status         CertificateStatus @default(ISSUED)
-  folio          String            @unique
-  verificationCode String          @unique
-  pdfStorageKey  String
-  issuedAt       DateTime          @default(now())
-  revokedAt      DateTime?
-  sourceSystem   String?
-  sourceId       String?
-  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course         Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  template       CertificateTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  id               String               @id @default(cuid())
+  userId           String
+  courseId         String
+  templateId       String?
+  status           CertificateStatus    @default(ISSUED)
+  folio            String               @unique
+  verificationCode String               @unique
+  pdfStorageKey    String
+  issuedAt         DateTime             @default(now())
+  // Revocada se queda así para siempre: si se vuelve a emitir, sale otra con su propio
+  // folio, y el papel anterior sigue respondiendo que ya no vale.
+  revokedAt        DateTime?
+  revokedById      String?
+  revokeReason     String?
+  // Vuelta del curso que acredita (ver Enrollment.cycle).
+  cycle            Int                  @default(1)
+  scorePercent     Decimal?             @db.Decimal(5, 2)
+  validUntil       DateTime?
+  // Lo que dice el papel, congelado el día que se emitió: nombre, curso, horas,
+  // temas, calificación, versión y quién firma. Si mañana cambia el curso, la
+  // constancia sigue diciendo lo que se acreditó.
+  snapshot         Json?
+  // Sello digital calculado con la llave del servidor sobre los datos congelados.
+  seal             String?
+  issuedById       String?
+  // Camino del papel: se imprime, se firma y se entrega.
+  printedAt        DateTime?
+  signedAt         DateTime?
+  deliveredAt      DateTime?
+  deliveryNote     String?
+  deliveredById    String?
+  // Cuándo se le hizo llegar al cliente.
+  clientSharedAt   DateTime?
+  sourceSystem     String?
+  sourceId         String?
+  // Restrict: la base impide borrar un curso o una cuenta con constancias emitidas.
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  course           Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  template         CertificateTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
-  // A student holds at most one certificate per course. Guarantees idempotent,
-  // race-safe emission: concurrent POST /certificates/issue calls collapse to a
-  // single row (the loser catches P2002 and returns the existing diploma).
-  @@unique([userId, courseId])
   @@unique([sourceSystem, sourceId])
+  // Una sola vigente por persona, curso y vuelta. La API lo garantiza con un candado
+  // dentro de la transacción que la emite.
+  @@index([userId, courseId])
+  @@index([courseId, status])
+  @@index([status, validUntil])
+}
+
+// Constancia que dio alguien más (Cruz Roja, Protección Civil, un proveedor). Se guarda
+// en el expediente aparte de las que emite TSC.
+model ExternalCertificate {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  issuer      String
+  issuedAt    DateTime?
+  validUntil  DateTime?
+  assetId     String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset       Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+// Quien firma las constancias. Su firma se dibuja sobre el diploma.
+model Signatory {
+  id               String   @id @default(cuid())
+  name             String
+  jobTitle         String
+  userId           String?
+  signatureAssetId String?
+  active           Boolean  @default(true)
+  position         Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  signatureAsset   Asset?   @relation(fields: [signatureAssetId], references: [id], onDelete: SetNull)
+  courseLinks      CourseSignatory[]
+}
+
+// Un curso con firmantes propios. Sin ninguno, firman los activos, que son los de siempre.
+model CourseSignatory {
+  courseId    String
+  signatoryId String
+  position    Int       @default(0)
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  signatory   Signatory @relation(fields: [signatoryId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, signatoryId])
+  @@index([signatoryId])
+}
+
+// ---------------------------------------------------------------------------
+// Clientes y servicios
+// ---------------------------------------------------------------------------
+
+model Client {
+  id           String         @id @default(cuid())
+  name         String
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  notes        String?
+  status       ClientStatus   @default(ACTIVE)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  services     Service[]
+  reports      ClientReport[]
+
+  @@index([status, name])
+}
+
+// El sitio donde trabaja el colaborador. Un cliente puede tener varios, cada uno con
+// sus propias consignas.
+model Service {
+  id            String              @id @default(cuid())
+  clientId      String?
+  name          String
+  address       String?
+  city          String?
+  serviceLine   String?
+  notes         String?
+  status        ServiceStatus       @default(ACTIVE)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  client        Client?             @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  assignments   ServiceAssignment[]
+  managers      ServiceManager[]
+  courses       ServiceCourse[]
+  sessions      TrainingSession[]
+  announcements Announcement[]
+  reports       ClientReport[]
+
+  @@index([clientId, status])
+}
+
+// Puesto de operación (guardia, jefe de turno, jefe de servicio, supervisor) con los
+// cursos que pide. Ordenados por level forman la ruta de crecimiento: con ellos cada
+// persona ve qué le falta para el siguiente puesto y TSC ve quién ya está listo.
+model JobProfile {
+  id          String             @id @default(cuid())
+  name        String             @unique
+  description String?
+  level       Int                @default(0)
+  active      Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  users       User[]
+  courses     JobProfileCourse[]
+}
+
+model JobProfileCourse {
+  id        String     @id @default(cuid())
+  profileId String
+  courseId  String
+  createdAt DateTime   @default(now())
+  profile   JobProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, courseId])
+  @@index([courseId])
+}
+
+// Quién trabaja en qué servicio y desde cuándo. Al salir no se borra: se pone
+// endedAt, para que los reportes de ese periodo sigan contando a la persona.
+model ServiceAssignment {
+  id           String    @id @default(cuid())
+  userId       String
+  serviceId    String
+  // Puesto en el servicio: Guardia, Jefe de turno, Jefe de servicio, Comodín...
+  position     String?
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  assignedById String?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service      Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, endedAt])
+  @@index([userId, endedAt])
+}
+
+// Responsables de un servicio: reciben los avisos de su gente y la pueden reforzar.
+model ServiceManager {
+  id        String   @id @default(cuid())
+  serviceId String
+  userId    String
+  createdAt DateTime @default(now())
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, userId])
+  @@index([userId])
+}
+
+// Cursos que exige un servicio. Quien entra al servicio los recibe con su plazo.
+model ServiceCourse {
+  id        String   @id @default(cuid())
+  serviceId String
+  courseId  String
+  dueDays   Int?
+  // Puestos a los que se les pide. Vacío: a todos los del servicio.
+  positions String[] @default([])
+  createdAt DateTime @default(now())
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, courseId])
+  @@index([courseId])
+}
+
+// Capacitación en persona: en el sitio del cliente, en la caseta o en oficinas.
+model TrainingSession {
+  id              String                @id @default(cuid())
+  title           String
+  courseId        String?
+  serviceId       String?
+  instructorId    String?
+  place           String?
+  // Liga para entrar, si la clase es por videollamada.
+  meetingUrl      String?
+  startsAt        DateTime
+  durationMin     Int?
+  // Cupo. Vacío: sin límite.
+  capacity        Int?
+  topics          String[]              @default([])
+  notes           String?
+  evidenceAssetId String?
+  status          TrainingSessionStatus @default(SCHEDULED)
+  createdById     String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  course          Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  service         Service?              @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  instructor      User?                 @relation("SessionInstructor", fields: [instructorId], references: [id], onDelete: SetNull)
+  evidenceAsset   Asset?                @relation(fields: [evidenceAssetId], references: [id], onDelete: SetNull)
+  attendances     TrainingAttendance[]
+
+  @@index([startsAt])
+  @@index([courseId, status])
+  @@index([serviceId, startsAt])
+}
+
+model TrainingAttendance {
+  id         String          @id @default(cuid())
+  sessionId  String
+  userId     String
+  // Vacío: todavía no se pasa lista.
+  attended   Boolean?
+  // Lo que vio quien capacitó: si la persona hizo bien el procedimiento en la práctica.
+  practiceOk Boolean?
+  notes      String?
+  createdAt  DateTime        @default(now())
+  session    TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([userId, attended])
+}
+
+// Reporte que se le entrega a un cliente. "options" guarda qué decidió mostrar TSC y
+// "data" congela los números de ese día, para poder volver a descargar lo mismo que
+// se mandó.
+model ClientReport {
+  id          String    @id @default(cuid())
+  clientId    String?
+  serviceId   String?
+  title       String
+  periodFrom  DateTime
+  periodTo    DateTime
+  options     Json
+  data        Json
+  // Cuándo se le mandó al cliente y por dónde.
+  sentAt      DateTime?
+  sentVia     String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  client      Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  service     Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([clientId, createdAt])
+  @@index([createdAt])
 }
 
 model Achievement {
@@ -557,30 +1181,67 @@ model CourseReview {
   // treats NULLs as distinct, so legacy/imported reviews without a user account
   // are unaffected; only real users are constrained to a single review per course.
   @@unique([courseId, userId])
-  @@index([courseId, status])
   @@unique([sourceSystem, sourceId])
+  @@index([courseId, status])
 }
 
 model NotificationRule {
-  id          String                @id @default(cuid())
-  eventType   NotificationEventType
-  recipients  String[]
-  subject     String
-  enabled     Boolean               @default(true)
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  id         String                @id @default(cuid())
+  eventType  NotificationEventType
+  recipients String[]
+  subject    String
+  enabled    Boolean               @default(true)
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
 }
 
 model NotificationLog {
-  id          String                @id @default(cuid())
-  eventType   NotificationEventType
-  userId      String?
-  courseId    String?
-  payload     Json
-  sentTo      String[]
-  providerId  String?
-  status      String
-  createdAt   DateTime              @default(now())
+  id            String                @id @default(cuid())
+  eventType     NotificationEventType
+  userId        String?
+  courseId      String?
+  payload       Json
+  sentTo        String[]
+  providerId    String?
+  status        String
+  // Veces que se intentó enviar y cuándo toca volver a intentarlo.
+  attempts      Int                   @default(0)
+  nextAttemptAt DateTime?
+  createdAt     DateTime              @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+}
+
+// Teléfonos y computadoras que aceptaron recibir avisos aunque la app esté cerrada.
+model PushSubscription {
+  id          String    @id @default(cuid())
+  userId      String
+  endpoint    String    @unique
+  p256dh      String
+  auth        String
+  userAgent   String?
+  failedCount Int       @default(0)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Recordatorios ya mandados, para no repetirlos. La clave dice qué y de quién, por
+// ejemplo "plazo:<inscripción>:<vuelta>:3".
+model ReminderLog {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
+// Ajustes de la plataforma que cambia el superadministrador.
+model OrgSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
 }
 
 // Anuncio publicado por un instructor/admin. GLOBAL (courseId null) aparece para
@@ -590,6 +1251,7 @@ model Announcement {
   id          String            @id @default(cuid())
   scope       AnnouncementScope @default(COURSE)
   courseId    String?
+  serviceId   String?
   authorId    String?
   title       String
   body        String
@@ -597,9 +1259,11 @@ model Announcement {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   course      Course?           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  service     Service?          @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   author      User?             @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([courseId])
+  @@index([serviceId])
   @@index([scope, publishedAt])
 }
 
@@ -614,32 +1278,40 @@ model Notification {
   body      String?
   linkType  String?
   linkId    String?
+  // Pantalla que se abre al tocar el aviso, por ejemplo /cursos/abc.
+  href      String?
+  // Cuándo toca mandarlo al teléfono (de noche se guarda para la mañana) y cuándo salió.
+  // Con pushAt vacío solo se ve dentro de la app.
+  pushAt    DateTime?
+  pushedAt  DateTime?
   readAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
+  @@index([pushedAt, pushAt])
+  @@index([linkType, linkId])
 }
 
 model FeatureEvidence {
-  id          String         @id @default(cuid())
-  area        String
-  feature     String
-  status      EvidenceStatus @default(UNKNOWN)
-  evidence    String?
-  sourcePath  String?
-  observedAt  DateTime       @default(now())
+  id         String         @id @default(cuid())
+  area       String
+  feature    String
+  status     EvidenceStatus @default(UNKNOWN)
+  evidence   String?
+  sourcePath String?
+  observedAt DateTime       @default(now())
 }
 
 model MigrationMap {
-  id            String   @id @default(cuid())
-  sourceSystem  String
-  sourceTable   String
-  sourceId      String
-  targetModel   String
-  targetId      String
-  createdAt     DateTime @default(now())
+  id           String   @id @default(cuid())
+  sourceSystem String
+  sourceTable  String
+  sourceId     String
+  targetModel  String
+  targetId     String
+  createdAt    DateTime @default(now())
 
   @@unique([sourceSystem, sourceTable, sourceId, targetModel])
 }

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Linterna que alumbra el candado de un portón durante un rondín de noche</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+
+  <defs>
+    <clipPath id="luz"><circle cx="1022" cy="296" r="208"/></clipPath>
+    <g id="barrotes">
+      <path d="M614 40H638V664H614ZM678 40H702V664H678ZM742 40H766V664H742ZM806 40H830V664H806ZM870 40H894V664H870ZM934 40H958V664H934ZM998 40H1022V664H998ZM1062 40H1086V664H1062ZM1126 40H1150V664H1126ZM1190 40H1214V664H1190ZM1254 40H1278V664H1254Z"/>
+      <path d="M560 156H1280V190H560ZM500 500H1280V534H500Z"/>
+    </g>
+  </defs>
+
+  <!-- portón a oscuras -->
+  <use href="#barrotes" fill="#21343d"/>
+  <!-- haz de luz -->
+  <path d="M643 482L912 123L1132 469L693 562Z" fill="#5f727a"/>
+  <g clip-path="url(#luz)">
+    <rect x="790" y="80" width="450" height="450" fill="#f4f2ec"/>
+    <use href="#barrotes" fill="#c6cac8"/>
+    <path d="M560 156H1280V190H560ZM500 500H1280V534H500Z" fill="#aab2b3"/>
+  </g>
+
+  <!-- candado -->
+  <g transform="translate(1022 316)">
+    <path d="M-46 -34V-92A46 46 0 0 1 46 -92V-34" fill="none" stroke="#21343d" stroke-width="28"/>
+    <rect x="-84" y="-48" width="168" height="140" rx="18" fill="#a82431"/>
+    <path d="M-84 54H84V74A18 18 0 0 1 66 92H-66A18 18 0 0 1 -84 74Z" fill="#8a232e"/>
+    <path d="M0 -10A19 19 0 0 1 9 26V50H-9V26A19 19 0 0 1 0 -10Z" fill="#f4f2ec"/>
+  </g>
+
+  <!-- linterna -->
+  <g transform="translate(668 522) rotate(-32.6) scale(0.9)">
+    <rect x="-306" y="-30" width="34" height="60" rx="10" fill="#849296"/>
+    <rect x="-280" y="-34" width="196" height="68" fill="#aab2b3"/>
+    <path d="M-280 8H-84V34H-280Z" fill="#849296"/>
+    <path d="M-244 -34V34M-220 -34V34M-196 -34V34M-172 -34V34" stroke="#5f727a" stroke-width="8"/>
+    <rect x="-140" y="-46" width="40" height="16" rx="6" fill="#a82431"/>
+    <path d="M-84 -34L-46 -62V62L-84 34Z" fill="#849296"/>
+    <rect x="-48" y="-66" width="44" height="132" rx="8" fill="#c6cac8"/>
+    <path d="M-48 20H-4V58A8 8 0 0 1 -12 66H-40A8 8 0 0 1 -48 58Z" fill="#aab2b3"/>
+    <rect x="-6" y="-54" width="12" height="108" rx="6" fill="#f4f2ec"/>
+  </g>
+</svg>

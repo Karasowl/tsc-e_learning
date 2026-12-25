@@ -1,0 +1,132 @@
+/* Arriba, en teléfono y tableta: la portada y de qué curso se trata. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+.cover {
+  border-radius: var(--r-lg);
+}
+@media (min-width: 640px) {
+  .withCover {
+    grid-template-columns: minmax(200px, 38%) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s-6);
+  }
+}
+.head {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.eyebrow {
+  margin-bottom: calc(var(--s-2) * -1);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 500;
+}
+.excerpt {
+  max-width: 68ch;
+  color: var(--text);
+}
+
+.state {
+  display: grid;
+  gap: var(--s-2);
+}
+.state p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.state small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.late {
+  color: var(--bad-text);
+  font-weight: 600;
+}
+
+/* A un lado, en la computadora. */
+.side {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+}
+
+/* Quién da el curso, con los renglones de su presentación como los escribió. */
+.instructor {
+  display: grid;
+  gap: var(--s-3);
+}
+.instructor p {
+  max-width: 65ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Lo que sigue, siempre a la mano. */
+.bar {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom));
+  z-index: 20;
+  margin-inline: calc(var(--page-pad) * -1);
+  padding: var(--s-3) var(--page-pad);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.goals {
+  display: grid;
+  gap: var(--s-3);
+}
+.goals li {
+  display: flex;
+  gap: var(--s-3);
+}
+.goals svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--ok-text);
+}
+
+.review {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-1);
+  text-align: center;
+}
+.review p {
+  color: var(--text-soft);
+}
+.stars {
+  display: flex;
+}
+.stars button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r);
+  color: var(--text-faint);
+}
+.stars svg {
+  width: 32px;
+  height: 32px;
+}
+.stars .lit {
+  color: var(--warn);
+}
+.stars .lit svg {
+  fill: currentColor;
+}
+@media (hover: hover) {
+  .stars button:hover:not(:disabled) {
+    background: var(--mute-wash);
+  }
+}

@@ -297,6 +297,14 @@ async function main() {
 
   const prisma = new PrismaClient();
   try {
+    // The API marks the database the first time it starts on it. From then on people work there,
+    // and importing again would overwrite courses, exams and accounts with the old copies.
+    const inUse = await prisma.orgSetting.findUnique({ where: { key: "startup" } });
+    if (inUse && !process.argv.includes("--overwrite")) {
+      console.error("This database is already in use. Importing again would overwrite what people changed since. Nothing was written.");
+      process.exitCode = 1;
+      return;
+    }
     await applyImport(prisma, usersExport, catalog, args, warnings);
   } finally {
     await prisma.$disconnect();
@@ -759,6 +767,12 @@ async function importEnrollments(
   ctx: ImportContext,
   warningCollector: WarningCollector
 ) {
+  // In Tutor LMS an enrollment marked "completed" is only a valid enrollment. Finishing the
+  // course is a separate record: the course_completed comment.
+  const finishedAt = new Map(
+    catalog.courseCompletionComments.map((item) => [`${item.userId}:${item.courseId}`, nullableDate(item.createdAt)])
+  );
+
   for (const enrollment of catalog.enrollments) {
     const userId = ctx.userIdBySource.get(enrollment.userId);
     const courseId = ctx.courseIdBySource.get(enrollment.courseId);
@@ -767,26 +781,20 @@ async function importEnrollments(
       continue;
     }
 
+    const key = `${enrollment.userId}:${enrollment.courseId}`;
+    const finished = finishedAt.has(key) && enrollment.status !== "trash";
+    const data = {
+      userId,
+      courseId,
+      status: finished ? ("COMPLETED" as const) : mapEnrollmentStatus(enrollment.status),
+      progressPercent: new Prisma.Decimal(finished ? 100 : 0),
+      enrolledAt: dateOrNow(enrollment.enrolledAt),
+      completedAt: finished ? (finishedAt.get(key) ?? nullableDate(enrollment.completedAt)) : null
+    };
     await prisma.enrollment.upsert({
       where: sourceWhere(enrollment.sourceId),
-      update: {
-        userId,
-        courseId,
-        status: mapEnrollmentStatus(enrollment.status),
-        progressPercent: enrollment.completedAt ? new Prisma.Decimal(100) : new Prisma.Decimal(0),
-        enrolledAt: dateOrNow(enrollment.enrolledAt),
-        completedAt: nullableDate(enrollment.completedAt)
-      },
-      create: {
-        userId,
-        courseId,
-        status: mapEnrollmentStatus(enrollment.status),
-        progressPercent: enrollment.completedAt ? new Prisma.Decimal(100) : new Prisma.Decimal(0),
-        enrolledAt: dateOrNow(enrollment.enrolledAt),
-        completedAt: nullableDate(enrollment.completedAt),
-        sourceSystem: SOURCE_SYSTEM,
-        sourceId: enrollment.sourceId
-      }
+      update: data,
+      create: { ...data, sourceSystem: SOURCE_SYSTEM, sourceId: enrollment.sourceId }
     });
   }
 }
@@ -1405,14 +1413,7 @@ function mapQuizStatus(status: string) {
 }
 
 function mapEnrollmentStatus(status: string) {
-  switch (status) {
-    case "completed":
-      return "COMPLETED";
-    case "trash":
-      return "SUSPENDED";
-    default:
-      return "ACTIVE";
-  }
+  return status === "trash" ? ("SUSPENDED" as const) : ("ACTIVE" as const);
 }
 
 function mapAttemptStatus(status: string, result: string) {

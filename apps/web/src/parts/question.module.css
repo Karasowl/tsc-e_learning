@@ -1,0 +1,270 @@
+.question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 36px;
+}
+.kicker {
+  color: var(--text-soft);
+  font-weight: 600;
+}
+/* La pregunta se lee, no se anuncia: letra de cuerpo y no de título. */
+.prompt {
+  font-family: var(--font-body);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.description {
+  color: var(--text-soft);
+  white-space: pre-line;
+}
+.how {
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+.image {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--field);
+  overflow: hidden;
+}
+.image img {
+  width: auto;
+  /* Que debajo se asomen las respuestas. La imagen se agranda al tocarla. */
+  max-height: 34vh;
+}
+.image span {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(9, 15, 18, 0.82);
+  color: #fff;
+  font-size: var(--size-sm);
+}
+.image svg {
+  width: 16px;
+  height: 16px;
+}
+.zoomed {
+  width: 100%;
+  border-radius: var(--r);
+}
+
+.options {
+  display: grid;
+  gap: 10px;
+}
+/* Una junto a la otra mientras "Verdadero" quepa en un renglón. */
+.two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(76px + 4.9rem)), 1fr));
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--text-strong);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    border-color var(--fast),
+    background-color var(--fast);
+}
+.option > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .option:hover {
+    border-color: var(--line-field);
+  }
+}
+.option:has(:focus-visible) {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+.option.on {
+  border-color: var(--red-text);
+  background: linear-gradient(var(--red-wash), var(--red-wash)), var(--card);
+}
+.letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--line-field);
+  border-radius: 50%;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.square {
+  border-radius: 8px;
+}
+.on .letter {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+.letter svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.gap {
+  display: inline-block;
+  min-width: 2.6em;
+  margin: 0 0.15em;
+  padding: 0 0.4em;
+  border-bottom: 2px solid var(--red-text);
+  color: var(--text-faint);
+  text-align: center;
+}
+.gap.filled {
+  color: var(--red-text);
+}
+.texts {
+  display: grid;
+  gap: var(--s-4);
+}
+.matching {
+  display: grid;
+  gap: var(--s-4);
+}
+@media (min-width: 640px) {
+  .texts,
+  .matching {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+}
+.ordering {
+  display: grid;
+  gap: 10px;
+}
+.ordering li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 60px;
+  padding: 8px 10px 8px 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.ordering li.on {
+  border-color: var(--red-line);
+  background: linear-gradient(var(--red-wash), var(--red-wash)), var(--card);
+}
+.ordering button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+.step {
+  flex: 1;
+  min-width: 0;
+  margin-left: 4px;
+  color: var(--text-strong);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.result {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-4) var(--s-5);
+}
+.result header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 600;
+}
+.result header > svg {
+  width: 20px;
+  height: 20px;
+}
+.right header > svg {
+  color: var(--ok-text);
+}
+.wrong header > svg {
+  color: var(--bad-text);
+}
+.result h3 {
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: pre-line;
+}
+.result dl {
+  display: grid;
+  gap: 4px;
+}
+.result dl > div {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  gap: var(--s-2);
+}
+.result dt {
+  color: var(--text-soft);
+}
+.result dd {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.result dd ul {
+  display: grid;
+  gap: 4px;
+}
+.expected dd {
+  color: var(--ok-text);
+  font-weight: 600;
+}
+.why {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r);
+  background: var(--mute-wash);
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+.why svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--warn-text);
+}

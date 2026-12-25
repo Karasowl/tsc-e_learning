@@ -1,0 +1,85 @@
+/* En la barra de filtros, el nombre va junto a la fecha para que todo quede en un renglón. */
+@media (min-width: 900px) {
+  .date {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--s-2);
+  }
+  .date > [role="alert"] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Resumen del reporte: el cumplimiento y, a su lado, las cifras de la misma lista. */
+.summary {
+  display: grid;
+  gap: var(--s-5);
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+.figures dt {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.figures dd {
+  display: grid;
+}
+.figures strong {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: var(--size-xl);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.figures small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+@media (min-width: 768px) {
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .summary {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--s-8);
+  }
+}
+
+/* Un dato y, debajo, otro que lo completa. */
+.lines {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.lines > small {
+  font-size: var(--size-sm);
+  overflow-wrap: anywhere;
+}
+/* En la tarjeta la calificación va con el estado. En la tabla tiene su columna. */
+@container (max-width: 759.98px) {
+  tr td:has(.onTable) {
+    display: none;
+  }
+}
+@container (min-width: 760px) {
+  .onCard {
+    display: none;
+  }
+}
+/* Un nombre con dos apellidos y "Vale hasta el 16 ago 2027", en un solo renglón si la tabla tiene lugar. */
+.person {
+  display: block;
+}
+@container (min-width: 900px) {
+  .person {
+    min-width: 248px;
+  }
+  .dates {
+    min-width: 172px;
+  }
+}

@@ -1,0 +1,314 @@
+/*
+ * Una tabla en pantallas anchas y una tarjeta por renglón en las angostas. Depende del
+ * espacio que tiene, no del aparato: al lado de una columna también se acomoda.
+ */
+.wrap {
+  container-type: inline-size;
+  min-width: 0;
+}
+.table {
+  display: block;
+  width: 100%;
+}
+.table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.table tbody {
+  display: grid;
+  gap: var(--s-2);
+}
+.table tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px var(--s-4);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+.table tr.picked {
+  border-color: var(--red-line);
+}
+.table td {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+.table td::before {
+  content: attr(data-title);
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-faint);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+.table td.main,
+.table td.full {
+  grid-column: 1 / -1;
+}
+.table td.main::before,
+.table td.bare::before,
+.table td.pick::before,
+.table td.actions::before {
+  content: none;
+}
+.table td.empty {
+  display: none;
+}
+.main a {
+  color: inherit;
+}
+.table td.pick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.table tr:has(td.pick) td.main {
+  padding-right: 44px;
+}
+.table td.actions {
+  grid-column: 1 / -1;
+}
+.table td.menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.table tr:has(td.menu) td.main {
+  padding-right: 44px;
+}
+.table tr:has(td.menu) td.pick {
+  right: 50px;
+}
+.table tr:has(td.menu):has(td.pick) td.main {
+  padding-right: 88px;
+}
+.clickable {
+  cursor: pointer;
+}
+.box {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  cursor: pointer;
+}
+/* En una tableta, o junto al menú, los datos de la tarjeta caben en un solo renglón. */
+@container (min-width: 540px) {
+  .table tr {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+  .table td.full {
+    grid-column: span 2;
+  }
+  /* Los botones de la esquina tienen su lugar: ningún dato queda debajo de ellos. */
+  .table tr:has(td.menu),
+  .table tr:has(td.pick) {
+    padding-right: 56px;
+  }
+  .table tr:has(td.menu):has(td.pick) {
+    padding-right: 100px;
+  }
+  .table tr:has(td.menu) td.main,
+  .table tr:has(td.pick) td.main,
+  .table tr:has(td.menu):has(td.pick) td.main {
+    padding-right: 0;
+  }
+}
+@container (min-width: 760px) {
+  .frame {
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--card);
+    overflow-x: auto;
+  }
+  .table {
+    display: table;
+  }
+  .table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .table tbody {
+    display: table-row-group;
+  }
+  .table tr {
+    display: table-row;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .table th,
+  .table td,
+  .table td.empty {
+    display: table-cell;
+    padding: 12px;
+    vertical-align: middle;
+  }
+  .table th {
+    padding-block: 10px;
+    border-bottom: 1px solid var(--line-strong);
+    color: var(--text-soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 20px;
+  }
+  .table th:last-child,
+  .table td:last-child {
+    padding-right: 20px;
+  }
+  .table tbody tr + tr td {
+    border-top: 1px solid var(--line);
+  }
+  .table td::before {
+    content: none;
+  }
+  .table .right {
+    text-align: right;
+  }
+  .table td.pick,
+  .table td.menu,
+  .table td.actions {
+    position: static;
+    width: 1%;
+  }
+  .table th.pick,
+  .table td.pick {
+    padding: 4px 0 4px 8px !important;
+  }
+  .table td.menu,
+  .table td.actions {
+    padding-block: 6px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  /* Los botones traen su propia forma de partir el texto, que le gana a la del renglón. */
+  .table td.actions :is(a, button) {
+    text-wrap: nowrap;
+  }
+  .table tr:has(td.pick) td.main,
+  .table tr:has(td.menu) td.main,
+  .table tr:has(td.menu):has(td.pick) td.main {
+    padding-right: 12px;
+  }
+  .table td.main {
+    min-width: 200px;
+  }
+  .table tr.picked {
+    background: var(--red-wash);
+  }
+}
+@media (hover: hover) {
+  .table tbody tr.clickable:not(.picked):hover {
+    background-color: var(--card-hover);
+  }
+  .table tbody tr.clickable:hover .main strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+.pager > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.bulk {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: 10px 12px 10px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.bulk > strong {
+  flex: 1 1 auto;
+  color: var(--text-strong);
+}
+
+.filters {
+  display: grid;
+  gap: var(--s-3);
+}
+.filters > button {
+  justify-self: start;
+}
+.filterRow {
+  display: flex;
+  gap: var(--s-2);
+}
+.filterRow > :first-child {
+  flex: 1;
+}
+.inline {
+  display: none;
+}
+@media (min-width: 900px) {
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filterRow {
+    flex: 1 1 280px;
+    max-width: 420px;
+  }
+  /* Sin buscador, el renglón se queda vacío y empujaría los filtros. */
+  .toggle,
+  .alone {
+    display: none;
+  }
+  .inline {
+    display: contents;
+  }
+  .inline > * {
+    flex: 1 1 190px;
+    max-width: 240px;
+  }
+}
+.sheet {
+  display: grid;
+  gap: var(--s-4);
+}
+/* En la ventana sí caben los nombres que en la barra van ocultos. */
+.sheet :global(label.sr-only) {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip-path: none;
+  white-space: normal;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}

@@ -1,0 +1,46 @@
+/* El anuncio, con los renglones como los escribió su autor. */
+.text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.text a {
+  color: var(--red-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sheet {
+  display: grid;
+  gap: var(--s-2);
+}
+.sheet > h3 {
+  font-size: var(--size-lg);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Para quién es, con su icono. */
+.scope {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.scope > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  color: var(--text-soft);
+}
+
+/* El menú de la ventana ocupa solo lo suyo, a la izquierda de los botones. */
+span.more {
+  flex: none;
+  margin-right: auto;
+}
+
+/* A quién va la copia: un correo largo se parte, no empuja al renglón. */
+.copy {
+  color: var(--text-strong);
+  font-size: var(--size-sm);
+  overflow-wrap: anywhere;
+}

@@ -29,3 +29,6 @@ e2e/.auth
 
 # QA scratch (screenshots, dev-server logs) — no versionar
 tmp-qa
+
+# Instalación en la oficina
+oficina/respaldos

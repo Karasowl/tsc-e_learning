@@ -1,5 +1,9 @@
 # Rediseño de Flujos — TSC Capacita LMS
 
+> **Decisiones de la primera versión.** El aspecto aprobado y lo que decidió Ismael en las secciones 8
+> a 11 siguen valiendo. Las pantallas, las rutas y las reglas de hoy están en
+> [PRODUCTO.md](./PRODUCTO.md), y donde las dos hablan de lo mismo manda aquella.
+
 > Roadmap unificado del rediseño "Centro de Operaciones" (dark-first).
 > Fuente: auditoría por pista (estudiante, instructor, admin, fundaciones) — intención de diseño, brechas clasificadas y plan por pista.
 > Diseño canónico vivo: Claude Design `projectId 019e274e-a7f3-722f-b2e9-10af532ee3ad` (resolver placeholders con DesignSync `get_file`).
@@ -74,7 +78,7 @@ Salida medible: usuario nuevo aterriza en oscuro; `STUDENT` ve cáscara móvil; 
 **Objetivo:** el guardia entra a su app móvil oscura, ve su rango/XP reales y completa un curso de principio a fin con recompensas trazadas en BD.
 Backend (server-side, idempotente, sobre eventos reales):
 - Ledger de XP reutilizando/extendiendo `AchievementEvent` (idempotencia por `LESSON:<id>` / `CERT:<id>`); preserva puntos GamiPress migrados.
-- Rangos derivados (`rankInfo(xp)`) con umbrales Aspirante 0 / Guardia 400 / Guardia 1ª 1000 / Supervisor 1500 / Jefe de Turno 2400 / Comandante 3600.
+- Rangos derivados (`rankInfo(xp)`) con umbrales Hierro 0 / Bronce 400 / Plata 1000 / Oro 1500 / Platino 2400 / Diamante 3600.
 - `GET /me/progress` (xp, rango, pct, toNext, conteos reales) y `GET /me/badges`.
 - Otorgar XP en hooks reales: `+10` en `POST /lessons/:id/complete` (primera vez), `+240` en `POST /certificates/issue`; devolver `{xpDelta, xpTotal, ascended, rankName}`. Unificar recompensa a **+240** (resolver inconsistencia +150 del proto).
 - Insignias reusando `Achievement`/`AchievementStep` (trigger `COURSE_COMPLETED`) + `AchievementAward` al completar curso.

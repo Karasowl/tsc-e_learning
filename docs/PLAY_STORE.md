@@ -1,34 +1,33 @@
 # Empaquetado a Google Play — TSC Capacita
 
-Esta guía explica cómo llevar la app web del LMS (TSC Capacita) a la Play Store.
+Esta guía explica cómo llevar la app a la Play Store.
 La app ya es una PWA instalable: el manifest, el service worker y los iconos de
 marca viven en el repo y se sirven solos en cuanto el sitio esté desplegado en
 HTTPS. Lo que falta para publicar en la tienda depende de credenciales y cuentas
 de Ismael (Play Console, clave de firma, dominio), no de código.
 
-La experiencia que va a la tienda es la cáscara móvil del guardia (retrato,
-dark-first).
+Va a la tienda la app completa, con los cuatro roles. Quien la abre ve la suya.
 
 ## Qué ya está listo en el repo (automático)
 
 Todo esto se generó en la rama y no requiere ninguna acción manual mas allá de
 desplegar el sitio:
 
-- `apps/web/src/app/manifest.ts`: Web App Manifest servido en
-  `/manifest.webmanifest` (name "TSC Capacita", short_name "Capacita",
-  `display: standalone`, `orientation: portrait`, `theme_color: #121E23`,
-  `background_color: #090F12`, `lang: es`, categoría educación).
-- `apps/web/public/sw.js`: service worker mínimo y no destructivo (network-first
-  para navegación con cáscara offline, no cachea el API ni toca la auth). Se
-  registra solo en producción desde `apps/web/src/app/pwa-register.tsx`.
-- `apps/web/public/offline.html`: cáscara offline de marca (ink + escudo).
+- `apps/web/src/app/manifest.ts`: el manifiesto, servido en
+  `/manifest.webmanifest` (nombre "TSC Capacita", nombre corto "Capacita",
+  `display: standalone`, `theme_color: #0d161a`, `background_color: #121e23`,
+  `lang: es-MX`). No fija la orientación: en tableta también se usa acostada.
+- `apps/web/src/pwa/worker.js`, servido en `/sw.js` por
+  `apps/web/src/app/sw.js/route.ts`: guarda la app para abrirla sin señal,
+  recibe los avisos y no guarda nada de la API ni de la sesión. Se registra solo
+  en producción desde `apps/web/src/lib/worker.ts`.
+- `apps/web/public/offline.html`: lo que sale si la app nunca se ha guardado y no
+  hay señal.
 - `apps/web/public/icons/`: iconos PNG reales de marca (escudo TSC sobre ink):
   - `icon-192.png`, `icon-512.png` (purpose any)
   - `maskable-192.png`, `maskable-512.png` (purpose maskable, con zona segura)
   - `apple-touch-icon.png` (180)
   - `favicon-32.png`, `favicon-48.png`
-- `apps/web/public/favicon.png` (64) y `favicon.ico` (16/32/48): favicon
-  autocontenido (escudo claro sobre ink) que se ve en cualquier pestaña.
 
 Con esto, en cuanto el sitio viva en un origen HTTPS, Chrome en Android ya lo
 ofrece como "Instalar app" y cumple el criterio de instalabilidad (manifest
@@ -75,9 +74,11 @@ En el init, valores sugeridos para mantener consistencia de marca:
 - Application ID (package): `mx.com.tscseguridadprivada.capacita`
 - Nombre de la app: `TSC Capacita`
 - Nombre corto: `Capacita`
-- Color de la barra de estado y splash: `#121E23`
-- Color de fondo del splash: `#090F12`
-- Orientación: `portrait`
+- Color de la barra de estado: `#0d161a`
+- Color de fondo del splash: `#121e23`
+- Orientación: `any`
+- Avisos: encender la delegación de notificaciones, para que salgan a nombre de
+  la app y no de Chrome
 
 Construir el paquete firmado:
 
@@ -152,8 +153,8 @@ Publica el que aparece en Play Console y espera unos minutos a que se propague.
 Capacitor envuelve la web en un WebView nativo y da acceso a plugins nativos.
 Conviene solo si en algún momento se necesita algo que la TWA no da bien:
 
-- Notificaciones push nativas (FCM), cámara, biométricos, lectura de archivos,
-  ejecución en segundo plano u otras APIs nativas.
+- Biométricos, ejecución en segundo plano u otras funciones propias del
+  teléfono. Los avisos, la cámara y los archivos ya funcionan sin esto.
 - Control fino del contenedor nativo (splash, permisos, deep links propios).
 
 Para el caso actual (un LMS que ya funciona como PWA) la TWA es mejor: menos

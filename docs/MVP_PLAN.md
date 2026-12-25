@@ -1,5 +1,8 @@
 # MVP Plan — Authoring + full LMS experience
 
+> **Histórico.** Cuenta cómo se llegó hasta aquí y ya no describe la plataforma. Lo vigente está en
+> [PRODUCTO.md](./PRODUCTO.md) y [API_RUNTIME.md](./API_RUNTIME.md).
+
 Goal: reach the feature parity the Tutor LMS plugin gave (minus commented-out
 code). The current app only consumes imported data; it has **no authoring**.
 

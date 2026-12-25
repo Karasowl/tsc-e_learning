@@ -1,0 +1,50 @@
+/* La calificación primero en el teléfono, y al lado en la computadora. */
+.sheet {
+  display: grid;
+  gap: var(--s-6);
+}
+.sheet > * {
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+  .side {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-6));
+    grid-column: 2;
+  }
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/* El mínimo va al lado, para comparar sin buscar. */
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+}
+.score strong {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 18vw, 4.75rem);
+  font-weight: 700;
+  line-height: 0.95;
+}
+.score span {
+  color: var(--text-soft);
+}
+.score b {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.answers > * + * {
+  border-top: 1px solid var(--line);
+}

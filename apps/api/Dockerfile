@@ -25,6 +25,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages/db/dist ./packages/db/dist
 COPY --from=build /app/packages/db/node_modules ./packages/db/node_modules
 COPY --from=build /app/packages/db/package.json ./packages/db/package.json
+# Con esto la propia imagen pone la base al día: npm run --prefix /app/packages/db prisma:push
+COPY --from=build /app/packages/db/prisma ./packages/db/prisma
 COPY --from=build /app/packages/wp-compat/dist ./packages/wp-compat/dist
 COPY --from=build /app/packages/wp-compat/node_modules ./packages/wp-compat/node_modules
 COPY --from=build /app/packages/wp-compat/package.json ./packages/wp-compat/package.json

@@ -1,0 +1,285 @@
+/* Lo que sigue: lo más grande de la pantalla. Según su propio ancho, la portada va arriba o a un lado. */
+.next {
+  container-type: inline-size;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xl);
+  background: var(--card);
+  overflow: hidden;
+}
+.nextInside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/*
+ * La portada cede su lugar: el botón se tiene que ver sin deslizar, también en un teléfono chico o
+ * con la letra más grande. Con menos de 110 px ya no se entiende el dibujo, y entonces mide cero.
+ */
+.nextCover {
+  --room: calc(100svh - 35.75rem);
+  aspect-ratio: auto;
+  height: clamp(0px, calc((var(--room) - 110px) * 999), min(var(--room), 200px));
+}
+.nextText {
+  display: grid;
+  align-content: center;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-5);
+}
+.next h2 {
+  font-size: var(--size-2xl);
+}
+.next p {
+  color: var(--text);
+}
+/* Los nombres de botón largos caben en un renglón en casi todos los teléfonos. */
+.nextText > :is(a, button) {
+  margin-top: var(--s-1);
+  padding-inline: var(--s-4);
+}
+@container (min-width: 600px) {
+  .withCover {
+    grid-template-columns: minmax(0, 1fr) 38%;
+  }
+  .nextCover {
+    display: grid;
+    order: 1;
+    height: 100%;
+    min-height: 260px;
+  }
+  /* Angosta y alta, corta la imagen: en las portadas de TSC lo importante va hacia la derecha. */
+  .nextCover img {
+    object-position: 80% 50%;
+  }
+  .nextText {
+    padding: var(--s-6);
+  }
+}
+.eyebrow,
+.next .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 600;
+}
+.eyebrow svg {
+  width: 16px;
+  height: 16px;
+}
+.next .urgent {
+  color: var(--warn-text);
+}
+.steps {
+  display: grid;
+  gap: var(--s-2);
+}
+.next small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+/* Dos bloques juntos si caben. Uno solo usa todo el ancho. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--s-6);
+  min-width: 0;
+}
+.pair:empty,
+.coming:empty {
+  display: none;
+}
+/* Lo que viene. En tableta, los anuncios van de un lado y lo demás enfrente, sin dejar huecos. */
+.coming {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+@media (min-width: 768px) {
+  .coming {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .newsBlock {
+    grid-area: 1 / 2 / span 2;
+  }
+  .coming > :only-child {
+    grid-area: 1 / 1 / auto / -1;
+  }
+}
+
+.progress {
+  display: grid;
+  gap: var(--s-2);
+}
+.progress > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+}
+.progress h2 {
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--size);
+  font-weight: 600;
+}
+.figure {
+  margin-bottom: var(--s-1);
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: var(--size-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.overdue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  margin-bottom: calc(var(--s-3) * -1);
+  color: var(--bad-text);
+  font-weight: 600;
+}
+.overdue svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rank {
+  display: grid;
+  gap: var(--s-2);
+}
+.rank h2 {
+  font-size: var(--size-2xl);
+  text-transform: uppercase;
+}
+.points {
+  color: var(--text-soft);
+}
+.points strong {
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: var(--size-3xl);
+  font-weight: 600;
+  line-height: 1;
+}
+.streak {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+.streak svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--red-text);
+}
+.streak strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.streak small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+.news li {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-4) var(--s-5);
+}
+.news li + li {
+  border-top: 1px solid var(--line);
+}
+.news h3 {
+  font-family: var(--font-body);
+  font-size: var(--size);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.news small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.news p {
+  margin-top: var(--s-1);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.news button {
+  justify-self: start;
+  min-height: var(--tap);
+  margin-bottom: calc(var(--s-3) * -1);
+  color: var(--red-text);
+  font-weight: 600;
+}
+
+/* Todo al día. */
+.done {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  text-align: center;
+}
+.done > svg {
+  width: 48px;
+  height: 48px;
+  color: var(--ok-text);
+}
+.done h2 {
+  font-size: var(--size-2xl);
+}
+.done p {
+  margin-bottom: var(--s-3);
+  color: var(--text);
+}
+.grow {
+  display: grid;
+  gap: var(--s-5);
+}
+.grow > div:first-child {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+.grow > div:first-child > div {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.grow h2 + p {
+  color: var(--text-soft);
+}
+
+.welcome {
+  display: grid;
+  gap: var(--s-4);
+}
+.welcome h2 {
+  font-size: var(--size-2xl);
+}
+.welcome ol {
+  display: grid;
+  gap: var(--s-5);
+  margin-block: var(--s-2);
+}
+.welcome li {
+  display: flex;
+  gap: var(--s-4);
+}
+.welcome h3 + p {
+  margin-top: 2px;
+  color: var(--text-soft);
+}

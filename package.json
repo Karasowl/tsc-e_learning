@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
+    "preparar": "pnpm prisma:generate && pnpm --filter \"./packages/*\" run build && pnpm prisma:push && pnpm db:seed",
     "dev": "pnpm -r --parallel dev",
     "dev:api": "pnpm --filter @tsc-capacita/api dev",
     "dev:web": "pnpm --filter @tsc-capacita/web dev",
@@ -15,12 +16,13 @@
     "prisma:generate": "pnpm --filter @tsc-capacita/db prisma:generate",
     "prisma:migrate": "pnpm --filter @tsc-capacita/db prisma:migrate",
     "prisma:push": "pnpm --filter @tsc-capacita/db prisma:push",
-    "db:seed": "pnpm --filter @tsc-capacita/db run db:seed",
+    "db:seed": "pnpm --filter @tsc-capacita/api run db:seed",
     "wp:audit": "pnpm --filter @tsc-capacita/wp-audit run dump",
     "wp:export-users": "pnpm --filter @tsc-capacita/wp-audit run export-users",
     "wp:export-catalog": "pnpm --filter @tsc-capacita/wp-audit run export-catalog",
     "wp:import": "pnpm --filter @tsc-capacita/wp-import run import",
-    "hostinger:discover": "pnpm --filter @tsc-capacita/hostinger-tools run discover"
+    "hostinger:discover": "pnpm --filter @tsc-capacita/hostinger-tools run discover",
+    "contract": "node -e \"require('node:fs').copyFileSync('apps/api/src/contract.ts','apps/web/src/lib/contract.ts')\""
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",

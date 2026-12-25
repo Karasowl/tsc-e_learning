@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1180" width="1200" height="1180">
+  <title>Cómo se usa el extintor en cuatro pasos: jala el seguro, apunta a la base, aprieta la manija y barre de lado a lado</title>
+  <style>@import "letra.css"</style>
+  <rect width="1200" height="1180" fill="#f4f2ec"/>
+
+  <defs>
+    <clipPath id="cuadro"><rect width="560" height="440" rx="20"/></clipPath>
+    <marker id="punta" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="2.9" markerHeight="2.9" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#121e23"/>
+    </marker>
+
+    <!-- cabeza del extintor vista de lado, sin seguro y sin palanca de arriba -->
+    <g id="cabeza">
+      <path d="M636 262H706C780 262 806 306 806 372V640" fill="none" stroke-width="46"/>
+      <path d="M636 262H706C780 262 806 306 806 372V640" fill="none" stroke="#3a525d" stroke-width="32"/>
+      <path d="M456 470C456 396 506 352 556 338H644C694 352 744 396 744 470V800H456Z" fill="#a82431"/>
+      <path d="M676 350C716 372 744 412 744 470V800H694V470C694 420 690 380 676 350Z" fill="#8a232e" stroke="none"/>
+      <path d="M482 470C484 424 504 396 536 378" fill="none" stroke="#f4f2ec" stroke-width="12" opacity="0.32"/>
+      <path d="M456 470C456 396 506 352 556 338H644C694 352 744 396 744 470V800H456Z" fill="none"/>
+      <path d="M604 214H372C350 214 338 226 338 244" fill="none" stroke-width="38"/>
+      <path d="M604 214H372C350 214 338 226 338 244" fill="none" stroke="#3a525d" stroke-width="24"/>
+      <path d="M548 308H652V342H548Z" fill="#849296"/>
+      <path d="M560 206H640V312H560Z" fill="#c6cac8"/>
+      <path d="M636 240H668V284H636Z" fill="#849296"/>
+    </g>
+    <g id="medidor">
+      <path d="M572 214V168Q572 150 590 150H622Q640 150 640 168V214Z" fill="#aab2b3"/>
+      <circle cx="600" cy="274" r="54" fill="#121e23"/>
+      <circle cx="600" cy="274" r="42" fill="#f4f2ec" stroke="none"/>
+      <path d="M600 274L562.9 254.3A42 42 0 0 1 585.6 234.5ZM600 274L614.4 234.5A42 42 0 0 1 637.1 254.3Z" fill="#a82431" stroke="none"/>
+      <path d="M600 274L585.6 234.5A42 42 0 0 1 614.4 234.5Z" fill="#2f8f5e" stroke="none"/>
+      <path d="M600 284V242" stroke-width="8"/>
+    </g>
+  </defs>
+
+  <!-- 1. Jala el seguro -->
+  <g transform="translate(28 28)">
+    <g clip-path="url(#cuadro)" stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="560" height="440" fill="#dfe0dc" stroke="none"/>
+      <g transform="translate(236 226) scale(0.79) translate(-600 -196)" stroke-width="7">
+        <use href="#cabeza"/>
+        <path d="M612 176L388 104C370 98 356 100 344 108" fill="none" stroke-width="38"/>
+        <path d="M612 176L388 104C370 98 356 100 344 108" fill="none" stroke="#21343d" stroke-width="24"/>
+        <use href="#medidor"/>
+        <circle cx="616" cy="190" r="10" fill="#121e23" stroke="none"/>
+      </g>
+      <!-- el seguro ya va saliendo -->
+      <path d="M292 221H372" stroke-width="16"/>
+      <path d="M292 221H372" stroke="#f4f2ec" stroke-width="5"/>
+      <circle cx="402" cy="221" r="31" fill="none" stroke-width="18"/>
+      <circle cx="402" cy="221" r="31" fill="none" stroke="#c6cac8" stroke-width="7"/>
+      <!-- mano -->
+      <path d="M536 170H580V306H536Z" fill="#21343d"/>
+      <path d="M470 186C484 168 520 166 542 178V296C520 310 482 312 466 296Z" fill="#c6cac8"/>
+      <path d="M482 274H504A12 12 0 0 1 504 298H482A12 12 0 0 1 482 274ZM474 252H506A12 12 0 0 1 506 276H474A12 12 0 0 1 474 252ZM470 229H506A12 12 0 0 1 506 253H470A12 12 0 0 1 470 229Z" fill="#c6cac8"/>
+      <path d="M498 207H440C416 207 414 237 434 239" fill="none" stroke-width="36"/>
+      <path d="M498 207H440C416 207 414 237 434 239" fill="none" stroke="#c6cac8" stroke-width="24"/>
+      <path d="M528 190C512 178 494 178 480 186" fill="none" stroke-width="32"/>
+      <path d="M528 190C512 178 494 178 480 186" fill="none" stroke="#c6cac8" stroke-width="20"/>
+    </g>
+    <path d="M322 112H462" stroke="#121e23" stroke-width="18" marker-end="url(#punta)"/>
+  </g>
+
+  <!-- 3. Aprieta la manija -->
+  <g transform="translate(28 612)">
+    <g clip-path="url(#cuadro)" stroke="#121e23" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="560" height="440" fill="#dfe0dc" stroke="none"/>
+      <g transform="translate(330 226) scale(0.92) translate(-600 -196)" stroke-width="6.5">
+        <use href="#cabeza"/>
+        <path d="M612 178L392 158C372 156 360 158 346 166" fill="none" stroke-width="38"/>
+        <path d="M612 178L392 158C372 156 360 158 346 166" fill="none" stroke="#21343d" stroke-width="24"/>
+        <use href="#medidor"/>
+      </g>
+      <!-- mano -->
+      <path d="M176 128L96 -30L190 -60L262 104Z" fill="#21343d"/>
+      <path d="M148 196C142 150 160 124 196 116L240 108C270 112 288 140 286 196Z" fill="#c6cac8"/>
+      <path d="M144 186a18 18 0 0 1 36 0V262a18 18 0 0 1 -36 0ZM180 186a18 18 0 0 1 36 0V268a18 18 0 0 1 -36 0ZM216 186a18 18 0 0 1 36 0V266a18 18 0 0 1 -36 0ZM252 186a18 18 0 0 1 36 0V256a18 18 0 0 1 -36 0Z" fill="#c6cac8"/>
+    </g>
+    <path d="M88 66V122" stroke="#121e23" stroke-width="18" marker-end="url(#punta)"/>
+    <path d="M88 394V338" stroke="#121e23" stroke-width="18" marker-end="url(#punta)"/>
+  </g>
+
+  <!-- 2. Apunta a la base -->
+  <g transform="translate(612 28)">
+    <g clip-path="url(#cuadro)" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="560" height="440" fill="#dfe0dc"/>
+      <rect y="396" width="560" height="44" fill="#aab2b3"/>
+      <!-- fuego -->
+      <g stroke="#121e23" stroke-width="6">
+        <path d="M398 396C374 344 396 300 418 266C420 288 428 302 442 310C438 252 462 208 488 170C500 224 548 262 544 326C543 354 538 380 530 396Z" fill="#a82431"/>
+        <path d="M430 396C418 364 432 338 448 318C452 334 458 342 468 346C468 314 480 290 492 272C500 306 522 330 518 362C516 376 512 388 508 396Z" fill="#f4f2ec" stroke="none"/>
+        <path d="M414 350H516V398H414Z" fill="#849296"/>
+        <path d="M414 350L516 398M516 350L414 398" stroke-width="5"/>
+      </g>
+      <!-- guardia -->
+      <g fill="none">
+        <path d="M122 250L158 318L155 374" stroke="#182830" stroke-width="42"/>
+        <path d="M112 250L104 320L82 374" stroke="#21343d" stroke-width="46"/>
+        <path d="M134 380H176L196 392V402H134ZM56 380H102L120 392V402H56Z" fill="#121e23"/>
+        <!-- brazo de atrás con el extintor -->
+        <path d="M138 164L166 212L188 240" stroke="#182830" stroke-width="28"/>
+        <g stroke="#121e23" stroke-width="5">
+          <path d="M220 262C254 262 266 248 264 226" stroke-width="15"/>
+          <path d="M220 262C254 262 266 248 264 226" stroke="#5f727a" stroke-width="6"/>
+          <rect x="188" y="274" width="48" height="94" rx="15" fill="#a82431"/>
+          <rect x="198" y="302" width="28" height="32" rx="4" fill="#f4f2ec" stroke-width="4"/>
+          <rect x="203" y="256" width="18" height="20" fill="#849296"/>
+          <path d="M212 257H172" stroke-width="12"/>
+          <rect x="174" y="240" width="32" height="27" rx="11" fill="#c6cac8"/>
+        </g>
+        <!-- tronco y cabeza -->
+        <path d="M88 258C82 214 88 170 104 150C116 138 144 138 152 150C162 170 160 214 154 258Z" fill="#21343d"/>
+        <path d="M86 248H156" stroke="#121e23" stroke-width="12" stroke-linecap="butt"/>
+        <path d="M130 146L136 124" stroke="#849296" stroke-width="24" stroke-linecap="butt"/>
+        <path d="M120 96H166V112C166 128 156 138 144 138C130 138 120 126 120 112Z" fill="#c6cac8" stroke="#121e23" stroke-width="5"/>
+        <path d="M114 102C110 74 126 62 144 62C162 62 172 76 170 92L194 98C198 102 194 108 188 107L166 104C150 100 132 100 114 102Z" fill="#121e23"/>
+        <!-- brazo de enfrente con la boquilla -->
+        <path d="M264 208L302 244L286 260L248 224Z" fill="#21343d" stroke="#121e23" stroke-width="5"/>
+        <path d="M118 170L148 220L234 214" stroke="#121e23" stroke-width="36"/>
+        <path d="M118 170L148 220L234 214" stroke="#3a525d" stroke-width="26"/>
+        <rect x="232" y="199" width="34" height="30" rx="13" fill="#c6cac8" stroke="#121e23" stroke-width="5"/>
+      </g>
+    </g>
+    <path d="M308 268L380 344" stroke="#121e23" stroke-width="12" stroke-dasharray="16 12"/>
+    <path d="M378 342L386 350" stroke="#121e23" stroke-width="18" marker-end="url(#punta)"/>
+  </g>
+
+  <!-- 4. Barre de lado a lado -->
+  <g transform="translate(612 612)">
+    <g clip-path="url(#cuadro)" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="560" height="440" fill="#dfe0dc"/>
+      <rect y="206" width="560" height="234" fill="#c6cac8"/>
+      <!-- fuego -->
+      <g stroke="#121e23" stroke-width="6">
+        <path d="M232 232C210 186 226 150 246 120C250 142 256 152 268 158C266 104 290 66 314 34C322 82 346 104 356 134C364 118 368 104 368 86C396 112 404 140 404 160C418 150 426 136 430 116C462 150 476 196 460 232Z" transform="translate(40 0)" fill="#a82431"/>
+      </g>
+      <!-- polvo -->
+      <path d="M354 344L250 238H316Z" fill="#f4f2ec" opacity="0.45"/>
+      <path d="M370 344L450 238H516Z" fill="#f4f2ec" opacity="0.45"/>
+      <path d="M296 240a24 24 0 0 1 34 -24a29 29 0 0 1 50 -12a29 29 0 0 1 50 10a24 24 0 0 1 40 24a19 19 0 0 1 -28 14H316a19 19 0 0 1 -20 -12Z" fill="#f4f2ec" stroke="#121e23" stroke-width="5"/>
+      <path d="M352 346L316 234H446L374 346Z" fill="#f4f2ec"/>
+      <!-- guardia de espaldas -->
+      <path d="M262 450C292 446 306 430 326 404" fill="none" stroke="#121e23" stroke-width="24"/>
+      <path d="M262 450C292 446 306 430 326 404" fill="none" stroke="#5f727a" stroke-width="12"/>
+      <path d="M330 398L350 342H376L354 408Z" fill="#21343d" stroke="#121e23" stroke-width="5"/>
+      <path d="M98 286H154V330L126 340L98 330Z" fill="#c6cac8" stroke="#121e23" stroke-width="5"/>
+      <path d="M18 450C18 380 34 350 84 334L126 322L168 334C218 350 234 380 234 450Z" fill="#21343d"/>
+      <path d="M80 262a9 15 0 1 1 18 0a9 15 0 1 1 -18 0M154 262a9 15 0 1 1 18 0a9 15 0 1 1 -18 0" fill="#c6cac8" stroke="#121e23" stroke-width="5"/>
+      <path d="M88 236H164V264C164 282 158 292 150 298L138 290L126 300L114 290L102 298C94 292 88 282 88 264Z" fill="#3a525d" stroke="#121e23" stroke-width="5"/>
+      <path d="M82 254C76 204 98 184 126 184C154 184 176 204 170 254Z" fill="#121e23"/>
+      <path d="M102 246A24 21 0 0 1 150 246Z" fill="#3a525d"/>
+      <text class="titulo centro" x="108" y="402" font-size="36" letter-spacing="0.5" fill="#c6cac8">SEGURIDAD</text>
+      <path d="M212 368L250 434L318 402" fill="none" stroke="#121e23" stroke-width="54"/>
+      <path d="M212 368L250 434L318 402" fill="none" stroke="#3a525d" stroke-width="43"/>
+      <path d="M312 392C320 374 352 372 360 388C366 402 354 422 336 424C318 424 304 410 312 392Z" fill="#c6cac8" stroke="#121e23" stroke-width="5"/>
+      <path d="M326 384L332 402M340 382L346 398" stroke="#121e23" stroke-width="4"/>
+    </g>
+    <path d="M274 290Q382 316 490 290" fill="none" stroke="#121e23" stroke-width="18" marker-start="url(#punta)" marker-end="url(#punta)"/>
+  </g>
+
+  <!-- letreros -->
+  <g fill="#121e23">
+    <circle cx="66" cy="522" r="36"/><circle cx="650" cy="522" r="36"/><circle cx="66" cy="1106" r="36"/><circle cx="650" cy="1106" r="36"/>
+  </g>
+  <g class="titulo centro" fill="#f4f2ec" font-size="52">
+    <text x="66" y="540">1</text><text x="650" y="540">2</text><text x="66" y="1124">3</text><text x="650" y="1124">4</text>
+  </g>
+  <g class="titulo" fill="#121e23" font-size="56">
+    <text x="120" y="541">Jala el seguro</text><text x="704" y="541">Apunta a la base</text>
+    <text x="120" y="1125">Aprieta la manija</text><text x="704" y="1125">Barre de lado a lado</text>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+# La puerta de entrada: recibe a los teléfonos y reparte entre la web y la API.
+# Con puertos abiertos, Caddy saca y renueva solo los certificados. Con túnel, de eso se encarga
+# Cloudflare y aquí llega sin cifrar por la red interna.
+{
+	servers {
+		trusted_proxies static {$CONFIAR_EN:127.0.0.1/32}
+	}
+}
+
+{$ESQUEMA:https://}{$WEB_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$ESQUEMA:https://}{$API_DOMAIN} {
+	reverse_proxy api:4000
+}

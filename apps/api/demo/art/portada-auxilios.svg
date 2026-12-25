@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Botiquín de primeros auxilios</title>
+  <!-- La cruz va clara sobre acero y nunca roja sobre blanco: ese es el emblema protegido de la Cruz Roja. -->
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+  <path d="M0 614H1280V720H0Z" fill="#21343d"/>
+  <path d="M0 614H1280V622H0Z" fill="#3a525d"/>
+
+  <!-- asa -->
+  <path d="M752 206V170Q752 136 786 136H934Q968 136 968 170V206" fill="none" stroke="#849296" stroke-width="34"/>
+  <rect x="722" y="190" width="60" height="30" rx="6" fill="#5f727a"/>
+  <rect x="938" y="190" width="60" height="30" rx="6" fill="#5f727a"/>
+
+  <!-- maletín -->
+  <path d="M576 640Q576 648 584 648H1136Q1144 648 1144 640V600H576Z" fill="#121e23"/>
+  <rect x="560" y="210" width="600" height="420" rx="32" fill="#f4f2ec"/>
+  <path d="M560 560H1160V598A32 32 0 0 1 1128 630H592A32 32 0 0 1 560 598Z" fill="#d8dad7"/>
+  <path d="M560 310H1160V322H560Z" fill="#aab2b3"/>
+
+  <!-- broches -->
+  <g>
+    <rect x="636" y="282" width="76" height="68" rx="10" fill="#a82431"/>
+    <rect x="636" y="324" width="76" height="26" rx="10" fill="#8a232e"/>
+    <rect x="1008" y="282" width="76" height="68" rx="10" fill="#a82431"/>
+    <rect x="1008" y="324" width="76" height="26" rx="10" fill="#8a232e"/>
+  </g>
+
+  <!-- cruz -->
+  <circle cx="860" cy="436" r="136" fill="#21343d"/>
+  <path d="M828 352H892V404H944V468H892V520H828V468H776V404H828Z" fill="#f4f2ec"/>
+</svg>

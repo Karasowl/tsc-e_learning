@@ -1,5 +1,8 @@
 # Operaciones — TSC Capacita (runbook vivo)
 
+> **Para publicar una versión se sigue [PUBLICAR.md](./PUBLICAR.md).** Lo de aquí describe la versión que
+> está en uso desde junio de 2026.
+
 > Cómo funciona **de verdad** la plataforma en producción y cómo operarla. Documento vivo:
 > si cambias algo en prod, actualízalo aquí. Complementa a [ARCHITECTURE.md](./ARCHITECTURE.md),
 > [DEPLOYMENT.md](./DEPLOYMENT.md) y [VPS_RUNBOOK.md](./VPS_RUNBOOK.md).

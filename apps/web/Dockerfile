@@ -9,6 +9,10 @@ RUN pnpm install --frozen-lockfile=false
 
 FROM deps AS build
 COPY . .
+# La dirección de la API queda escrita en la app al compilar: cambiarla después no sirve.
+ARG NEXT_PUBLIC_API_URL
+RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "Falta la dirección pública de la API: --build-arg NEXT_PUBLIC_API_URL=https://..."; exit 1; }
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN pnpm --filter @tsc-capacita/web build
 
 FROM base AS runner

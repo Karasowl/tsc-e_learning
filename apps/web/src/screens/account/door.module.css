@@ -1,0 +1,57 @@
+.door {
+  display: grid;
+  gap: var(--s-4);
+  max-width: var(--width);
+}
+/* El regreso mide lo suyo, no todo el renglón. */
+.door > a:first-child {
+  justify-self: start;
+}
+.head {
+  display: grid;
+  gap: var(--s-2);
+}
+.head h1:focus {
+  outline: none;
+}
+.head p {
+  color: var(--text-soft);
+  font-size: var(--size-lg);
+  line-height: 1.45;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--s-1);
+  border-radius: 50%;
+  background: var(--mute-wash);
+  color: var(--text-soft);
+}
+.mark svg {
+  width: 28px;
+  height: 28px;
+}
+.ok {
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.warn {
+  background: var(--warn-wash);
+  color: var(--warn-text);
+}
+.bad {
+  background: var(--bad-wash);
+  color: var(--bad-text);
+}
+
+@media (min-width: 640px) {
+  .door {
+    gap: var(--s-5);
+    padding: var(--s-8);
+    border: 1px solid var(--line);
+    border-radius: var(--r-xl);
+    background: var(--card);
+  }
+}

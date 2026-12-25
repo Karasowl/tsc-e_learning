@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Un elemento de seguridad platica con una visitante</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+
+  <!-- lo que dice cada quien -->
+  <path d="M520 104Q520 84 540 84H748Q768 84 768 104V196Q768 216 748 216H678L640 256V216H540Q520 216 520 196Z" fill="#5f727a"/>
+  <path d="M572 150H716" stroke="#f4f2ec" stroke-width="18" stroke-linecap="round"/>
+  <path d="M846 60Q846 40 866 40H1172Q1192 40 1192 60V170Q1192 190 1172 190H1050L1012 230V190H866Q846 190 846 170Z" fill="#f4f2ec"/>
+  <path d="M898 92H1140M898 138H1066" stroke="#849296" stroke-width="18" stroke-linecap="round"/>
+
+  <!-- visitante -->
+  <g transform="translate(636 398) scale(0.92)">
+    <path d="M-76 -20C-84 -92 -48 -124 0 -124C48 -124 84 -92 76 -20C74 22 84 62 74 104H-74C-84 62 -74 22 -76 -20Z" fill="#5f727a"/>
+    <path d="M-42 104L-112 132C-154 148 -174 178 -180 224L-196 430H196L180 224C174 178 154 148 112 132L42 104Z" fill="#d8dad7"/>
+    <path d="M-126 268L-120 430M126 268L120 430" stroke="#aab2b3" stroke-width="7"/>
+    <path d="M-32 52H32V112C32 134 18 150 0 150C-18 150 -32 134 -32 112Z" fill="#aab2b3"/>
+    <path d="M-54 -36V10C-54 50 -32 82 0 82C32 82 54 50 54 10V-36Z" fill="#e5e5e1"/>
+    <path d="M-66 6C-52 0 -30 -12 -10 -40C8 -20 40 -4 66 4V-60C50 -100 -50 -100 -66 -60Z" fill="#5f727a"/>
+    <path d="M-88 142L-60 430H-26L-62 128Z" fill="#849296"/>
+  </g>
+
+  <!-- elemento -->
+  <g transform="translate(1012 368) scale(1.04)">
+    <path d="M-42 98L-118 128C-166 146 -188 176 -194 226L-206 430H206L194 226C188 176 166 146 118 128L42 98Z" fill="#3a525d"/>
+    <path d="M-138 262L-132 430M138 262L132 430M0 150V430" stroke="#21343d" stroke-width="7"/>
+    <path d="M-152 140L-86 113L-78 138L-144 166ZM152 140L86 113L78 138L144 166Z" fill="#5f727a"/>
+    <path d="M-34 50H34V104L0 146L-34 104Z" fill="#aab2b3"/>
+    <path d="M-40 94L0 146L-28 184L-74 114ZM40 94L0 146L28 184L74 114Z" fill="#5f727a"/>
+    <path d="M-108 226H-44V292H-108Z" fill="none" stroke="#21343d" stroke-width="7"/>
+    <path d="M-108 246H-44" stroke="#21343d" stroke-width="7"/>
+    <path d="M50 212H104V250C104 270 90 280 77 288C64 280 50 270 50 250Z" fill="#f4f2ec"/>
+    <rect x="66" y="232" width="22" height="22" fill="#a82431"/>
+    <path d="M-68 8a11 18 0 1 1 22 0a11 18 0 1 1 -22 0M46 8a11 18 0 1 1 22 0a11 18 0 1 1 -22 0" fill="#c6cac8"/>
+    <path d="M-58 -40V10C-58 52 -34 86 0 86C34 86 58 52 58 10V-40Z" fill="#e5e5e1"/>
+    <path d="M-58 -30H58V-14C40 -26 20 -30 0 -30C-20 -30 -40 -26 -58 -14Z" fill="#aab2b3"/>
+    <path d="M-64 -20C-70 -88 -44 -116 0 -116C44 -116 70 -88 64 -20Z" fill="#3a525d"/>
+    <path d="M-66 -16C-62 -46 -32 -58 0 -58C32 -58 62 -46 66 -16C46 -30 22 -35 0 -35C-22 -35 -46 -30 -66 -16Z" fill="#849296"/>
+    <path d="M-13 -96H13V-80C13 -72 6 -68 0 -65C-6 -68 -13 -72 -13 -80Z" fill="#f4f2ec"/>
+  </g>
+</svg>

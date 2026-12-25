@@ -1,0 +1,134 @@
+.cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--raised);
+  color: var(--text-faint);
+  overflow: hidden;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover svg {
+  width: 30%;
+  max-width: 44px;
+  height: auto;
+  stroke-width: 1.6;
+}
+
+/* En el teléfono la portada va a un lado, para que quepan varios cursos sin deslizar tanto. */
+.tile {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s-3) var(--s-4);
+  min-width: 0;
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--text);
+  transition:
+    border-color var(--fast),
+    background-color var(--fast);
+}
+.tileCover {
+  align-self: start;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r);
+}
+.tileText {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.eyebrow {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+/* Completo, aunque sea largo: es lo que distingue un curso de otro. */
+.tileTitle {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.tileState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+/* Con la letra más grande, un estado largo usa dos renglones: no se corta ni ensancha la pantalla. */
+.tile .tileState > * {
+  white-space: normal;
+}
+.late {
+  color: var(--bad-text);
+  font-weight: 600;
+}
+.tileFoot {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.tileNext {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px var(--s-4);
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.tileNext > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tileNext svg {
+  width: 16px;
+  height: 16px;
+}
+.go {
+  color: var(--red-text);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .tile:hover {
+    border-color: var(--line-field);
+    background: var(--card-hover);
+  }
+}
+
+@media (min-width: 640px) {
+  .tile {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: var(--s-4);
+    padding: 0 0 var(--s-4);
+    overflow: hidden;
+  }
+  .tileCover {
+    aspect-ratio: 16 / 9;
+    border-radius: 0;
+  }
+  .tileText,
+  .tileFoot {
+    padding-inline: var(--s-4);
+  }
+}
+
+.code {
+  white-space: nowrap;
+}

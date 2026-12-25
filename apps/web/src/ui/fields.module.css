@@ -1,0 +1,360 @@
+.field {
+  display: grid;
+  /* Lo ancho de adentro se desliza en su lugar y no ensancha la pantalla. */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+/* Al llegar a un campo por su error o con el teclado, que no lo tapen las barras ni el botón de guardar. */
+.field,
+.field :is(input, select, textarea) {
+  scroll-margin-block: calc(var(--top-bar) + var(--s-4)) calc(var(--bottom-bar) + var(--safe-bottom) + 100px);
+}
+.label {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.optional {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.hint {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  line-height: 1.45;
+}
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--bad-text);
+  font-size: var(--size-sm);
+  font-weight: 500;
+}
+.error svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--r);
+  background: var(--field);
+  color: var(--text-strong);
+  line-height: 1.4;
+  transition: border-color var(--fast);
+}
+.input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+.input:focus-visible {
+  border-color: var(--red-text);
+  outline-offset: 0;
+}
+.input:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-soft);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+textarea.input {
+  display: block;
+  min-height: 108px;
+  resize: vertical;
+}
+/* El iPhone encoge y recorre las fechas si no se le dice cómo. */
+input.input[type="date"],
+input.input[type="datetime-local"],
+input.input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+input.input::-webkit-date-and-time-value {
+  text-align: left;
+}
+input.input::-webkit-search-cancel-button {
+  display: none;
+}
+input.input[type="number"] {
+  appearance: textfield;
+}
+input.input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.withIcon .input {
+  padding-left: 44px;
+}
+.withEnd .input {
+  padding-right: 52px;
+}
+.leading {
+  position: absolute;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.trailing {
+  position: absolute;
+  right: 2px;
+}
+.suffix {
+  position: absolute;
+  right: 14px;
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
+.select {
+  padding-right: 42px;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.select option {
+  background: var(--card);
+  color: var(--text-strong);
+}
+.arrow {
+  position: absolute;
+  right: 13px;
+  width: 18px;
+  height: 18px;
+  color: var(--text-soft);
+  pointer-events: none;
+}
+
+.count {
+  justify-self: end;
+  color: var(--text-faint);
+  font-size: var(--size-xs);
+}
+
+/* Casilla y encendido: todo el renglón se puede tocar. */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  padding: 9px 0;
+  cursor: pointer;
+}
+.check input {
+  width: 24px;
+  height: 24px;
+}
+.check > span {
+  flex: 1;
+  min-width: 0;
+}
+.check strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.check small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.off {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.check .switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--r-pill);
+  background: var(--track);
+  transition: background-color var(--fast);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-soft);
+  transition:
+    transform var(--fast),
+    background-color var(--fast);
+}
+.check .switch:checked {
+  border-color: transparent;
+  background: var(--red);
+}
+.switch:checked::after {
+  transform: translateX(20px);
+  background: #fff;
+}
+
+/* Tarjetas para escoger una o varias. */
+.choices {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: 2px;
+}
+@media (min-width: 640px) {
+  .two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: 13px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--field);
+  cursor: pointer;
+  transition:
+    border-color var(--fast),
+    background-color var(--fast);
+}
+.choice > svg {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  color: var(--text-soft);
+}
+.choice input {
+  margin-top: 1px;
+}
+.choice > span {
+  flex: 1;
+  min-width: 0;
+}
+.choice strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.choice small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.choice:has(input:checked) {
+  border-color: var(--red-text);
+  background: var(--red-wash);
+}
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+.choice:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: 2px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 7px 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--field);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.chip svg {
+  width: 16px;
+  height: 16px;
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--red-text);
+  background: var(--red-wash);
+  color: var(--text-strong);
+}
+.chip:disabled {
+  opacity: 0.5;
+}
+@media (pointer: coarse) {
+  .chip {
+    min-height: var(--tap);
+  }
+}
+
+/* Lista de textos cortos: objetivos, temas, correos. */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 2px 2px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--raised);
+  font-size: 0.9375rem;
+}
+.tag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text-soft);
+}
+/* También se toca la orilla: 40 sin que se vea más grande. */
+.tag button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.tag button:hover {
+  color: var(--text-strong);
+}

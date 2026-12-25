@@ -1,0 +1,38 @@
+/*
+ * La letra de todas las láminas, del video y de los formatos.
+ * Saira Condensed para títulos y números, Hanken Grotesk para lo demás
+ * y Kalam solo para lo que va "escrito a mano" en la bitácora.
+ */
+@font-face {
+  font-family: "Saira Condensed";
+  font-weight: 700;
+  src: url("../../assets/fonts/SairaCondensed-Bold.ttf")
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400;
+  src: url("../../assets/fonts/HankenGrotesk-Regular.ttf")
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 600;
+  src: url("../../assets/fonts/HankenGrotesk-SemiBold.ttf")
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 700;
+  src: url("../../assets/fonts/HankenGrotesk-Bold.ttf")
+}
+@font-face {
+  font-family: "Kalam";
+  font-weight: 400;
+  src: url("Kalam-Regular.woff2")
+}
+
+svg { font-family: "Hanken Grotesk", system-ui, sans-serif }
+.titulo { font-family: "Saira Condensed", "Arial Narrow", sans-serif; font-weight: 700 }
+.fuerte { font-weight: 700 }
+.medio { font-weight: 600 }
+.mano { font-family: "Kalam", cursive }
+.centro { text-anchor: middle }
+.fin { text-anchor: end }

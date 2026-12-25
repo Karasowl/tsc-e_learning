@@ -1,0 +1,165 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: 9px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  text-wrap: balance;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--fast),
+    border-color var(--fast),
+    color var(--fast),
+    transform var(--fast);
+}
+.button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.button svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.button[aria-disabled="true"],
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Trabajando no es lo mismo que apagado: se sigue leyendo bien. */
+.button[aria-busy="true"] {
+  opacity: 0.85;
+  cursor: progress;
+}
+
+.primary {
+  background: var(--red);
+  color: #fff;
+}
+.secondary {
+  border-color: var(--line-strong);
+  background: var(--raised);
+  color: var(--text-strong);
+}
+.quiet {
+  padding-inline: 14px;
+  color: var(--red-text);
+}
+.danger {
+  border-color: var(--red-line);
+  background: transparent;
+  color: var(--bad-text);
+}
+.whatsapp {
+  background: var(--whatsapp);
+  color: #fff;
+}
+@media (hover: hover) {
+  .primary:hover:not(:disabled) {
+    background: var(--red-hover);
+  }
+  .secondary:hover:not(:disabled) {
+    border-color: var(--line-field);
+  }
+  .quiet:hover:not(:disabled) {
+    background: var(--red-wash);
+  }
+  .danger:hover:not(:disabled) {
+    background: var(--bad-wash);
+  }
+  .whatsapp:hover:not(:disabled) {
+    background: var(--whatsapp-hover);
+  }
+}
+.primary:active:not(:disabled) {
+  background: var(--red-press);
+}
+
+.sm {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: var(--size-sm);
+}
+/* En pantallas de dedo hasta el chico se toca bien. */
+@media (pointer: coarse) {
+  .sm {
+    min-height: var(--tap);
+  }
+}
+.lg {
+  min-height: 56px;
+  padding: 14px 28px;
+  font-size: var(--size-lg);
+}
+.wide {
+  display: flex;
+  width: 100%;
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition:
+    background-color var(--fast),
+    color var(--fast);
+}
+.icon svg {
+  width: 20px;
+  height: 20px;
+}
+.icon:disabled {
+  opacity: 0.4;
+}
+.icon.boxed {
+  border-color: var(--line);
+  background: var(--card);
+}
+.icon.on {
+  background: var(--red-wash);
+  color: var(--red-text);
+}
+@media (hover: hover) {
+  .icon:hover:not(:disabled) {
+    background: var(--mute-wash);
+    color: var(--text-strong);
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+.end {
+  justify-content: flex-end;
+}
+/* En el teléfono los botones de una acción importante van uno debajo del otro. */
+@media (max-width: 479px) {
+  .stack > * {
+    flex: 1 1 100%;
+  }
+}

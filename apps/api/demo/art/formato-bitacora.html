@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<title>Formato de bitácora</title>
+<link rel="stylesheet" href="formato.css">
+<style>
+  .equipo td, .equipo th { height: 0.25in }
+  .equipo tbody th { font-weight: 600 }
+  .novedades { flex: 1 }
+  .novedades th { height: 0.27in }
+  .novedades td { height: 0.302in }
+  .renglon { height: 0.27in; border-bottom: 0.9pt solid #5f727a }
+</style>
+</head>
+<body>
+<header>
+  <img src="../../assets/tsc-logo.png" alt="TSC">
+  <div>
+    <h1>Bitácora del turno</h1>
+    <p>Escribe con pluma y con hora de 24. Si te equivocas, pasa una sola línea encima y firma a un lado.</p>
+  </div>
+</header>
+
+<section class="datos">
+  <div class="dato" style="grid-column: span 7">Servicio</div>
+  <div class="dato" style="grid-column: span 3">Fecha</div>
+  <div class="dato" style="grid-column: span 2">Hoja</div>
+  <div class="dato" style="grid-column: span 7">Elemento</div>
+  <div class="dato" style="grid-column: span 3">Turno de</div>
+  <div class="dato" style="grid-column: span 2">a</div>
+</section>
+
+<table class="equipo">
+  <colgroup><col style="width: 1.25in"><col><col><col><col><col style="width: 1.9in"></colgroup>
+  <thead><tr><th>Equipo</th><th>Llaves</th><th>Radios</th><th>Lámparas</th><th>Gafetes</th><th>Otro</th></tr></thead>
+  <tbody>
+    <tr><th>Recibo</th><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><th>Entrego</th><td></td><td></td><td></td><td></td><td></td></tr>
+  </tbody>
+</table>
+
+<table class="novedades">
+  <colgroup><col style="width: 0.68in"><col><col style="width: 1.35in"><col style="width: 1.05in"></colgroup>
+  <thead><tr><th>Hora</th><th>Novedad: qué pasó, dónde, quién y qué hiciste</th><th>Quién reporta</th><th>Firma</th></tr></thead>
+  <tbody id="renglones"></tbody>
+</table>
+
+<section>
+  <h2>Pendientes y personas que siguen adentro</h2>
+  <div class="renglon"></div>
+  <div class="renglon"></div>
+</section>
+
+<section class="firmas">
+  <div class="firma"><h2>Entrega el turno</h2><div class="dato">Nombre</div><div class="datos"><div class="dato" style="grid-column: span 4">Hora</div><div class="dato" style="grid-column: span 8">Firma</div></div></div>
+  <div class="firma"><h2>Recibe el turno</h2><div class="dato">Nombre</div><div class="datos"><div class="dato" style="grid-column: span 4">Hora</div><div class="dato" style="grid-column: span 8">Firma</div></div></div>
+</section>
+
+<script>document.getElementById('renglones').innerHTML = '<tr><td></td><td></td><td></td><td></td></tr>'.repeat(17)</script>
+</body>
+</html>

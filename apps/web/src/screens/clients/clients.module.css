@@ -1,0 +1,239 @@
+/* Lo que las piezas no dan en las pantallas de clientes, servicios y reportes. */
+.named {
+  display: block;
+  min-width: 0;
+}
+.named strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.named small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+.contactButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.contactButtons > * {
+  flex: 1 1 auto;
+}
+
+.textLink {
+  color: var(--text-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--line-field);
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .textLink:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.notes {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.suggest {
+  display: grid;
+  gap: var(--s-2);
+}
+
+/* Un nombre escrito a mano y qué se hace con él. */
+.label {
+  display: grid;
+  gap: var(--s-3);
+}
+.label + .label {
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+
+/* Cuántos están listos: lo primero que se lee de un servicio. */
+.ready {
+  display: grid;
+  gap: var(--s-5);
+}
+.readyText {
+  display: grid;
+  gap: 2px;
+}
+.readyText strong {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: var(--size-4xl);
+  font-weight: 700;
+  line-height: 1;
+}
+.readyText span {
+  font-size: var(--size-lg);
+}
+@media (min-width: 768px) {
+  .ready {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s-8);
+  }
+}
+
+/* Las pestañas junto a una columna lateral: su línea llega a la orilla de la columna, no a la de la pantalla. */
+.column {
+  --page-pad: 0px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+
+/* Lo que le falta a una persona. */
+/*
+ * Con varios cursos pendientes el renglón sale alto: el nombre y el menú van arriba, junto a cuántos le
+ * faltan, y en una tableta los cursos usan todo lo ancho de la tarjeta.
+ */
+.tall tbody td {
+  vertical-align: top;
+}
+.tall tbody tr td:nth-child(2) {
+  grid-column: 1 / -1;
+}
+.missing {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--s-2) var(--s-4);
+  margin-top: 10px;
+}
+.missing li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  line-height: 1.35;
+}
+.missing svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--text-faint);
+}
+.missing small {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.missing .warn {
+  color: var(--warn-text);
+}
+.missing .bad {
+  color: var(--bad-text);
+}
+.missing .info {
+  color: var(--info-text);
+}
+.missing .ok {
+  color: var(--ok-text);
+}
+.more {
+  padding-left: 26px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+/* Interruptores en renglones, cada uno con su explicación. */
+.switches li + li {
+  border-top: 1px solid var(--line);
+}
+.switches li:first-child {
+  margin-top: -9px;
+}
+.switches li:last-child {
+  margin-bottom: -9px;
+}
+
+/* Reporte nuevo: a un lado lo que se escoge y al otro cómo queda. Sin espacio, abajo. */
+.compose,
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s-6);
+  min-width: 0;
+}
+.fields,
+.preview {
+  min-width: 0;
+  scroll-margin-top: calc(var(--top-bar) + var(--s-4));
+}
+/* Que la barra de guardar no tape el campo al que se llega con el teclado. */
+.fields :is(input, select, textarea, button) {
+  scroll-margin-bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 100px);
+}
+.warnings {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.bar {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 10px);
+  z-index: 20;
+  display: grid;
+  gap: var(--s-3);
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
+}
+.bar > div:last-child {
+  display: flex;
+  gap: var(--s-2);
+}
+.bar > div:last-child > * {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+@media (min-width: 1200px) {
+  .compose {
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s-8);
+  }
+  .preview {
+    position: sticky;
+    top: calc(var(--top-bar) + var(--s-5));
+  }
+  .scroller {
+    max-height: calc(100dvh - var(--top-bar) - 104px);
+    margin: 0 -12px;
+    padding: 0 12px var(--s-6);
+    overflow-y: auto;
+  }
+}
+
+/* Lo que hace falta para que el reporte llegue: archivo, mensaje y anotarlo. */
+.steps {
+  display: grid;
+  gap: var(--s-5);
+}
+.steps > * + * {
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+.message {
+  padding: 12px 14px;
+  border-left: 3px solid var(--line-field);
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: 0.9375rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

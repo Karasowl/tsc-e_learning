@@ -1,386 +1,230 @@
-import { randomUUID } from "node:crypto";
+/** Archivos de los cursos: subir, cambiar de nombre, entregar y borrar. */
 import { getPrisma } from "@tsc-capacita/db";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import path from "node:path";
+import type { Readable } from "node:stream";
 import { z } from "zod";
-import type { AppConfig } from "../lib/config.js";
-import { LocalStorageProvider } from "../lib/storage.js";
-import { isAdmin, isTeacherOrAdmin, requireAuth, type AuthContext } from "../lib/auth.js";
+import type { UploadedFile, UploadSession } from "../contract.js";
+import { assetSignatureValid } from "../lib/asset-urls.js";
+import { authorize, isAdmin, type AuthContext } from "../lib/auth.js";
+import { opensInBrowser } from "../lib/file-types.js";
+import { badRequest, conflict, forbidden, gone, idParams, notFound, parse } from "../lib/http.js";
+import { assertCanEditCourse } from "../lib/scope.js";
+import { openFile, storedSize } from "../lib/storage.js";
+import {
+  addPart,
+  cancelUpload,
+  finishUpload,
+  removeUnusedAssets,
+  startUpload,
+  uploadProgress,
+  withUpload
+} from "../lib/uploads.js";
+import { fileLink, fileSelect } from "../lib/views.js";
 
-const assetFileParamsSchema = z.object({
-  assetId: z.string().min(1)
-});
-
-const assetIdParamsSchema = z.object({
-  assetId: z.string().min(1)
-});
-
-const streamQuerySchema = z.object({
-  token: z.string().min(1)
-});
-
-// El <video src> del alumno no puede mandar el header Authorization, así que el
-// acceso al blob se autoriza con un token JWT corto (15 min) firmado por el mismo
-// firmante del proyecto y acotado a un assetId concreto.
-const ASSET_STREAM_SCOPE = "asset-stream";
-const ASSET_STREAM_TTL = "15m";
-const ASSET_STREAM_TTL_SECONDS = 15 * 60;
-
-/**
- * Valida (puro) que el payload de un token de streaming corresponda al asset que
- * se pide. El token debe llevar el scope correcto y el mismo assetId de la URL,
- * de modo que un token emitido para un asset no sirva para otro.
- */
-export function assetStreamClaimsValid(payload: unknown, assetId: string): boolean {
-  if (!payload || typeof payload !== "object") {
-    return false;
-  }
-  const claims = payload as { scope?: unknown; assetId?: unknown };
-  return claims.scope === ASSET_STREAM_SCOPE && claims.assetId === assetId;
-}
+const purposeSchema = z.enum(["cover", "inline", "question", "document"]);
+const uploadStart = z.object({ name: z.string().trim().min(1).max(255), sizeBytes: z.number().int().positive() });
+const renameInput = z.object({ title: z.string().trim().min(1, "Escribe el nombre del documento.").max(160) });
+const attachTo = z.object({ courseId: z.string().max(60).nullish(), lessonId: z.string().max(60).nullish() });
 
 /**
- * Interpreta un header Range de una sola porción (`bytes=start-end`) contra un
- * blob de `size` bytes. Devuelve el rango [start,end] inclusivo saneado, o null
- * cuando no hay Range, es multi-rango o es inválido (en ese caso se sirve 200
- * completo). Necesario para que el <video> pueda buscar (seek) y para Safari.
+ * Porción pedida con Range ("bytes=0-1023", "bytes=500-", "bytes=-500"). Null si no viene,
+ * si pide varias o si no se entiende: entonces se manda completo.
  */
-export function parseRangeHeader(header: string | undefined, size: number): { start: number; end: number } | null {
-  if (!header || !header.startsWith("bytes=") || size <= 0) {
+export function parseRangeHeader(header: string | undefined, size: number): { start: number; end: number } | "INVALID" | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? "");
+  if (!match || (!match[1] && !match[2])) {
     return null;
   }
-  const spec = header.slice("bytes=".length).trim();
-  if (spec === "" || spec.includes(",")) {
-    return null;
-  }
-  const dash = spec.indexOf("-");
-  if (dash === -1) {
-    return null;
-  }
-  const startStr = spec.slice(0, dash);
-  const endStr = spec.slice(dash + 1);
-
-  // Sufijo `bytes=-N`: las últimas N bytes.
-  if (startStr === "") {
-    const suffix = Number(endStr);
-    if (!Number.isInteger(suffix) || suffix <= 0) {
-      return null;
-    }
-    return { start: Math.max(0, size - suffix), end: size - 1 };
-  }
-
-  const start = Number(startStr);
-  if (!Number.isInteger(start) || start < 0 || start >= size) {
-    return null;
-  }
-  let end = endStr === "" ? size - 1 : Number(endStr);
-  if (!Number.isInteger(end)) {
-    return null;
-  }
-  end = Math.min(end, size - 1);
-  if (end < start) {
-    return null;
-  }
-  return { start, end };
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start >= size || end < start ? "INVALID" : { start, end };
 }
 
-function canEditCourse(auth: AuthContext, course: { teacherId: string | null }) {
-  return isAdmin(auth) || (auth.roles.includes("TEACHER") && course.teacherId === auth.userId);
+/** Curso al que va el archivo. Comprueba que quien lo sube pueda editarlo. */
+async function resolveTarget(auth: AuthContext, input: { courseId?: string | null | undefined; lessonId?: string | null | undefined }) {
+  let courseId = input.courseId || null;
+  const lessonId = input.lessonId || null;
+  if (lessonId) {
+    const lesson = await getPrisma().lesson.findUnique({ where: { id: lessonId }, select: { courseId: true } });
+    if (!lesson) {
+      throw notFound("Esa clase ya no existe.");
+    }
+    courseId = lesson.courseId;
+  }
+  if (courseId) {
+    await assertCanEditCourse(auth, courseId);
+  }
+  return { courseId, lessonId };
 }
 
-const ALLOWED_MIME_PREFIXES = ["image/", "video/", "audio/"];
-const ALLOWED_MIME_EXACT = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "text/plain",
-  "application/zip"
-]);
-
-function isAllowedMime(mime: string | null | undefined): boolean {
-  if (!mime) {
-    return false;
-  }
-  if (ALLOWED_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix))) {
-    return true;
-  }
-  return ALLOWED_MIME_EXACT.has(mime);
-}
-
-// Course material access: admins see everything; a teacher sees courses they own;
-// a student must be enrolled in the owning course.
-async function canAccessCourse(auth: AuthContext, courseId: string | null): Promise<boolean> {
-  if (isAdmin(auth)) {
-    return true;
-  }
-  if (!courseId) {
-    return false;
-  }
-  const course = await getPrisma().course.findUnique({ where: { id: courseId } });
-  if (!course) {
-    return false;
-  }
-  if (auth.roles.includes("TEACHER") && course.teacherId === auth.userId) {
-    return true;
-  }
-  const enrollment = await getPrisma().enrollment.findUnique({
-    where: { userId_courseId: { userId: auth.userId, courseId } }
-  });
-  return Boolean(enrollment);
-}
-
-export async function registerAssetRoutes(server: FastifyInstance, config: AppConfig) {
-  server.post("/assets", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-
-    if (!isTeacherOrAdmin(auth)) {
-      return reply.code(403).send({ error: "Teacher or admin role required" });
-    }
-
-    const data = await request.file();
-    if (!data) {
-      return reply.code(400).send({ error: "Adjunta un archivo" });
-    }
-
-    if (!isAllowedMime(data.mimetype)) {
-      return reply.code(415).send({ error: "Tipo de archivo no permitido" });
-    }
-
-    // Optional association: when a lessonId field accompanies the upload (it must
-    // be appended before the file in the form), attach the document to that
-    // lesson so it shows up as a downloadable resource for students.
-    const lessonIdField = data.fields?.lessonId;
-    const lessonId =
-      lessonIdField && !Array.isArray(lessonIdField) && "value" in lessonIdField
-        ? String(lessonIdField.value)
-        : null;
-
-    let attachLessonId: string | null = null;
-    let attachCourseId: string | null = null;
-    if (lessonId) {
-      const lesson = await getPrisma().lesson.findUnique({
-        where: { id: lessonId },
-        include: { course: true }
+export async function registerAssetRoutes(server: FastifyInstance) {
+  server.post("/assets", async (request, reply): Promise<UploadedFile> => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    return withUpload(request, { kinds: ["IMAGE", "DOCUMENT", "AUDIO"], maxMb: 25 }, async ({ file, fields }) => {
+      const purpose = parse(purposeSchema, fields.purpose ?? (fields.lessonId ? "document" : undefined));
+      const target = await resolveTarget(auth, fields);
+      if (purpose !== "document" && file.kind !== "IMAGE") {
+        throw badRequest("Aquí va una imagen JPG, PNG, WebP o GIF.");
+      }
+      const asset = await file.save({
+        private: purpose === "document",
+        uploadedById: auth.userId,
+        courseId: target.courseId,
+        lessonId: purpose === "document" ? target.lessonId : null
       });
-      if (!lesson) {
-        return reply.code(404).send({ error: "No se encontró la clase" });
-      }
-      if (!canEditCourse(auth, lesson.course)) {
-        return reply.code(403).send({ error: "No tienes acceso a este curso" });
-      }
-      attachLessonId = lesson.id;
-      attachCourseId = lesson.courseId;
-    }
-
-    const bytes = await data.toBuffer();
-    const storageKey = "authored/" + randomUUID() + "/" + sanitizeFileName(data.filename);
-    const provider = new LocalStorageProvider(config.localStorageRoot);
-    const stored = await provider.putObject({ key: storageKey, bytes });
-
-    const asset = await getPrisma().asset.create({
-      data: {
-        title: data.filename,
-        mimeType: data.mimetype,
-        storageKey: stored.key,
-        checksum: stored.checksum,
-        sizeBytes: BigInt(stored.sizeBytes),
-        lessonId: attachLessonId,
-        courseId: attachCourseId
-      }
+      reply.code(201);
+      return fileLink(asset);
     });
-
-    return reply.code(201).send({ asset: serializeAsset(asset) });
   });
 
-  server.delete("/admin/assets/:assetId", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-    if (!isTeacherOrAdmin(auth)) {
-      return reply.code(403).send({ error: "Teacher or admin role required" });
-    }
+  // -------------------------------------------------------------------------
+  // Por tramos
+  // -------------------------------------------------------------------------
 
-    const parsed = assetIdParamsSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const asset = await getPrisma().asset.findUnique({
-      where: { id: parsed.data.assetId },
-      include: { lesson: { include: { course: true } }, course: true }
-    });
-
-    if (!asset) {
-      return reply.code(404).send({ error: "No se encontró el archivo" });
-    }
-
-    // Resolve the owning course (directly or via the lesson) to authorize.
-    const course = asset.course ?? asset.lesson?.course ?? null;
-    if (course && !canEditCourse(auth, course)) {
-      return reply.code(403).send({ error: "No tienes acceso a este curso" });
-    }
-
-    await getPrisma().asset.delete({ where: { id: asset.id } });
-
-    // Remove the stored blob too, so deletions don't leak storage.
-    try {
-      await new LocalStorageProvider(config.localStorageRoot).deleteObject(asset.storageKey);
-    } catch (cleanupError) {
-      request.log.warn({ err: cleanupError }, "No se pudo borrar el blob del asset");
-    }
-
-    return { deleted: true };
+  server.post("/assets/uploads", async (request, reply): Promise<UploadSession> => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    const input = parse(uploadStart, request.body);
+    reply.code(201);
+    return startUpload({ ownerId: auth.userId, ...input });
   });
 
-  server.get("/assets/:assetId/file", async (request, reply) => {
-    const parsed = assetFileParamsSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const asset = await getPrisma().asset.findUnique({
-      where: { id: parsed.data.assetId },
-      include: { lesson: true }
-    });
-
-    if (!asset) {
-      return reply.code(404).send({ error: "No se encontró el archivo" });
-    }
-
-    // Images (course covers, in-lesson illustrations) stay public so they render
-    // in <img> tags. Documents (PDF/Office/etc.) are course material: require an
-    // authenticated user with access to the owning course.
-    const isImage = (asset.mimeType ?? "").startsWith("image/");
-    if (!isImage) {
-      const auth = await requireAuth(server, request, reply);
-      if (!auth) {
-        return;
-      }
-      const courseId = asset.courseId ?? asset.lesson?.courseId ?? null;
-      if (!(await canAccessCourse(auth, courseId))) {
-        return reply.code(403).send({ error: "No tienes acceso a este material" });
-      }
-    }
-
-    const provider = new LocalStorageProvider(config.localStorageRoot);
-    const bytes = await provider.getObject(asset.storageKey);
-
-    return reply.header("content-type", asset.mimeType ?? "application/octet-stream").send(bytes);
+  server.get("/assets/uploads/:id", async (request) => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    return uploadProgress(parse(idParams, request.params).id, auth.userId);
   });
 
-  // Emite un token corto (15 min) para reproducir un asset en un <video>. Aplica
-  // el MISMO candado de acceso que el material del curso: usuario autenticado con
-  // acceso al curso dueño. Devuelve una URL lista para pegar en `<video src>`.
-  server.get("/assets/:assetId/video-token", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
+  server.put("/assets/uploads/:id", async (request) => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    const { offset } = parse(z.object({ offset: z.coerce.number().int().min(0) }), request.query);
+    if (!isStream(request.body)) {
+      throw badRequest("Falta el tramo del archivo.");
     }
+    return addPart(parse(idParams, request.params).id, auth.userId, offset, request.body);
+  });
 
-    const parsed = assetIdParamsSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
+  server.post("/assets/uploads/:id/finish", async (request, reply): Promise<UploadedFile> => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    const target = await resolveTarget(auth, parse(attachTo, request.body ?? {}));
+    const asset = await finishUpload(parse(idParams, request.params).id, { private: true, uploadedById: auth.userId, ...target });
+    reply.code(201);
+    return fileLink(asset);
+  });
+
+  server.delete("/assets/uploads/:id", async (request) => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    await cancelUpload(parse(idParams, request.params).id, auth.userId);
+    return { ok: true };
+  });
+
+  // -------------------------------------------------------------------------
+  // Cambiar de nombre, borrar y entregar
+  // -------------------------------------------------------------------------
+
+  server.put("/assets/:id", async (request): Promise<UploadedFile> => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    const { id } = parse(idParams, request.params);
+    const { title } = parse(renameInput, request.body);
+    // Las fotos, las firmas y las evidencias conservan el nombre con el que llegaron.
+    if (!(await editableAsset(auth, id)).lessonId) {
+      throw badRequest("Solo se le cambia el nombre a un documento de una clase.");
     }
+    return fileLink(await getPrisma().asset.update({ where: { id }, data: { title }, select: fileSelect }));
+  });
 
-    const asset = await getPrisma().asset.findUnique({
-      where: { id: parsed.data.assetId },
-      include: { lesson: true }
-    });
-    if (!asset) {
-      return reply.code(404).send({ error: "No se encontró el archivo" });
+  server.delete("/assets/:id", async (request) => {
+    const auth = await authorize(request, "COURSES_CREATE");
+    const { id } = parse(idParams, request.params);
+    const asset = await editableAsset(auth, id);
+    if (asset.lessonId) {
+      await getPrisma().asset.update({ where: { id }, data: { lessonId: null } });
     }
-
-    const courseId = asset.courseId ?? asset.lesson?.courseId ?? null;
-    if (!(await canAccessCourse(auth, courseId))) {
-      return reply.code(403).send({ error: "No tienes acceso a este material" });
+    const removed = await removeUnusedAssets([id]);
+    // Un documento ya salió de su clase. Si otra lo usa, el archivo se queda para esa.
+    if (removed.length === 0 && !asset.lessonId) {
+      throw conflict("Ese archivo se está usando en otra parte del curso. Quítalo de ahí primero.", "IN_USE");
     }
+    return { ok: true };
+  });
 
-    const token = server.jwt.sign(
-      { assetId: asset.id, scope: ASSET_STREAM_SCOPE },
-      { expiresIn: ASSET_STREAM_TTL }
+  server.get("/assets/:id/file", { compress: false }, async (request, reply) => sendAsset(request, reply));
+}
+
+/** El archivo, si quien pide lo puede cambiar: el de un curso, quien edita el curso. */
+async function editableAsset(auth: AuthContext, id: string) {
+  const asset = await getPrisma().asset.findUnique({
+    where: { id },
+    select: { courseId: true, lessonId: true, uploadedById: true, lesson: { select: { courseId: true } } }
+  });
+  if (!asset) {
+    throw notFound("Ese archivo ya no existe.");
+  }
+  const courseId = asset.courseId ?? asset.lesson?.courseId ?? null;
+  if (courseId) {
+    await assertCanEditCourse(auth, courseId);
+  } else if (asset.uploadedById !== auth.userId && !isAdmin(auth)) {
+    throw forbidden("Solo puede cambiarlo quien lo subió.");
+  }
+  return asset;
+}
+
+function isStream(body: unknown): body is Readable {
+  return typeof (body as Readable | null)?.pipe === "function";
+}
+
+/** Los documentos importados se llaman "Manual del guardia", sin terminación, y así no abren. */
+function encodeFileName(title: string, storageKey: string): string {
+  const name = /\.\w{2,5}$/.test(title) ? title : `${title}${path.extname(storageKey)}`;
+  return encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16)}`);
+}
+
+async function sendAsset(request: FastifyRequest, reply: FastifyReply) {
+  const { id } = parse(idParams, request.params);
+  const query = request.query as Record<string, string | undefined>;
+  const asset = await getPrisma().asset.findUnique({
+    where: { id },
+    select: { id: true, title: true, mimeType: true, storageKey: true, private: true }
+  });
+  if (!asset) {
+    throw notFound("Ese archivo ya no existe.");
+  }
+  if (asset.private && !assetSignatureValid(asset.id, query.e, query.s)) {
+    throw gone("Este enlace ya venció. Vuelve a abrir el archivo desde la plataforma.", "LINK_EXPIRED");
+  }
+
+  // Un archivo nunca cambia de contenido: si se reemplaza, es otro con otra dirección.
+  const etag = `"${asset.id}"`;
+  const mimeType = asset.mimeType ?? "application/octet-stream";
+  const inline = query.d !== "1" && opensInBrowser(mimeType);
+  reply
+    .header("etag", etag)
+    .header("cache-control", asset.private ? "private, max-age=21600" : "public, max-age=31536000, immutable")
+    .header("accept-ranges", "bytes")
+    .header("cross-origin-resource-policy", "cross-origin")
+    .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; frame-ancestors *")
+    .header(
+      "content-disposition",
+      `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeFileName(asset.title, asset.storageKey)}`
     );
-    const url = `${config.apiPublicUrl}/assets/${asset.id}/stream?token=${encodeURIComponent(token)}`;
+  if (request.headers["if-none-match"] === etag) {
+    return reply.code(304).send();
+  }
 
-    return { token, url, expiresIn: ASSET_STREAM_TTL_SECONDS };
-  });
+  const size = await storedSize(asset.storageKey);
+  if (size === null) {
+    request.log.warn({ assetId: asset.id }, "Falta en disco un archivo registrado");
+    throw notFound("No encontramos ese archivo en el servidor. Avisa a quien administra el curso.");
+  }
+  reply.type(inline || opensInBrowser(mimeType) ? mimeType : "application/octet-stream");
 
-  // Sirve el blob del asset autorizado por el token corto (sin header Authorization,
-  // porque el <video> no lo envía). Soporta Range para permitir seek en el player.
-  server.get("/assets/:assetId/stream", async (request, reply) => {
-    const params = assetIdParamsSchema.safeParse(request.params);
-    if (!params.success) {
-      return reply.code(400).send({ error: params.error.flatten() });
-    }
-    const query = streamQuerySchema.safeParse(request.query);
-    if (!query.success) {
-      return reply.code(401).send({ error: "Stream token required" });
-    }
-
-    let payload: unknown;
-    try {
-      payload = await server.jwt.verify(query.data.token);
-    } catch {
-      return reply.code(401).send({ error: "Invalid or expired stream token" });
-    }
-    if (!assetStreamClaimsValid(payload, params.data.assetId)) {
-      return reply.code(403).send({ error: "Stream token does not match this asset" });
-    }
-
-    const asset = await getPrisma().asset.findUnique({ where: { id: params.data.assetId } });
-    if (!asset) {
-      return reply.code(404).send({ error: "No se encontró el archivo" });
-    }
-
-    const provider = new LocalStorageProvider(config.localStorageRoot);
-    const bytes = await provider.getObject(asset.storageKey);
-    const total = bytes.byteLength;
-    const contentType = asset.mimeType ?? "application/octet-stream";
-
-    reply.header("accept-ranges", "bytes");
-    reply.header("content-type", contentType);
-    reply.header("cache-control", "private, max-age=0");
-
-    const range = parseRangeHeader(request.headers.range, total);
-    if (range) {
-      const chunk = bytes.subarray(range.start, range.end + 1);
-      return reply
-        .code(206)
-        .header("content-range", `bytes ${range.start}-${range.end}/${total}`)
-        .header("content-length", String(chunk.byteLength))
-        .send(chunk);
-    }
-
-    return reply.header("content-length", String(total)).send(bytes);
-  });
-}
-
-function sanitizeFileName(filename: string) {
-  return filename.replaceAll("\\", "/").split("/").pop()?.replace(/[^a-zA-Z0-9._-]/g, "_") || "file";
-}
-
-function serializeAsset(asset: {
-  id: string;
-  title: string;
-  mimeType: string | null;
-  storageKey: string;
-  checksum: string | null;
-  sizeBytes: bigint | null;
-  createdAt: Date;
-}) {
-  return {
-    id: asset.id,
-    title: asset.title,
-    mimeType: asset.mimeType,
-    storageKey: asset.storageKey,
-    checksum: asset.checksum,
-    sizeBytes: asset.sizeBytes === null ? null : Number(asset.sizeBytes),
-    createdAt: asset.createdAt
-  };
+  const range = parseRangeHeader(request.headers.range, size);
+  if (range === "INVALID") {
+    return reply.code(416).header("content-range", `bytes */${size}`).send();
+  }
+  if (range) {
+    reply.code(206).header("content-range", `bytes ${range.start}-${range.end}/${size}`).header("content-length", range.end - range.start + 1);
+    return reply.send(request.method === "HEAD" ? undefined : openFile(asset.storageKey, range));
+  }
+  reply.header("content-length", size);
+  return reply.send(request.method === "HEAD" || size === 0 ? "" : openFile(asset.storageKey));
 }

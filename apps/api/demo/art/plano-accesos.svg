@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1010" width="1200" height="1010">
+  <title>Plano de una entrada vista desde arriba: 1 caseta, 2 pluma, 3 acceso peatonal, 4 estacionamiento</title>
+  <style>@import "letra.css"</style>
+  <defs>
+    <clipPath id="plano"><rect x="28" y="28" width="1144" height="772" rx="24"/></clipPath>
+    <marker id="punta" markerUnits="userSpaceOnUse" markerWidth="44" markerHeight="44" refX="6" refY="22" orient="auto"><path d="M0 0L40 22L0 44Z" fill="#a82431"/></marker>
+    <g id="coche" stroke="#121e23" stroke-width="5" stroke-linejoin="round">
+      <rect x="-40" y="-78" width="80" height="156" rx="24"/>
+      <path d="M-28 -34Q0 -48 28 -34L24 -10H-24Z" fill="#121e23"/>
+      <path d="M-26 46Q0 56 26 46L22 28H-22Z" fill="#121e23"/>
+    </g>
+  </defs>
+  <rect width="1200" height="1010" fill="#f4f2ec"/>
+  <g clip-path="url(#plano)">
+    <!-- terreno, banqueta y calle -->
+    <rect x="28" y="28" width="1144" height="772" fill="#dfe0dc"/>
+    <path d="M28 554H1172V642H28Z" fill="#c6cac8"/>
+    <path d="M28 642H1172V800H28Z" fill="#849296"/>
+    <path d="M60 770H1172" stroke="#f4f2ec" stroke-width="8" stroke-dasharray="56 40"/>
+    <!-- entrada de vehículos y estacionamiento -->
+    <path d="M60 60H640V642H420V352H60Z" fill="#aab2b3"/>
+    <!-- paso de personas y edificio -->
+    <path d="M912 244H1000V642H912Z" fill="#f4f2ec"/>
+    <path d="M776 28H1172V244H776Z" fill="#5f727a"/>
+    <path d="M776 28V244H1172" fill="none" stroke="#121e23" stroke-width="6"/>
+    <path d="M812 28V208H1172" fill="none" stroke="#849296" stroke-width="6"/>
+    <path d="M906 226H1006V247H906Z" fill="#f4f2ec" stroke="#121e23" stroke-width="6"/>
+    <!-- cajones -->
+    <path d="M60 60V252M176 60V252M292 60V252M408 60V252M524 60V252M640 60V252" stroke="#f4f2ec" stroke-width="7"/>
+    <use href="#coche" x="118" y="152" fill="#e5e5e1"/>
+    <use href="#coche" x="234" y="152" fill="#3a525d"/>
+    <use href="#coche" x="582" y="152" fill="#c6cac8"/>
+  </g>
+
+  <!-- barda -->
+  <path d="M28 542H420M640 542H912M1000 542H1172" stroke="#121e23" stroke-width="22"/>
+  <g fill="#121e23"><rect x="390" y="524" width="34" height="36" rx="4"/><rect x="636" y="524" width="34" height="36" rx="4"/><rect x="880" y="524" width="34" height="36" rx="4"/><rect x="998" y="524" width="34" height="36" rx="4"/></g>
+
+  <!-- caseta -->
+  <g stroke="#121e23" stroke-width="6" stroke-linejoin="round">
+    <rect x="688" y="344" width="176" height="176" rx="10" fill="#f4f2ec"/>
+    <path d="M688 344L720 376M864 344L832 376M688 520L720 488M864 520L832 488M720 376H832V488H720Z" fill="none" stroke="#aab2b3" stroke-width="5"/>
+    <rect x="688" y="344" width="176" height="176" rx="10" fill="none"/>
+  </g>
+
+  <!-- pluma -->
+  <g stroke="#121e23" stroke-width="5" stroke-linejoin="round">
+    <rect x="412" y="474" width="246" height="24" rx="6" fill="#f4f2ec"/>
+    <path d="M430 477H464V495H430ZM498 477H532V495H498ZM566 477H600V495H566Z" fill="#a82431" stroke="none"/>
+    <rect x="412" y="474" width="246" height="24" rx="6" fill="none"/>
+    <rect x="632" y="462" width="38" height="48" rx="6" fill="#21343d"/>
+  </g>
+
+  <!-- quien llega -->
+  <use href="#coche" x="532" y="646" fill="#e5e5e1"/>
+  <g stroke="#121e23" stroke-width="5"><ellipse cx="956" cy="606" rx="34" ry="18" fill="#3a525d"/><circle cx="956" cy="602" r="15" fill="#c6cac8"/></g>
+
+  <!-- por dónde pasa cada quien -->
+  <g fill="none" stroke="#a82431" stroke-width="10" stroke-dasharray="22 16">
+    <path d="M532 452C532 360 466 380 466 274" marker-end="url(#punta)"/>
+    <path d="M956 568V304" marker-end="url(#punta)"/>
+  </g>
+
+  <!-- puntos -->
+  <g stroke="#121e23" stroke-width="6" stroke-linecap="round" fill="none"><path d="M330 430L424 484"/><path d="M1066 470L994 512"/></g>
+  <g fill="#f4f2ec" stroke="#121e23" stroke-width="6"><circle cx="424" cy="486" r="11"/><circle cx="988" cy="514" r="11"/></g>
+  <g fill="#121e23"><circle cx="776" cy="432" r="48"/><circle cx="300" cy="430" r="48"/><circle cx="1094" cy="456" r="48"/><circle cx="350" cy="152" r="48"/></g>
+  <g class="titulo centro" font-size="68" fill="#f4f2ec">
+    <text x="776" y="456">1</text><text x="300" y="454">2</text><text x="1094" y="480">3</text><text x="350" y="176">4</text>
+  </g>
+
+  <!-- nombres -->
+  <g fill="#121e23"><circle cx="64" cy="864" r="34"/><circle cx="64" cy="952" r="34"/><circle cx="484" cy="864" r="34"/><circle cx="484" cy="952" r="34"/></g>
+  <g class="titulo centro" font-size="48" fill="#f4f2ec">
+    <text x="64" y="881">1</text><text x="64" y="969">2</text><text x="484" y="881">3</text><text x="484" y="969">4</text>
+  </g>
+  <g class="fuerte" font-size="46" fill="#121e23">
+    <text x="116" y="880">Caseta</text><text x="116" y="968">Pluma</text>
+    <text x="536" y="880">Acceso peatonal</text><text x="536" y="968">Estacionamiento</text>
+  </g>
+</svg>

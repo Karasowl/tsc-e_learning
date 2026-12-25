@@ -1,17 +1,17 @@
-import type { GradingQuestion, GradingQuestionType } from "./grading.js";
+/**
+ * El examen tal como lo vio la persona.
+ *
+ * Al empezar un intento se guarda una copia de las preguntas, las respuestas correctas y
+ * el mínimo para aprobar (`QuizAttempt.rulesSnapshot`). Se presenta, se califica y se
+ * revisa siempre con esa copia: si mañana alguien edita el examen, un resultado de ayer
+ * no cambia ni se queda sin preguntas.
+ *
+ * El formato 1 (intentos de antes) solo traía tipo, puntos y opciones. A esos les faltan
+ * los textos, y se completan con la pregunta viva (ver `withLiveTexts`).
+ */
+import { countGaps, type GradingQuestion, type GradingQuestionType } from "./grading.js";
 
-// Immutable evaluation seal.
-//
-// When a student starts a quiz attempt we freeze the rules they are graded
-// against into `QuizAttempt.rulesSnapshot` (JSON) + `QuizAttempt.rulesVersion`
-// (the course version at that moment). Grading (on submit) and the compliance
-// report evaluate pass/fail against this snapshot, NOT the live quiz, so an
-// instructor editing the exam later can never re-write a historical verdict.
-//
-// Attempts created before this feature (seed/migrated) have no snapshot; every
-// reader falls back to the live quiz rule, preserving the previous behavior.
-
-export const RULES_SNAPSHOT_FORMAT = 1;
+export const RULES_SNAPSHOT_FORMAT = 2;
 export const DEFAULT_PASSING_PERCENT = 80;
 
 export type RulesSnapshotOption = {
@@ -27,53 +27,62 @@ export type RulesSnapshotQuestion = {
   id: string;
   type: GradingQuestionType;
   points: number;
+  /** Null solo en intentos de antes. */
+  prompt: string | null;
+  description: string | null;
+  explanation: string | null;
+  topic: string | null;
+  imageAssetId: string | null;
   options: RulesSnapshotOption[];
 };
 
 export type RulesSnapshot = {
-  /** Snapshot format version, so the shape can evolve without misreading old rows. */
   format: number;
-  /** ISO timestamp when the attempt (and thus the seal) was created. */
   capturedAt: string;
-  /** Course version the attempt was rendered under (the "pill" the UI shows). */
   courseVersion: number | null;
-  /** Frozen passing threshold (percent). */
   passingScorePercent: number;
-  /** Frozen time limit in seconds, if the quiz had one. */
   timeLimitSec: number | null;
-  /** Sum of question points at capture time. */
   totalMarks: number;
-  /** Frozen questions + correct keys used to grade this attempt. */
+  /** En el orden en que le salieron a la persona. */
   questions: RulesSnapshotQuestion[];
 };
 
-/** Null/blank passing thresholds default to the platform minimum (80%). */
+/** Sin mínimo definido vale el de la plataforma. */
 export function normalizePassingPercent(passing: number | null | undefined): number {
   return typeof passing === "number" && Number.isFinite(passing) ? passing : DEFAULT_PASSING_PERCENT;
 }
+
+/** Lo que hace falta de una pregunta para sellarla. */
+export type SnapshotSource = GradingQuestion &
+  Partial<Pick<RulesSnapshotQuestion, "prompt" | "description" | "explanation" | "topic" | "imageAssetId">>;
 
 export function buildRulesSnapshot(input: {
   courseVersion: number | null;
   passingScorePercent: number | null;
   timeLimitSec: number | null;
-  questions: GradingQuestion[];
+  questions: SnapshotSource[];
   capturedAt?: Date;
 }): RulesSnapshot {
-  const questions: RulesSnapshotQuestion[] = input.questions.map((question) => ({
-    id: question.id,
-    type: question.type,
-    points: question.points,
-    options: question.options.map((option) => ({
-      id: option.id,
-      label: option.label,
-      value: option.value,
-      gapMatch: option.gapMatch,
-      isCorrect: option.isCorrect,
-      position: option.position
-    }))
-  }));
-
-  const totalMarks = round2(questions.reduce((sum, question) => sum + question.points, 0));
+  const questions = input.questions.map(
+    (question): RulesSnapshotQuestion => ({
+      id: question.id,
+      type: question.type,
+      points: question.points,
+      prompt: question.prompt ?? null,
+      description: question.description ?? null,
+      explanation: question.explanation ?? null,
+      topic: question.topic?.trim() || null,
+      imageAssetId: question.imageAssetId ?? null,
+      options: question.options.map((option) => ({
+        id: option.id,
+        label: option.label,
+        value: option.value,
+        gapMatch: option.gapMatch,
+        isCorrect: option.isCorrect,
+        position: option.position
+      }))
+    })
+  );
 
   return {
     format: RULES_SNAPSHOT_FORMAT,
@@ -81,29 +90,21 @@ export function buildRulesSnapshot(input: {
     courseVersion: input.courseVersion,
     passingScorePercent: normalizePassingPercent(input.passingScorePercent),
     timeLimitSec: input.timeLimitSec ?? null,
-    totalMarks,
+    totalMarks: sumPoints(questions),
     questions
   };
 }
 
-/**
- * Parse a stored snapshot back into a typed object. Returns null when the value
- * is absent or malformed, which every caller treats as "fall back to the live
- * rule" (the pre-seal behavior). A snapshot is only usable if it carries a
- * numeric passing threshold and a questions array.
- */
+/** Lee la copia guardada. Null si no hay o no sirve: entonces vale el examen de hoy. */
 export function parseRulesSnapshot(value: unknown): RulesSnapshot | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  const snapshot = asRecord(value);
+  if (!snapshot) {
     return null;
   }
-  const snapshot = value as Record<string, unknown>;
-  if (typeof snapshot.passingScorePercent !== "number" || !Number.isFinite(snapshot.passingScorePercent)) {
+  const passing = snapshot.passingScorePercent;
+  if (typeof passing !== "number" || !Number.isFinite(passing) || !Array.isArray(snapshot.questions)) {
     return null;
   }
-  if (!Array.isArray(snapshot.questions)) {
-    return null;
-  }
-
   const questions = snapshot.questions
     .map(parseSnapshotQuestion)
     .filter((question): question is RulesSnapshotQuestion => question !== null);
@@ -112,90 +113,96 @@ export function parseRulesSnapshot(value: unknown): RulesSnapshot | null {
     format: typeof snapshot.format === "number" ? snapshot.format : 0,
     capturedAt: typeof snapshot.capturedAt === "string" ? snapshot.capturedAt : "",
     courseVersion: typeof snapshot.courseVersion === "number" ? snapshot.courseVersion : null,
-    passingScorePercent: snapshot.passingScorePercent,
+    passingScorePercent: passing,
     timeLimitSec: typeof snapshot.timeLimitSec === "number" ? snapshot.timeLimitSec : null,
-    totalMarks: typeof snapshot.totalMarks === "number" ? snapshot.totalMarks : round2(questions.reduce((sum, q) => sum + q.points, 0)),
+    totalMarks: typeof snapshot.totalMarks === "number" ? snapshot.totalMarks : sumPoints(questions),
     questions
   };
 }
 
-/** The passing threshold that governs an attempt: the frozen one if sealed, else live. */
+/** El mínimo que rige un intento: el sellado o, si no hay sello, el de hoy. */
 export function effectivePassingPercent(snapshot: RulesSnapshot | null, livePassing: number | null): number {
-  if (snapshot) {
-    return snapshot.passingScorePercent;
-  }
-  return normalizePassingPercent(livePassing);
+  return snapshot ? snapshot.passingScorePercent : normalizePassingPercent(livePassing);
 }
 
-/** Grading questions to score an attempt against: the frozen set if sealed, else the caller's live set. */
+/** Preguntas listas para calificar. */
 export function snapshotGradingQuestions(snapshot: RulesSnapshot): GradingQuestion[] {
   return snapshot.questions.map((question) => ({
     id: question.id,
     type: question.type,
     points: question.points,
-    options: question.options.map((option) => ({
-      id: option.id,
-      label: option.label,
-      value: option.value,
-      gapMatch: option.gapMatch,
-      isCorrect: option.isCorrect,
-      position: option.position
-    }))
+    gaps: question.type === "FILL_IN_THE_BLANK" ? countGaps(question.prompt ?? "") : 0,
+    options: question.options.map((option) => ({ ...option }))
   }));
 }
 
-/**
- * Short, stable tag over the snapshot for the "Resultados con sello" UI. Same
- * snapshot -> same tag; any edit to the frozen rules would change it (though the
- * stored snapshot is never mutated, so the tag is a display/integrity marker).
- */
-export function snapshotSeal(snapshot: RulesSnapshot): string {
-  const json = JSON.stringify(snapshot);
-  let hash = 2166136261;
-  for (let index = 0; index < json.length; index += 1) {
-    hash ^= json.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+type LiveTexts = Pick<RulesSnapshotQuestion, "prompt" | "description" | "explanation" | "topic" | "imageAssetId"> & {
+  id: string;
+};
+
+/** Pone a un sello de antes los textos que no guardaba, tomados de las preguntas de hoy. */
+export function withLiveTexts(snapshot: RulesSnapshot, live: LiveTexts[]): RulesSnapshot {
+  if (snapshot.format >= 2) {
+    return snapshot;
   }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  const byId = new Map(live.map((question) => [question.id, question]));
+  return {
+    ...snapshot,
+    questions: snapshot.questions.map((question) => {
+      const texts = byId.get(question.id);
+      return {
+        ...question,
+        prompt: question.prompt ?? texts?.prompt ?? "Pregunta retirada del examen",
+        description: question.description ?? texts?.description ?? null,
+        explanation: question.explanation ?? texts?.explanation ?? null,
+        topic: question.topic ?? texts?.topic ?? null,
+        imageAssetId: question.imageAssetId ?? texts?.imageAssetId ?? null
+      };
+    })
+  };
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+const textOrNull = (value: unknown) => (typeof value === "string" ? value : null);
+
 function parseSnapshotQuestion(value: unknown): RulesSnapshotQuestion | null {
-  if (!value || typeof value !== "object") {
+  const question = asRecord(value);
+  if (!question || typeof question.id !== "string" || typeof question.type !== "string") {
     return null;
   }
-  const question = value as Record<string, unknown>;
-  if (typeof question.id !== "string" || typeof question.type !== "string") {
-    return null;
-  }
-  const options = Array.isArray(question.options)
-    ? question.options.map(parseSnapshotOption).filter((option): option is RulesSnapshotOption => option !== null)
-    : [];
   return {
     id: question.id,
     type: question.type as GradingQuestionType,
     points: typeof question.points === "number" ? question.points : 0,
-    options
+    prompt: textOrNull(question.prompt),
+    description: textOrNull(question.description),
+    explanation: textOrNull(question.explanation),
+    topic: textOrNull(question.topic),
+    imageAssetId: textOrNull(question.imageAssetId),
+    options: Array.isArray(question.options)
+      ? question.options.map(parseSnapshotOption).filter((option): option is RulesSnapshotOption => option !== null)
+      : []
   };
 }
 
 function parseSnapshotOption(value: unknown): RulesSnapshotOption | null {
-  if (!value || typeof value !== "object") {
-    return null;
-  }
-  const option = value as Record<string, unknown>;
-  if (typeof option.id !== "string") {
+  const option = asRecord(value);
+  if (!option || typeof option.id !== "string") {
     return null;
   }
   return {
     id: option.id,
-    label: typeof option.label === "string" ? option.label : "",
-    value: typeof option.value === "string" ? option.value : "",
-    gapMatch: typeof option.gapMatch === "string" ? option.gapMatch : null,
+    label: textOrNull(option.label) ?? "",
+    value: textOrNull(option.value) ?? "",
+    gapMatch: textOrNull(option.gapMatch),
     isCorrect: option.isCorrect === true,
     position: typeof option.position === "number" ? option.position : 0
   };
 }
 
-function round2(value: number) {
-  return Number(value.toFixed(2));
+function sumPoints(questions: Array<{ points: number }>): number {
+  return Number(questions.reduce((sum, question) => sum + question.points, 0).toFixed(2));
 }

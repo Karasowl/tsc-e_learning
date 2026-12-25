@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Extintor rojo delante de una llama</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+
+  <g transform="translate(866 360) scale(0.93) translate(-866 -366)">
+    <!-- llama -->
+    <path d="M866 34C896 132 1000 196 1058 300C1078 270 1086 236 1080 200C1156 282 1196 380 1184 470C1168 606 1036 700 866 700C696 700 560 606 546 470C536 372 584 300 640 236C646 292 660 322 690 346C700 226 790 140 866 34Z" fill="#f4f2ec"/>
+    <path d="M866 252C890 322 958 366 996 436C1008 420 1014 398 1012 376C1060 432 1080 486 1072 536C1058 630 974 700 866 700C758 700 672 630 660 536C654 478 682 434 716 394C722 430 732 450 752 466C760 386 816 330 866 252Z" fill="#c6cac8"/>
+
+    <!-- extintor -->
+    <g stroke="#121e23" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M886 226H930C976 226 994 254 994 300V470" fill="none" stroke-width="36"/>
+      <path d="M886 226H930C976 226 994 254 994 300V470" fill="none" stroke="#3a525d" stroke-width="22"/>
+      <path d="M976 470H1012L1020 588H968Z" fill="#21343d"/>
+      <path d="M780 654H952V672Q952 682 942 682H790Q780 682 780 672Z" fill="#21343d"/>
+      <path d="M770 356C770 306 804 280 838 270H894C928 280 962 306 962 356V644Q962 662 944 662H788Q770 662 770 644Z" fill="#a82431"/>
+      <path d="M916 278C944 294 962 320 962 356V644Q962 662 944 662H918Q926 654 926 640V356C926 326 924 298 916 278Z" fill="#8a232e" stroke="none"/>
+      <path d="M790 356C792 328 804 310 824 300" fill="none" stroke="#f4f2ec" stroke-width="10" opacity="0.35"/>
+      <path d="M770 356C770 306 804 280 838 270H894C928 280 962 306 962 356V644Q962 662 944 662H788Q770 662 770 644Z" fill="none"/>
+      <path d="M868 192H716C700 192 692 200 692 214" fill="none" stroke-width="28"/>
+      <path d="M868 192H716C700 192 692 200 692 214" fill="none" stroke="#3a525d" stroke-width="14"/>
+      <path d="M836 246H896V272H836Z" fill="#849296"/>
+      <path d="M842 184H890V250H842Z" fill="#c6cac8"/>
+      <path d="M872 164L724 116C712 112 704 114 696 118" fill="none" stroke-width="28"/>
+      <path d="M872 164L724 116C712 112 704 114 696 118" fill="none" stroke="#21343d" stroke-width="14"/>
+      <path d="M850 190V162Q850 150 862 150H880Q892 150 892 162V190Z" fill="#aab2b3"/>
+      <circle cx="866" cy="226" r="34" fill="#121e23"/>
+      <circle cx="866" cy="226" r="24" fill="#f4f2ec" stroke="none"/>
+      <path d="M866 230V208" stroke-width="7"/>
+      <rect x="798" y="396" width="116" height="150" rx="8" fill="#f4f2ec"/>
+      <path d="M818 430H890M818 462H872" stroke="#849296" stroke-width="13"/>
+      <rect x="816" y="490" width="36" height="36" rx="5" fill="#21343d" stroke="none"/>
+      <rect x="860" y="490" width="36" height="36" rx="5" fill="#21343d" stroke="none"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <title>Teléfono con una llamada de un desconocido y una señal de alerta</title>
+  <rect width="1280" height="720" fill="#121e23"/>
+  <path d="M560 0H1280V720H380Z" fill="#182830"/>
+
+  <g transform="translate(886 364) rotate(6)">
+    <!-- timbra -->
+    <g fill="none" stroke-width="18" stroke-linecap="round">
+      <path d="M208 -150C238 -60 238 60 208 150M-208 -10C-222 60 -222 100 -208 150" stroke="#5f727a"/>
+      <path d="M262 -196C304 -76 304 76 262 196M-262 60C-272 110 -272 140 -262 196" stroke="#3a525d"/>
+    </g>
+
+    <!-- teléfono -->
+    <rect x="-160" y="-316" width="320" height="632" rx="50" fill="#f4f2ec"/>
+    <path d="M-160 262V266A50 50 0 0 0 -110 316H110A50 50 0 0 0 160 266V262Z" fill="#d8dad7"/>
+    <rect x="-136" y="-292" width="272" height="584" rx="30" fill="#21343d"/>
+    <rect x="-36" y="-272" width="72" height="12" rx="6" fill="#121e23"/>
+
+    <!-- quién llama: nadie sabe -->
+    <circle cy="-116" r="88" fill="#3a525d"/>
+    <path d="M-60 -52C-58 -88 -34 -100 0 -100C34 -100 58 -88 60 -52A88 88 0 0 1 -60 -52Z" fill="#aab2b3"/>
+    <circle cy="-142" r="34" fill="#aab2b3"/>
+    <rect x="-94" y="8" width="188" height="22" rx="11" fill="#f4f2ec"/>
+    <rect x="-58" y="50" width="116" height="16" rx="8" fill="#5f727a"/>
+
+    <!-- colgar y contestar -->
+    <circle cx="-60" cy="186" r="58" fill="#a82431"/>
+    <path d="M-96 196C-96 178 -84 170 -60 170C-36 170 -24 178 -24 196V202Q-24 208 -30 208H-40Q-46 208 -46 202V194C-54 191 -66 191 -74 194V202Q-74 208 -80 208H-90Q-96 208 -96 202Z" fill="#f4f2ec"/>
+    <circle cx="74" cy="186" r="42" fill="#5f727a"/>
+    <path d="M-26 7C-26 -6 -17 -12 0 -12C17 -12 26 -6 26 7V11Q26 16 21 16H14Q10 16 10 11V6C4 4 -4 4 -10 6V11Q-10 16 -14 16H-21Q-26 16 -26 11Z" transform="translate(74 186) rotate(-130)" fill="#d8dad7"/>
+  </g>
+
+  <!-- alerta -->
+  <path d="M618 104Q640 66 662 104L754 262Q774 300 732 300H548Q506 300 526 262Z" fill="#a82431" stroke="#182830" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M626 156H654L648 226H632Z" fill="#f4f2ec" stroke="#f4f2ec" stroke-width="6" stroke-linejoin="round"/>
+  <circle cx="640" cy="258" r="13" fill="#f4f2ec"/>
+</svg>

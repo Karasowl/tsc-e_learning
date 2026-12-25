@@ -1,363 +1,246 @@
-import { getPrisma } from "@tsc-capacita/db";
+/** Reporte interno de capacitación, en pantalla y en Excel, con los mismos filtros. */
 import type { Prisma } from "@prisma/client";
-import ExcelJS from "exceljs";
+import { getPrisma } from "@tsc-capacita/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { isAdmin, isTeacherOrAdmin, requireAuth, type AuthContext } from "../lib/auth.js";
-import {
-  effectivePassingPercent,
-  parseRulesSnapshot,
-  snapshotSeal,
-  type RulesSnapshot
-} from "../lib/rules-snapshot.js";
+import type { AssignmentRow, TrainingReport, TrainingStatus } from "../contract.js";
+import { assignmentWhere } from "../lib/assignment-filters.js";
+import { logAdminAction } from "../lib/audit.js";
+import { authorize, type AuthContext } from "../lib/auth.js";
+import { countAll, toCompliance } from "../lib/compliance.js";
+import { assertDayOrder, dayFilter, fromDay, toDay } from "../lib/day-range.js";
+import { sendExcel, type ExcelColumn, type ExcelFact } from "../lib/excel.js";
+import { pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { averageScore } from "../lib/person-progress.js";
+import { courseScope, enrollmentScope, serviceScope } from "../lib/scope.js";
+import { getSettings } from "../lib/settings.js";
+import { plural } from "../lib/text.js";
+import { formatLongDate, localDayKey } from "../lib/time.js";
+import { TRAINING_STATUSES, TRAINING_STATUS_LABEL, trainingStatusWhere } from "../lib/training-status.js";
+import { assignmentRow, assignmentSelect } from "../lib/views.js";
 
-const reportQuerySchema = z.object({
-  courseId: z.string().optional()
+const idFilter = z.string().max(60).optional();
+const filters = z.object({
+  search: z.string().trim().max(120).optional(),
+  courseId: idFilter,
+  serviceId: idFilter,
+  clientId: idFilter,
+  teacherId: idFilter,
+  status: z.enum(TRAINING_STATUSES).optional(),
+  from: fromDay.optional(),
+  to: toDay.optional()
 });
+type Filters = z.output<typeof filters>;
 
-const exportQuerySchema = z.object({
-  courseId: z.string().optional(),
-  q: z.string().trim().optional(),
-  // Mismos valores que produce el veredicto (y que usa el filtro de estado de la
-  // pantalla del instructor): el Excel debe poder acotarse igual que la tabla.
-  status: z
-    .enum(["En Progreso", "No hay examen", "Pendiente", "Examen sin realizar", "Aprobado", "Reprobado"])
-    .optional()
-});
-
-type StudentReportStatus =
-  | "En Progreso"
-  | "No hay examen"
-  | "Pendiente"
-  | "Examen sin realizar"
-  | "Aprobado"
-  | "Reprobado";
-
-type StudentReport = Awaited<ReturnType<typeof buildStudentReport>>;
-type StudentReportRow = StudentReport["rows"][number];
-
-export async function registerReportRoutes(server: FastifyInstance) {
-  server.get("/reports/students", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-
-    if (!isTeacherOrAdmin(auth)) {
-      return reply.code(403).send({ error: "Teacher or admin role required" });
-    }
-
-    const parsed = reportQuerySchema.safeParse(request.query);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    return buildStudentReport(auth, parsed.data.courseId);
-  });
-
-  server.get("/reports/students/export.xlsx", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-
-    if (!isTeacherOrAdmin(auth)) {
-      return reply.code(403).send({ error: "Teacher or admin role required" });
-    }
-
-    const parsed = exportQuerySchema.safeParse(request.query);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    // El Excel respeta la misma búsqueda y filtro de estado que la pantalla,
-    // para que lo exportado coincida con lo que el admin está viendo.
-    const report = filterStudentReport(
-      await buildStudentReport(auth, parsed.data.courseId),
-      parsed.data.q,
-      parsed.data.status
-    );
-    const workbook = buildReportWorkbook(report);
-    const buffer = await workbook.xlsx.writeBuffer();
-
-    return reply
-      .header(
-        "content-type",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      )
-      .header(
-        "content-disposition",
-        `attachment; filename="reporte-colaboradores-tsc.xlsx"`
-      )
-      .send(Buffer.from(buffer));
-  });
-}
-
-async function buildStudentReport(auth: AuthContext, courseId: string | undefined) {
-  const courseWhere = reportCourseWhere(auth, courseId);
-  const courses = await getPrisma().course.findMany({
-    where: courseWhere,
-    include: {
-      quizzes: {
-        // El veredicto se emite contra el examen final PUBLICADO: un borrador o
-        // un examen archivado no puede decidir Aprobado/Reprobado.
-        where: { status: "PUBLISHED" },
-        orderBy: [{ position: "desc" }, { title: "desc" }],
-        take: 1
-      },
-      enrollments: {
-        include: {
-          user: {
-            include: {
-              quizAttempts: {
-                orderBy: { startedAt: "desc" }
-              }
-            }
-          }
-        },
-        orderBy: {
-          enrolledAt: "desc"
-        }
-      }
-    },
-    orderBy: {
-      title: "asc"
-    }
-  });
-
-  const rows = courses.flatMap((course) => {
-    const finalQuiz = course.quizzes[0] ?? null;
-
-    return course.enrollments.map((enrollment) => {
-      const attempt = finalQuiz
-        ? enrollment.user.quizAttempts.find((candidate) => candidate.quizId === finalQuiz.id) ?? null
-        : null;
-      // The verdict is locked to the rules the student rendered under (the seal),
-      // not the live exam. Sealed attempts carry a snapshot; older ones fall back.
-      const snapshot = attempt ? parseRulesSnapshot(attempt.rulesSnapshot) : null;
-      const status = reportStatus(enrollment.status, finalQuiz, attempt, snapshot);
-
-      return {
-        studentId: enrollment.user.id,
-        studentName: enrollment.user.displayName,
-        email: enrollment.user.email,
-        serviceLabel: enrollment.user.serviceLabel,
-        courseId: course.id,
-        courseTitle: course.title,
-        enrollmentStatus: enrollment.status,
-        progressPercent: decimalToNumber(enrollment.progressPercent),
-        enrolledAt: enrollment.enrolledAt,
-        completedAt: enrollment.completedAt,
-        finalQuiz: finalQuiz
-          ? {
-              id: finalQuiz.id,
-              title: finalQuiz.title,
-              passingScorePercent: decimalToNumber(finalQuiz.passingScorePercent)
-            }
-          : null,
-        latestAttempt: attempt
-          ? {
-              id: attempt.id,
-              status: attempt.status,
-              result: attempt.result,
-              scorePercent: decimalToNumber(attempt.scorePercent),
-              earnedMarks: decimalToNumber(attempt.earnedMarks),
-              totalMarks: decimalToNumber(attempt.totalMarks),
-              startedAt: attempt.startedAt,
-              submittedAt: attempt.submittedAt,
-              // Evaluation seal for "Resultados con sello": whether the verdict is
-              // locked, the course version pill, the frozen passing threshold, when
-              // it was sealed, and a short integrity tag.
-              sealed: snapshot !== null,
-              rulesVersion: attempt.rulesVersion,
-              passingScorePercent: effectivePassingPercent(
-                snapshot,
-                finalQuiz?.passingScorePercent ? finalQuiz.passingScorePercent.toNumber() : null
-              ),
-              sealedAt: snapshot?.capturedAt ?? null,
-              seal: snapshot ? snapshotSeal(snapshot) : null
-            }
-          : null,
-        status
-      };
-    });
-  });
-
-  return {
-    summary: summarize(rows.map((row) => row.status)),
-    rows
-  };
-}
+const order: Prisma.EnrollmentOrderByWithRelationInput[] = [
+  { user: { displayName: "asc" } },
+  { course: { title: "asc" } },
+  { id: "asc" }
+];
 
 /**
- * Filtra las filas del reporte con la MISMA semántica que el filtro en pantalla
- * del instructor: estado del veredicto por igualdad exacta y búsqueda por
- * nombre, correo, servicio o curso (contiene el término, sin distinguir
- * mayúsculas). El resumen se recalcula sobre las filas filtradas. Pura para
- * poder probarse sin base de datos.
+ * Lo que entra al reporte, sin contar el filtro de estado: lo mismo que la lista de
+ * asignaciones, más quién imparte el curso y las fechas.
+ *
+ * La fecha de una asignación es la del día que se acreditó y, mientras siga abierta, la del
+ * día que se asignó o se renovó. Así un mes junta lo que se logró y lo que se empezó en él.
  */
-export function filterStudentReport(
-  report: StudentReport,
-  q: string | undefined,
-  status?: string | undefined
-): StudentReport {
-  const term = q?.trim().toLowerCase();
-  if (!term && !status) {
-    return report;
-  }
-  const rows = report.rows.filter((row) => {
-    if (status && row.status !== status) {
-      return false;
-    }
-    if (!term) {
-      return true;
-    }
-    return (
-      row.studentName.toLowerCase().includes(term) ||
-      row.email.toLowerCase().includes(term) ||
-      (row.serviceLabel ?? "").toLowerCase().includes(term) ||
-      row.courseTitle.toLowerCase().includes(term)
-    );
-  });
+async function reportWhere(auth: AuthContext, query: Filters, now: Date): Promise<Prisma.EnrollmentWhereInput> {
+  const { search, courseId, serviceId, clientId, teacherId } = query;
+  const dates = dayFilter(query);
   return {
-    summary: summarize(rows.map((row) => row.status)),
-    rows
+    AND: [
+      await assignmentWhere(auth, { search, courseId, serviceId, clientId }, now),
+      teacherId ? { course: { teacherId } } : {},
+      dates ? { OR: [{ completedAt: dates }, { completedAt: null, enrolledAt: dates }] } : {}
+    ]
   };
 }
 
-function buildReportWorkbook(report: StudentReport) {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "TSC Capacita";
+const withStatus = (where: Prisma.EnrollmentWhereInput, status: TrainingStatus | undefined, now: Date) =>
+  status ? { AND: [where, trainingStatusWhere(status, now)] } : where;
 
-  const sheet = workbook.addWorksheet("Reporte colaboradores");
-  sheet.columns = [
-    { header: "Colaborador", key: "studentName", width: 32 },
-    { header: "Correo", key: "email", width: 30 },
-    { header: "Servicio", key: "serviceLabel", width: 24 },
-    { header: "Curso", key: "courseTitle", width: 38 },
-    { header: "Avance %", key: "progressPercent", width: 10 },
-    { header: "Examen final", key: "finalQuiz", width: 34 },
-    { header: "Puntaje %", key: "scorePercent", width: 10 },
-    { header: "Estado", key: "status", width: 18 }
-  ];
+type Totals = Pick<TrainingReport, "summary" | "counts"> & { total: number };
 
-  for (const row of report.rows) {
-    sheet.addRow({
-      studentName: row.studentName,
-      email: row.email,
-      serviceLabel: row.serviceLabel ?? "Sin servicio",
-      courseTitle: row.courseTitle,
-      progressPercent: row.progressPercent ?? 0,
-      finalQuiz: row.finalQuiz?.title ?? "Sin examen",
-      scorePercent: row.latestAttempt?.scorePercent ?? "N/D",
-      status: row.status
+/** Los números de arriba, siempre de lo mismo que enseña la lista. */
+async function reportTotals(where: Prisma.EnrollmentWhereInput, status: TrainingStatus | undefined, now: Date): Promise<Totals> {
+  const filtered = withStatus(where, status, now);
+  const counts: TrainingReport["counts"] = {
+    NOT_STARTED: 0,
+    IN_PROGRESS: 0,
+    WAITING_SESSION: 0,
+    REINFORCEMENT: 0,
+    OVERDUE: 0,
+    COMPLETED: 0,
+    EXPIRED: 0,
+    SUSPENDED: 0
+  };
+  const [totals, score, settings] = await Promise.all([
+    countAll(filtered, now),
+    averageScore(filtered),
+    getSettings(),
+    ...TRAINING_STATUSES.map(async (item) => {
+      counts[item] = await getPrisma().enrollment.count({ where: withStatus(where, item, now) });
+    })
+  ]);
+  const { people, assigned, enrolled, overdue, reinforcement } = totals;
+  return {
+    summary: { ...toCompliance(totals, settings.light), people, ahead: enrolled - assigned, overdue, reinforcement, averageScore: score },
+    counts,
+    total: status ? counts[status] : TRAINING_STATUSES.reduce((sum, item) => sum + counts[item], 0)
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Excel
+// ---------------------------------------------------------------------------
+
+const BATCH = 500;
+
+type ExportRow = AssignmentRow & { certificate: { folio: string; state: string } | null };
+
+const date = (value: string | null) => (value ? new Date(value) : null);
+
+const COLUMNS: ExcelColumn<ExportRow>[] = [
+  { label: "Colaborador", width: 32, value: (row) => row.person.name },
+  { label: "Número de empleado", width: 22, value: (row) => row.person.employeeCode },
+  { label: "Puesto", width: 24, value: (row) => row.person.jobTitle },
+  { label: "Cliente", width: 26, value: (row) => row.service?.clientName ?? null },
+  { label: "Servicio", width: 28, value: (row) => row.service?.name ?? null },
+  { label: "Curso", width: 40, value: (row) => row.course.title },
+  { label: "Estado", width: 28, value: (row) => TRAINING_STATUS_LABEL[row.status] },
+  { label: "Avance", width: 12, kind: "percent", value: (row) => row.progressPercent },
+  // La de acreditación y, si no ha acreditado, la de su último intento.
+  { label: "Calificación", width: 15, kind: "percent", value: (row) => row.scorePercent ?? row.lastScorePercent },
+  { label: "Asignado", width: 14, kind: "date", value: (row) => date(row.assignedAt) },
+  { label: "Capacitación en sitio", width: 23, kind: "date", value: (row) => date(row.trainedAt) },
+  { label: "Fecha límite", width: 15, kind: "date", value: (row) => date(row.dueAt) },
+  { label: "Acreditado", width: 14, kind: "date", value: (row) => date(row.completedAt) },
+  { label: "Vigente hasta", width: 16, kind: "date", value: (row) => date(row.accreditedUntil) },
+  { label: "Folio de constancia", width: 26, value: (row) => row.certificate?.folio ?? null },
+  { label: "Constancia", width: 14, value: (row) => row.certificate?.state ?? null },
+  { label: "Última actividad", width: 18, kind: "date", value: (row) => date(row.lastActivityAt) }
+];
+
+/** Los renglones de 500 en 500, en el orden en que se pidieron. */
+async function* exportRows(ids: string[], now: Date): AsyncGenerator<ExportRow> {
+  const prisma = getPrisma();
+  for (let start = 0; start < ids.length; start += BATCH) {
+    const batch = ids.slice(start, start + BATCH);
+    const rows = await prisma.enrollment.findMany({ where: { id: { in: batch } }, select: assignmentSelect });
+    // La última de cada persona en cada curso, para que una revocada no pase por vigente.
+    const certificates = await prisma.certificate.findMany({
+      where: { userId: { in: rows.map((row) => row.user.id) }, courseId: { in: rows.map((row) => row.course.id) } },
+      orderBy: [{ cycle: "desc" }, { issuedAt: "desc" }],
+      distinct: ["userId", "courseId"],
+      select: { userId: true, courseId: true, folio: true, status: true, validUntil: true }
     });
+    const certificateOf = new Map(certificates.map((item) => [`${item.userId}:${item.courseId}`, item]));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    for (const id of batch) {
+      const row = byId.get(id);
+      if (row) {
+        const mine = certificateOf.get(`${row.user.id}:${row.course.id}`);
+        const state = mine?.status === "REVOKED" ? "Revocada" : mine?.validUntil && mine.validUntil < now ? "Vencida" : "Vigente";
+        yield { ...assignmentRow(row, now), certificate: mine ? { folio: mine.folio, state } : null };
+      }
+    }
   }
+}
 
-  styleHeaderRow(sheet.getRow(1));
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = { from: "A1", to: "H1" };
-
-  const summarySheet = workbook.addWorksheet("Resumen");
-  summarySheet.columns = [
-    { header: "Estado", key: "label", width: 24 },
-    { header: "Colaboradores", key: "value", width: 16 }
+/** Los filtros en palabras, para la hoja de resumen y la bitácora. */
+async function filterFacts(auth: AuthContext, query: Filters): Promise<ExcelFact[]> {
+  const prisma = getPrisma();
+  const known = { OR: [courseScope(auth), { enrollments: { some: enrollmentScope(auth) } }] } satisfies Prisma.CourseWhereInput;
+  const [course, service, client, teacher] = await Promise.all([
+    query.courseId ? prisma.course.findFirst({ where: { AND: [{ id: query.courseId }, known] }, select: { title: true } }) : null,
+    query.serviceId
+      ? prisma.service.findFirst({ where: { AND: [{ id: query.serviceId }, serviceScope(auth)] }, select: { name: true } })
+      : null,
+    query.clientId
+      ? prisma.client.findFirst({ where: { id: query.clientId, services: { some: serviceScope(auth) } }, select: { name: true } })
+      : null,
+    query.teacherId
+      ? prisma.user.findFirst({ where: { id: query.teacherId, authoredCourses: { some: known } }, select: { displayName: true } })
+      : null
+  ]);
+  const facts = [
+    { label: "Búsqueda", value: query.search },
+    { label: "Curso", value: course?.title },
+    { label: "Cliente", value: client?.name },
+    { label: "Servicio", value: service?.name },
+    { label: "Instructor", value: teacher?.displayName },
+    { label: "Estado", value: query.status && TRAINING_STATUS_LABEL[query.status] },
+    { label: "Desde", value: query.from && formatLongDate(query.from) },
+    { label: "Hasta", value: query.to && formatLongDate(query.to) }
   ];
-  for (const [label, value] of Object.entries(report.summary)) {
-    summarySheet.addRow({ label, value });
-  }
-  summarySheet.addRow({ label: "Total", value: report.rows.length });
-  styleHeaderRow(summarySheet.getRow(1));
-
-  return workbook;
+  return facts.flatMap(({ label, value }) => (value ? [{ label, value }] : []));
 }
 
-function styleHeaderRow(row: ExcelJS.Row) {
-  row.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  row.fill = {
-    type: "pattern",
-    pattern: "solid",
-    fgColor: { argb: "FF131A33" }
-  };
-  row.alignment = { vertical: "middle" };
-}
-
-function reportCourseWhere(auth: AuthContext, courseId: string | undefined): Prisma.CourseWhereInput {
-  // Single-course report: the owner (teacher of the course) or an admin may inspect
-  // their own course's results even while it is a DRAFT (or ARCHIVED), so they can
-  // validate before publishing. Access stays scoped — a teacher only ever sees a
-  // course that is theirs; a courseId that is not theirs yields an empty report.
-  if (courseId) {
-    if (isAdmin(auth)) {
-      return { id: courseId };
-    }
-    return { id: courseId, teacherId: auth.userId };
-  }
-
-  // Global report (no course filter): published courses only.
-  const base: Prisma.CourseWhereInput = { status: "PUBLISHED" };
-  if (isAdmin(auth)) {
-    return base;
-  }
-  return { ...base, teacherId: auth.userId };
-}
-
-function reportStatus(
-  enrollmentStatus: string,
-  finalQuiz: { passingScorePercent: Prisma.Decimal | null } | null,
-  attempt: {
-    earnedMarks: Prisma.Decimal | null;
-    totalMarks: Prisma.Decimal | null;
-    scorePercent: Prisma.Decimal | null;
-  } | null,
-  snapshot: RulesSnapshot | null
-): StudentReportStatus {
-  if (enrollmentStatus === "ACTIVE") {
-    return "En Progreso";
-  }
-
-  if (!finalQuiz) {
-    return "No hay examen";
-  }
-
-  if (!attempt) {
-    return "Pendiente";
-  }
-
-  if (!attempt.earnedMarks || !attempt.totalMarks || attempt.totalMarks.toNumber() <= 0) {
-    return "Examen sin realizar";
-  }
-
-  const scorePercent = attempt.scorePercent?.toNumber() ?? (attempt.earnedMarks.toNumber() / attempt.totalMarks.toNumber()) * 100;
-  // Compare the frozen score against the SEALED passing threshold (the rule the
-  // student rendered under), not the live exam. Attempts without a seal fall back
-  // to the live quiz threshold, exactly as before this feature.
-  const passingScorePercent = effectivePassingPercent(
-    snapshot,
-    finalQuiz.passingScorePercent ? finalQuiz.passingScorePercent.toNumber() : null
-  );
-  return scorePercent >= passingScorePercent ? "Aprobado" : "Reprobado";
-}
-
-function summarize(statuses: StudentReportStatus[]) {
-  return statuses.reduce<Record<StudentReportStatus, number>>(
-    (summary, status) => ({
-      ...summary,
-      [status]: summary[status] + 1
-    }),
+function summaryFacts({ summary, counts }: Totals, applied: ExcelFact[], status: TrainingStatus | undefined, now: Date): ExcelFact[] {
+  return [
+    { label: "Reporte de capacitación", value: `Al ${formatLongDate(now)}` },
+    ...(applied.length > 0 ? applied : [{ label: "Filtros", value: "Ninguno" }]),
+    { label: "Colaboradores", value: summary.people, kind: "number" },
+    { label: "Cursos asignados", value: summary.assigned, kind: "number" },
+    { label: "Acreditados y vigentes", value: summary.accredited, kind: "number" },
+    { label: "Cumplimiento", value: summary.percent, kind: "percent" },
+    ...(summary.ahead > 0 ? [{ label: "Los adelantan por su cuenta", value: summary.ahead, kind: "number" } satisfies ExcelFact] : []),
+    { label: "Calificación promedio", value: summary.averageScore, kind: "percent" },
+    // Con un solo estado en el archivo, contar los demás confundiría.
+    ...(status ? [] : TRAINING_STATUSES).map(
+      (item): ExcelFact => ({ label: `Estado: ${TRAINING_STATUS_LABEL[item]}`, value: counts[item], kind: "number" })
+    ),
     {
-      "En Progreso": 0,
-      "No hay examen": 0,
-      Pendiente: 0,
-      "Examen sin realizar": 0,
-      Aprobado: 0,
-      Reprobado: 0
+      label: "Cómo se cuenta",
+      value:
+        "El cumplimiento son los cursos acreditados y vigentes entre los asignados. No cuenta lo que está en pausa, a quien ya se dio de baja ni lo que alguien adelanta por su cuenta mientras no lo acredite."
     }
-  );
+  ];
 }
 
-function decimalToNumber(value: Prisma.Decimal | null) {
-  return value === null ? null : value.toNumber();
-}
+export async function registerReportRoutes(server: FastifyInstance) {
+  server.get("/reports/training", async (request): Promise<TrainingReport> => {
+    const auth = await authorize(request, "PEOPLE_VIEW");
+    const query = parse(filters.extend(pageQuery.shape), request.query);
+    assertDayOrder(query);
+    const now = new Date();
+    const where = await reportWhere(auth, query, now);
+    const [{ total, ...totals }, rows] = await Promise.all([
+      reportTotals(where, query.status, now),
+      getPrisma().enrollment.findMany({
+        where: withStatus(where, query.status, now),
+        orderBy: order,
+        ...pageArgs(query),
+        select: assignmentSelect
+      })
+    ]);
+    return { ...pageResult(rows.map((row) => assignmentRow(row, now)), total, query), ...totals };
+  });
 
-export type { StudentReport, StudentReportRow };
+  server.get("/reports/training/export.xlsx", { compress: false }, async (request, reply) => {
+    const auth = await authorize(request, "PEOPLE_VIEW");
+    const query = parse(filters, request.query);
+    assertDayOrder(query);
+    const now = new Date();
+    const where = await reportWhere(auth, query, now);
+    const [totals, applied, rows] = await Promise.all([
+      reportTotals(where, query.status, now),
+      filterFacts(auth, query),
+      getPrisma().enrollment.findMany({ where: withStatus(where, query.status, now), orderBy: order, select: { id: true } })
+    ]);
+    await logAdminAction({
+      actorId: auth.userId,
+      action: "REPORT_EXPORTED",
+      summary: [
+        `Descargó el reporte de capacitación con ${plural(rows.length, "renglón", "renglones")}.`,
+        ...applied.map(({ label, value }) => `${label}: ${String(value)}.`)
+      ].join(" "),
+      logger: request.log
+    });
+    return sendExcel(request, reply, `Reporte de capacitación ${localDayKey(now)}.xlsx`, async (file) => {
+      await file.table("Capacitación", COLUMNS, exportRows(rows.map((row) => row.id), now));
+      file.facts("Resumen", summaryFacts(totals, applied, query.status, now));
+    });
+  });
+}

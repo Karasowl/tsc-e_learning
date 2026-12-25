@@ -123,4 +123,49 @@ describe("quiz grading", () => {
     assert.equal(result.earnedMarks, 1);
     assert.equal(result.scorePercent, 100);
   });
+
+  it("no reprueba por acentos, mayusculas, dobles espacios ni el punto final", () => {
+    const question: GradingQuestion = {
+      id: "t",
+      type: "SHORT_TEXT",
+      points: 1,
+      options: [{ id: "t1", label: "Vía de evacuación", value: "Vía de evacuación", gapMatch: null, isCorrect: true, position: 0 }]
+    };
+    const correct = (text: string) => gradeQuizSubmission([question], [{ questionId: "t", text }]).results[0]!.isCorrect;
+    assert.equal(correct("  via   de EVACUACION. "), true);
+    assert.equal(correct("¿Vía de evacuación?"), true);
+    assert.equal(correct("vía de escape"), false);
+    assert.equal(correct("   "), false);
+  });
+
+  it("califica cada hueco en su lugar y acepta sus formas validas", () => {
+    const question: GradingQuestion = {
+      id: "g",
+      type: "FILL_IN_THE_BLANK",
+      points: 2,
+      gaps: 2,
+      options: [
+        { id: "g1", label: "bitácora / libro de novedades", value: "", gapMatch: null, isCorrect: true, position: 1 },
+        { id: "g2", label: "una hora / 60 minutos", value: "", gapMatch: null, isCorrect: true, position: 2 }
+      ]
+    };
+    const correct = (texts: string[]) => gradeQuizSubmission([question], [{ questionId: "g", texts }]).results[0]!.isCorrect;
+    assert.equal(correct(["Bitacora", "60 minutos"]), true);
+    assert.equal(correct(["libro de novedades", "Una hora"]), true);
+    assert.equal(correct(["una hora", "bitácora"]), false);
+    assert.equal(correct(["bitácora"]), false);
+    assert.equal(correct(["bitácora", ""]), false);
+  });
+
+  it("una pregunta sin respuesta correcta definida no regala puntos", () => {
+    const broken: GradingQuestion = {
+      id: "b",
+      type: "MULTIPLE_CHOICE",
+      points: 1,
+      options: [{ id: "b1", label: "A", value: "A", gapMatch: null, isCorrect: false, position: 0 }]
+    };
+    const blank = gradeQuizSubmission([broken], []);
+    assert.equal(blank.results[0]!.isCorrect, false);
+    assert.equal(blank.totalAnsweredQuestions, 0);
+  });
 });

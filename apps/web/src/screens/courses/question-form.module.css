@@ -1,0 +1,323 @@
+/* Escribir una pregunta dentro de la lista. */
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  padding: var(--s-4) var(--s-4) 0;
+  scroll-margin-top: calc(var(--top-bar) + var(--s-2));
+}
+.form:focus {
+  outline: none;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  /* El botón de cerrar llega a la orilla. */
+  margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) calc(-1 * var(--s-3)) 0;
+}
+
+/* Se ve como un campo, porque es uno más por llenar. */
+.type {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--r);
+  background: var(--field);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.type > span {
+  flex: 1;
+  min-width: 0;
+}
+.type svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-soft);
+}
+.form :has(> .type) {
+  display: flex;
+}
+
+/* El texto invisible de atrás empuja la caja: crece sola, sin medirla. */
+.grow {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.grow::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+.grow > textarea,
+.grow::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid var(--line-field);
+  border-radius: var(--r);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.grow > textarea {
+  width: 100%;
+  background: var(--field);
+  color: var(--text-strong);
+  overflow: hidden;
+  resize: none;
+  transition: border-color var(--fast);
+}
+.grow > textarea::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+.grow > textarea:focus-visible {
+  border-color: var(--red-text);
+  outline-offset: 0;
+}
+.grow > textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.prompt > textarea,
+.prompt::after {
+  min-height: 76px;
+  font-size: 1.0625rem;
+}
+
+.gap {
+  justify-self: start;
+  margin-top: 2px;
+}
+
+.lines {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: 2px;
+}
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.line > button:not(.mark),
+.line > span:last-child:not(.grow) {
+  margin-top: 2px;
+}
+.add {
+  justify-self: start;
+  margin-left: calc(-1 * var(--s-3));
+}
+/* La letra se ve de 32 px y se toca de 48. */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  margin-left: -6px;
+  border-radius: var(--r);
+}
+.mark > span,
+.number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--line-field);
+  border-radius: 50%;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.square > span {
+  border-radius: 8px;
+}
+.mark svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+.mark[aria-pressed="true"] > span {
+  border-color: var(--ok);
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+@media (hover: hover) {
+  .mark:hover > span {
+    border-color: var(--text-soft);
+  }
+  .mark[aria-pressed="true"]:hover > span {
+    border-color: var(--ok-text);
+  }
+}
+.right textarea {
+  border-color: var(--ok);
+}
+.truth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+  margin-top: 2px;
+}
+.truth button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 52px;
+  border: 1.5px solid var(--line-field);
+  border-radius: var(--r);
+  background: var(--field);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.truth svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+.truth [aria-pressed="true"] {
+  border-color: var(--ok);
+  background: var(--ok-wash);
+  color: var(--ok-text);
+}
+.number {
+  flex: none;
+  margin: 8px 6px 8px 0;
+  border-color: transparent;
+  background: var(--mute-wash);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.pair > .grow {
+  grid-column: 2;
+}
+.pair > .grow:first-child {
+  grid-column: 1 / 3;
+}
+.pair > button {
+  grid-column: 3;
+  grid-row: 1;
+}
+.pair > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-soft);
+}
+.pair > .arrow {
+  display: none;
+}
+.pair + .pair {
+  margin-top: var(--s-2);
+}
+@media (min-width: 640px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) var(--tap);
+    justify-items: stretch;
+  }
+  .pair > .grow:first-child {
+    grid-column: 1;
+  }
+  .pair > .grow {
+    grid-column: 3;
+  }
+  .pair > button {
+    grid-column: 4;
+  }
+  .pair > .arrow {
+    display: block;
+    justify-self: center;
+  }
+  .pair > .turn {
+    display: none;
+  }
+  .pair + .pair {
+    margin-top: 0;
+  }
+}
+
+.reads {
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--mute-wash);
+  color: var(--text-strong);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.reads small {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+.reads b {
+  border-bottom: 2px solid var(--ok);
+  font-weight: 600;
+}
+
+.topic {
+  display: grid;
+  gap: var(--s-2);
+}
+.points {
+  max-width: 260px;
+}
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  /* El texto de los botones se alinea con los campos. */
+  margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-3));
+}
+
+/* Guardar queda siempre a la mano, sin ir hasta abajo. */
+.foot {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom));
+  z-index: 3;
+  display: grid;
+  gap: var(--s-2);
+  /* Sin tapar la línea roja que dice cuál se está escribiendo. */
+  margin: 0 calc(-1 * var(--s-4)) 0 calc(3px - var(--s-4));
+  padding: var(--s-3) var(--s-4) var(--s-3) calc(var(--s-4) - 3px);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  background: var(--card);
+}
+.buttons {
+  display: flex;
+  gap: var(--s-2);
+}
+.buttons > button {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+@media (min-width: 640px) {
+  .form {
+    padding: var(--s-5) var(--s-5) 0;
+  }
+  .foot {
+    margin: 0 calc(-1 * var(--s-5)) 0 calc(3px - var(--s-5));
+    padding: var(--s-3) var(--s-5) var(--s-3) calc(var(--s-5) - 3px);
+  }
+  .buttons {
+    justify-content: flex-end;
+  }
+  .buttons > button {
+    flex: none;
+    padding-inline: 20px;
+  }
+}

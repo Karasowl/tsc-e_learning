@@ -1,0 +1,38 @@
+/* Lo que las piezas no dan en la lista de cursos. */
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.name > span:last-child {
+  min-width: 0;
+}
+.name strong {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s-2);
+}
+.status small {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+}
+
+.date {
+  color: var(--text-soft);
+  white-space: nowrap;
+}

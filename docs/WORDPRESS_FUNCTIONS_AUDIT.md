@@ -1,5 +1,8 @@
 # WordPress Functions Audit
 
+> **Histórico.** Cuenta cómo se llegó hasta aquí y ya no describe la plataforma. Lo vigente está en
+> [PRODUCTO.md](./PRODUCTO.md) y [API_RUNTIME.md](./API_RUNTIME.md).
+
 This document tracks production behavior confirmed from the current `capacita` WordPress LMS. The migration should preserve these behaviors first and should not rebuild plugin possibilities that are only present in code.
 
 ## Evidence Sources

@@ -1,5 +1,8 @@
 # VPS Runbook
 
+> **Histórico.** Cuenta cómo se llegó hasta aquí y ya no describe la plataforma. Lo vigente está en
+> [PRODUCTO.md](./PRODUCTO.md) y [API_RUNTIME.md](./API_RUNTIME.md).
+
 ## Goal
 
 The backend must be movable to any VPS owned by the company. The server should not contain special manual edits that are impossible to reproduce.

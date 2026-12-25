@@ -1,0 +1,54 @@
+.label {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  font-weight: 500;
+}
+.notMe {
+  margin: -6px -14px -6px 0;
+}
+.note {
+  color: var(--text-soft);
+  font-size: var(--size-sm);
+  text-align: center;
+}
+.instructions {
+  max-width: 68ch;
+  white-space: pre-line;
+}
+.tips {
+  display: grid;
+  gap: var(--s-3);
+}
+.tips li {
+  display: flex;
+  gap: var(--s-3);
+}
+.tips svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--text-soft);
+}
+
+/* El botón que empieza el examen, siempre a la vista en el teléfono. Con su propia franja, para no
+   quedar encima de lo que se está leyendo. */
+.bar {
+  position: sticky;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom));
+  z-index: 20;
+  margin-inline: calc(var(--page-pad) * -1);
+  padding: var(--s-3) var(--page-pad);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.why {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.what {
+  font-size: var(--size-lg);
+  line-height: 1.45;
+}

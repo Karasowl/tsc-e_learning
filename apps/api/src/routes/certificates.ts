@@ -1,769 +1,280 @@
-import { readFile } from "node:fs/promises";
+/** Constancias: emitir, revocar, imprimir, entregar y verificar. Contrato, sección 10. */
 import { getPrisma } from "@tsc-capacita/db";
-import type { Prisma } from "@prisma/client";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { AppConfig } from "../lib/config.js";
+import type { CertificateCard, CertificateCheck, CertificateRow, CertificateService, CertificatesPage, PendingCertificate } from "../contract.js";
+import { logAdminAction, type AuditActionName } from "../lib/audit.js";
+import { authenticate, authorize, isAdmin, type AuthContext } from "../lib/auth.js";
+import { checkCertificate } from "../lib/certificate-check.js";
+import { sheetImage } from "../lib/certificate-image.js";
+import { renderCertificates } from "../lib/certificate-pdf.js";
 import {
-  certificateFolio,
-  certificateStorageKey,
-  certificateVerificationCode,
-  renderCertificateHtml,
-  resolveCertificateTemplateBody,
-  type CertificateView
-} from "../lib/certificates.js";
-import {
-  renderCertificatePdf,
-  DEFAULT_CERTIFICATE_BACKGROUND_PATH
-} from "../lib/certificate-pdf.js";
-import { isAdmin, requireAuth, type AuthContext } from "../lib/auth.js";
-import { logAdminAction } from "../lib/audit.js";
-import { emitStudentNotification } from "../lib/notifications.js";
-import {
-  LEDGER_SOURCE,
-  XP_CERTIFICATE_ISSUED,
-  detectAscension,
-  ledgerSourceId,
-  rankInfo,
-  totalXp
-} from "../lib/gamification.js";
+  assertNoneRevoked,
+  certificateScope,
+  findCertificates,
+  managedCertificates,
+  pendingCertificates,
+  printableCertificate,
+  visibleCertificate
+} from "../lib/certificate-queries.js";
+import { certificateLabel, markStep, trackSummary, undoStep } from "../lib/certificate-track.js";
+import { assertDayOrder, dayFilter, fromDay, toDay } from "../lib/day-range.js";
+import { attachment } from "../lib/downloads.js";
+import { certificateIssued, certificateRevoked } from "../lib/events.js";
+import { conflict, gone, idParams, notFound, optionalText, pageArgs, pageQuery, pageResult, parse } from "../lib/http.js";
+import { issueCertificate } from "../lib/issue-certificate.js";
+import { transaction } from "../lib/notify.js";
+import { assertNotOwn, assertPersonInScope } from "../lib/scope.js";
+import { getSettings } from "../lib/settings.js";
+import { sentence } from "../lib/text.js";
+import { formatLongDate, formatShortDate } from "../lib/time.js";
+import { isAccredited } from "../lib/training-status.js";
+import { certificateCards, certificateRows, certificateSelect, type CertificateData } from "../lib/views.js";
 
-const issueCertificateSchema = z.object({
-  courseId: z.string().min(1)
+const idField = z.string().min(1).max(60);
+
+const listQuery = pageQuery.extend({
+  search: z.string().trim().max(120).optional(),
+  courseId: idField.optional(),
+  serviceId: idField.optional(),
+  clientId: idField.optional(),
+  stage: z.enum(["ISSUED", "PRINTED", "SIGNED", "DELIVERED"]).optional(),
+  status: z.enum(["ISSUED", "REVOKED"]).optional(),
+  from: fromDay.optional(),
+  to: toDay.optional()
 });
 
-const certificateRefSchema = z.object({
-  certificateId: z.string().min(1)
+const pdfQuery = z.object({ variant: z.enum(["digital", "print"]).default("digital"), download: z.string().max(5).optional() });
+
+const revokeInput = z.object({ reason: z.string().trim().min(5).max(300) });
+
+const trackInput = z.object({
+  ids: z.array(idField).min(1).max(200),
+  step: z.enum(["PRINTED", "SIGNED", "DELIVERED", "CLIENT_SHARED"]),
+  /** Se guarda al entregar: quién la recibió o dónde se dejó. */
+  note: optionalText(300),
+  undo: z.boolean().default(false)
 });
 
-const verificationSchema = z.object({
-  verificationCode: z.string().min(1)
-});
+export async function registerCertificateRoutes(server: FastifyInstance) {
+  // -------------------------------------------------------------------------
+  // Comprobar y ver
+  // -------------------------------------------------------------------------
 
-const adminIssueSchema = z.object({
-  userId: z.string().min(1),
-  courseId: z.string().min(1)
-});
-
-const certInclude = {
-  user: { select: { id: true, displayName: true, email: true } },
-  course: { select: { id: true, title: true, slug: true, teacherId: true } }
-} satisfies Prisma.CertificateInclude;
-
-/**
- * Resultado (puro) de la verificación pública por código. Un diploma REVOKED
- * conserva su fila pero deja de ser válido: la verificación lo dice de frente
- * en vez de fingir que nunca existió.
- */
-export function certificateVerifyOutcome(
-  certificate: { status: string } | null
-): "valid" | "revoked" | "not_found" {
-  if (!certificate) {
-    return "not_found";
-  }
-  if (certificate.status === "REVOKED") {
-    return "revoked";
-  }
-  return certificate.status === "ISSUED" ? "valid" : "not_found";
-}
-
-/**
- * Decisión (pura) de la emisión admin de un diploma: exige inscripción
- * COMPLETED, rechaza duplicar un diploma vigente y, si el existente está
- * revocado, la emisión procede REUTILIZANDO esa fila (nuevo folio y código,
- * misma restricción de un diploma por colaborador+curso).
- */
-export function adminIssueDecision(input: {
-  enrollmentStatus: string | null;
-  existingStatus: string | null;
-}): { kind: "issue" } | { kind: "reissue" } | { kind: "blocked"; reason: "not_completed" | "already_issued" } {
-  if (input.enrollmentStatus !== "COMPLETED") {
-    return { kind: "blocked", reason: "not_completed" };
-  }
-  if (input.existingStatus === "ISSUED") {
-    return { kind: "blocked", reason: "already_issued" };
-  }
-  return input.existingStatus === "REVOKED" ? { kind: "reissue" } : { kind: "issue" };
-}
-
-/**
- * Filtra (puro) los candidatos a emisión admin: inscripciones COMPLETED cuyo
- * colaborador aún no tiene diploma vigente (ISSUED) de ese curso. Un diploma
- * revocado NO bloquea: ese colaborador vuelve a ser candidato a reemisión.
- */
-export function certificateCandidates<T extends { userId: string; courseId: string }>(
-  completedEnrollments: T[],
-  issuedCertificates: Array<{ userId: string; courseId: string }>
-): T[] {
-  const taken = new Set(issuedCertificates.map((cert) => `${cert.userId}:${cert.courseId}`));
-  return completedEnrollments.filter((enrollment) => !taken.has(`${enrollment.userId}:${enrollment.courseId}`));
-}
-
-type IssuedCertificateResult = {
-  certificate: Prisma.CertificateGetPayload<{ include: typeof certInclude }>;
-  xpDelta: number;
-  xpTotal: number;
-};
-
-/**
- * La reemisión encontró que la fila ya NO está revocada (otro proceso la emitió
- * primero). Aborta la transacción sin pisar folio/código ni duplicar la
- * notificación; la ruta lo traduce a 409.
- */
-export class CertificateReissueConflictError extends Error {
-  constructor() {
-    super("El diploma ya no está revocado: otra emisión ganó la carrera.");
-    this.name = "CertificateReissueConflictError";
-  }
-}
-
-/**
- * Núcleo COMPARTIDO de emisión de un diploma (autoservicio del alumno y emisión
- * admin usan exactamente este camino). Debe correr dentro de una transacción:
- * el certificado, su notificación (log + correo al alumno si tiene email real)
- * y el XP del diploma quedan atómicos, de modo que un diploma real SIEMPRE
- * tiene su evento de XP y su aviso.
- *
- * `reissueCertificateId` reutiliza la fila de un diploma REVOCADO del mismo
- * colaborador+curso (nuevo folio, nuevo código, nueva fecha, status ISSUED).
- * El XP es idempotente por curso (clave CERT:<courseId>): una reemisión no
- * vuelve a otorgar los +240, igual que el ledger conserva el XP del diploma
- * revocado (decisión de producto: el historial no se resta).
- */
-export async function issueCertificateWithinTx(
-  tx: Prisma.TransactionClient,
-  args: {
-    userId: string;
-    courseId: string;
-    courseTitle: string;
-    templateId: string | null;
-    issuedAt: Date;
-    reissueCertificateId?: string | null;
-  }
-): Promise<IssuedCertificateResult> {
-  const folio = certificateFolio(args.userId, args.courseId, args.issuedAt);
-  const verificationCode = certificateVerificationCode(args.userId, args.courseId, args.issuedAt);
-  const data = {
-    templateId: args.templateId,
-    status: "ISSUED" as const,
-    folio,
-    verificationCode,
-    pdfStorageKey: certificateStorageKey(folio),
-    issuedAt: args.issuedAt,
-    revokedAt: null
-  };
-
-  let certificate: IssuedCertificateResult["certificate"];
-  if (args.reissueCertificateId) {
-    // Reemisión CONDICIONADA dentro de la transacción: solo procede si la fila
-    // sigue revocada. Si dos admins reemiten a la vez, el perdedor obtiene
-    // count 0 y aborta ANTES de notificar (no pisa el folio/código del ganador
-    // ni duplica el aviso al alumno).
-    const { count } = await tx.certificate.updateMany({
-      where: { id: args.reissueCertificateId, status: "REVOKED" },
-      data
-    });
-    if (count !== 1) {
-      throw new CertificateReissueConflictError();
-    }
-    certificate = await tx.certificate.findUniqueOrThrow({
-      where: { id: args.reissueCertificateId },
-      include: certInclude
-    });
-  } else {
-    certificate = await tx.certificate.create({
-      data: { userId: args.userId, courseId: args.courseId, ...data },
-      include: certInclude
-    });
-  }
-
-  // Incluye al alumno (si tiene email real) y a los destinatarios de reglas;
-  // crea el log aunque no exista ninguna regla.
-  await emitStudentNotification(
-    {
-      eventType: "CERTIFICATE_ISSUED",
-      userId: args.userId,
-      courseId: args.courseId,
-      payload: {
-        certificateId: certificate.id,
-        folio: certificate.folio,
-        verificationCode: certificate.verificationCode
-      }
-    },
-    tx
-  );
-
-  // XP +240 una sola vez (clave idempotente CERT:<courseId>). find-then-create
-  // dentro de la tx: un P2002 capturado abortaría la transacción en Postgres,
-  // así que comprobamos primero. Como el @@unique([userId, courseId]) del cert
-  // serializa las emisiones, aquí no hay competencia por este evento.
-  const xpSourceId = ledgerSourceId(args.userId, `CERT:${args.courseId}`);
-  const existingXp = await tx.achievementEvent.findUnique({
-    where: { sourceSystem_sourceId: { sourceSystem: LEDGER_SOURCE, sourceId: xpSourceId } }
+  server.get("/certificates/verify/:code", async (request): Promise<CertificateCheck> => {
+    const { code } = parse(z.object({ code: z.string().max(300) }), request.params);
+    return checkCertificate(code, request.ip, new Date());
   });
-  let xpDelta = 0;
-  if (!existingXp) {
-    await tx.achievementEvent.create({
-      data: {
-        userId: args.userId,
-        title: `Diploma emitido: ${args.courseTitle}`,
-        points: XP_CERTIFICATE_ISSUED,
-        pointsType: "certificate",
-        occurredAt: args.issuedAt,
-        sourceSystem: LEDGER_SOURCE,
-        sourceId: xpSourceId
-      }
-    });
-    xpDelta = XP_CERTIFICATE_ISSUED;
-  }
 
-  const xpTotal = await totalXp(tx, args.userId);
-  return { certificate, xpDelta, xpTotal };
-}
+  server.get("/certificates/:id", async (request): Promise<CertificateCard> => {
+    const auth = await authenticate(request);
+    const row = await visibleCertificate(auth, parse(idParams, request.params).id);
+    const [card] = await certificateCards([row], new Date());
+    return card!;
+  });
 
-export async function registerCertificateRoutes(server: FastifyInstance, config: AppConfig) {
-  server.get("/certificates", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
+  server.get("/certificates/:id/pdf", async (request, reply) => {
+    const auth = await authenticate(request);
+    const { variant, download } = parse(pdfQuery, request.query);
+    const row = await visibleCertificate(auth, parse(idParams, request.params).id);
+    if (row.status === "REVOKED") {
+      throw await revokedError(row);
     }
+    const item = await printableCertificate(row);
+    const pdf = await renderCertificates([item], variant);
+    const name = `Constancia ${item.snapshot.personName} ${item.snapshot.courseTitle}.pdf`;
+    return sendPdf(reply, pdf, name, download === "1");
+  });
 
-    const certificates = await getPrisma().certificate.findMany({
-      where: certificateAccessWhere(auth),
-      include: {
-        user: {
-          select: { id: true, displayName: true, email: true }
-        },
-        course: {
-          select: { id: true, title: true, slug: true, teacherId: true }
-        }
-      },
-      orderBy: { issuedAt: "desc" }
-    });
+  server.get("/certificates/:id/image", async (request, reply) => {
+    const auth = await authenticate(request);
+    const row = await visibleCertificate(auth, parse(idParams, request.params).id);
+    if (row.status === "REVOKED") {
+      throw await revokedError(row);
+    }
+    const pdf = await renderCertificates([await printableCertificate(row)], "digital");
+    return reply.type("image/webp").send(await sheetImage(pdf));
+  });
 
-    return {
-      certificates: certificates.map(serializeCertificate)
+  // -------------------------------------------------------------------------
+  // Lista y pendientes
+  // -------------------------------------------------------------------------
+
+  server.get("/certificates", async (request): Promise<CertificatesPage> => {
+    const auth = await authorize(request, "PEOPLE_VIEW");
+    const query = parse(listQuery, request.query);
+    assertDayOrder(query);
+    const { courseId, serviceId, clientId } = query;
+    const issuedAt = dayFilter(query);
+    const where = {
+      AND: [
+        certificateScope(auth),
+        courseId ? { courseId } : {},
+        serviceId ? { user: { serviceAssignments: { some: { endedAt: null, serviceId } } } } : {},
+        clientId ? { user: { serviceAssignments: { some: { endedAt: null, service: { clientId } } } } } : {},
+        issuedAt ? { issuedAt } : {}
+      ]
     };
+    const { rows, total, counts } = await findCertificates(where, query, pageArgs(query));
+    return { ...pageResult(await certificateRows(rows, new Date()), total, query), counts };
   });
 
-  server.post("/certificates/issue", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-
-    const parsed = issueCertificateSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const course = await getPrisma().course.findUnique({
-      where: { id: parsed.data.courseId },
-      include: {
-        enrollments: {
-          where: { userId: auth.userId },
-          take: 1
-        },
-        certificates: {
-          where: { userId: auth.userId },
-          take: 1
-        },
-        templateLinks: {
-          include: { template: true },
-          take: 1
-        }
-      }
+  server.get("/certificates/services", async (request): Promise<CertificateService[]> => {
+    const auth = await authorize(request, "PEOPLE_VIEW");
+    return getPrisma().service.findMany({
+      where: isAdmin(auth)
+        ? {}
+        : { assignments: { some: { endedAt: null, user: { certificates: { some: certificateScope(auth) } } } } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, client: { select: { id: true, name: true } } }
     });
+  });
 
-    if (!course) {
-      return reply.code(404).send({ error: "No se encontró el curso" });
+  server.get("/certificates/pending", async (request): Promise<PendingCertificate[]> => {
+    const auth = await authorize(request, "CERTIFICATES_ISSUE");
+    return pendingCertificates(auth, new Date());
+  });
+
+  // -------------------------------------------------------------------------
+  // Emitir y revocar
+  // -------------------------------------------------------------------------
+
+  server.post("/certificates", async (request, reply): Promise<CertificateRow> => {
+    const auth = await authorize(request, "CERTIFICATES_ISSUE");
+    const { userId, courseId } = parse(z.object({ userId: idField, courseId: idField }), request.body);
+    assertNotOwn(auth, [userId], "Tu propia constancia la emite otra persona del equipo.");
+    await assertPersonInScope(auth, userId);
+    const now = new Date();
+    const courseTitle = await assertCanIssue(userId, courseId, now);
+
+    const { outcome, certificate } = await transaction(async (tx) => {
+      const result = await issueCertificate(tx, { userId, courseId, issuedById: auth.userId, now });
+      if (result.outcome === "ISSUED") {
+        await certificateIssued(tx, { userId, courseId, courseTitle, certificate: result.certificate, now });
+      }
+      return result;
+    });
+    const row = await freshCertificate(certificate.id);
+    if (outcome !== "ISSUED") {
+      throw conflict(`${row.user.displayName} ya tiene su constancia de ${courseTitle}, con folio ${row.folio}.`, "ALREADY_ISSUED");
     }
+    await log(request, auth, "CERTIFICATE_ISSUED_BY_ADMIN", `Emitió ${certificateLabel(row)}.`, [row]);
+    reply.code(201);
+    return toRow(row);
+  });
 
-    const isOwnerTeacher = auth.roles.includes("TEACHER") && course.teacherId === auth.userId;
-    const enrollment = course.enrollments[0] ?? null;
-    if (!isAdmin(auth) && !isOwnerTeacher && enrollment?.status !== "COMPLETED") {
-      return reply.code(403).send({ error: "Course completion is required before issuing a certificate" });
-    }
+  server.post("/certificates/:id/revoke", async (request): Promise<CertificateRow> => {
+    const auth = await authorize(request, "CERTIFICATES_ISSUE");
+    const { reason } = parse(revokeInput, request.body);
+    const { id } = parse(idParams, request.params);
+    const [row] = await managedCertificates(auth, [id]);
+    const { userId, folio, course } = row!;
+    const now = new Date();
 
-    const existing = course.certificates[0];
-    if (existing?.status === "REVOKED") {
-      // Un diploma revocado no se re-emite por autoservicio: la revocación es un
-      // acto administrativo y solo un administrador puede volver a emitirlo.
-      return reply.code(409).send({
-        error: "El diploma de este curso fue revocado. Solo un administrador puede volver a emitirlo."
+    // Si dos personas la revocan a la vez, vale el motivo de la primera y sale un solo aviso.
+    const revoked = await transaction(async (tx) => {
+      const { count } = await tx.certificate.updateMany({
+        where: { id, status: "ISSUED" },
+        data: { status: "REVOKED", revokedAt: now, revokedById: auth.userId, revokeReason: reason }
       });
-    }
-    if (existing) {
-      // Diploma ya emitido: NO se re-otorga XP (evita duplicar el +240, y no
-      // suma XP retroactivo por diplomas sembrados que nunca pasaron por aqui).
-      const xpTotal = await totalXp(getPrisma(), auth.userId);
-      return {
-        certificate: serializeCertificate(
-          await getPrisma().certificate.findUniqueOrThrow({
-            where: { id: existing.id },
-            include: {
-              user: { select: { id: true, displayName: true, email: true } },
-              course: { select: { id: true, title: true, slug: true, teacherId: true } }
-            }
-          })
-        ),
-        gamification: {
-          xpDelta: 0,
-          xpTotal,
-          ascended: false,
-          rankName: rankInfo(xpTotal).name
-        }
-      };
-    }
-
-    const issuedAt = new Date();
-    const templateId = course.templateLinks[0]?.templateId ?? null;
-
-    try {
-      // Emisión atómica vía el núcleo compartido (mismo camino que la emisión
-      // admin): certificado + notificación + XP en una sola transacción.
-      const { certificate, xpDelta, xpTotal } = await getPrisma().$transaction((tx) =>
-        issueCertificateWithinTx(tx, {
-          userId: auth.userId,
-          courseId: course.id,
-          courseTitle: course.title,
-          templateId,
-          issuedAt
-        })
-      );
-
-      const ascension = detectAscension(xpTotal - xpDelta, xpTotal);
-      return reply.code(201).send({
-        certificate: serializeCertificate(certificate),
-        gamification: {
-          xpDelta,
-          xpTotal,
-          ascended: ascension.ascended,
-          rankName: ascension.rankName
-        }
-      });
-    } catch (error) {
-      // Emisión concurrente: otro request ya creó el diploma y chocamos con el
-      // @@unique. No es un 500: devolvemos el existente. El ganador ya otorgó el XP
-      // dentro de su propia transacción atómica, así que aquí xpDelta = 0.
-      if (isUniqueViolation(error)) {
-        const certificate = await getPrisma().certificate.findUniqueOrThrow({
-          where: { userId_courseId: { userId: auth.userId, courseId: course.id } },
-          include: certInclude
-        });
-        const xpTotal = await totalXp(getPrisma(), auth.userId);
-        return {
-          certificate: serializeCertificate(certificate),
-          gamification: {
-            xpDelta: 0,
-            xpTotal,
-            ascended: false,
-            rankName: rankInfo(xpTotal).name
-          }
-        };
+      if (count > 0) {
+        await certificateRevoked(tx, { userId, courseTitle: course.title, reason, certificate: { id, folio }, now });
       }
-      throw error;
+      return count > 0;
+    });
+    if (revoked) {
+      await log(request, auth, "CERTIFICATE_REVOKED", `Revocó ${certificateLabel(row!)}. Motivo: ${sentence(reason)}`, [row!]);
     }
+    return toRow(await freshCertificate(id));
   });
 
-  // Candidatos a emisión admin: inscripciones COMPLETED cuyo colaborador aún no
-  // tiene diploma vigente del curso (un revocado NO bloquea: es reemisión).
-  server.get("/admin/certificates/candidates", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
+  // -------------------------------------------------------------------------
+  // El papel
+  // -------------------------------------------------------------------------
+
+  server.post("/certificates/track", async (request): Promise<{ updated: number }> => {
+    const auth = await authorize(request, "CERTIFICATES_ISSUE");
+    const { ids, step, undo, note = null } = parse(trackInput, request.body);
+    const rows = await managedCertificates(auth, ids);
+    assertNoneRevoked(rows);
+
+    const changed = await transaction((tx) =>
+      undo ? undoStep(tx, ids, step) : markStep(tx, ids, step, { userId: auth.userId, note, now: new Date() })
+    );
+    if (changed.length > 0) {
+      const about = rows.filter((row) => changed.includes(row.id));
+      await log(request, auth, "CERTIFICATE_TRACKED", trackSummary(about, step, undo, note), about);
     }
-    if (!isAdmin(auth)) {
-      return reply.code(403).send({ error: "Admin role required" });
-    }
-
-    const [completed, issued] = await Promise.all([
-      getPrisma().enrollment.findMany({
-        where: { status: "COMPLETED" },
-        include: {
-          user: { select: { id: true, displayName: true, email: true } },
-          course: { select: { id: true, title: true } }
-        },
-        orderBy: [{ course: { title: "asc" } }, { user: { displayName: "asc" } }]
-      }),
-      getPrisma().certificate.findMany({
-        where: { status: "ISSUED" },
-        select: { userId: true, courseId: true }
-      })
-    ]);
-
-    const candidates = certificateCandidates(completed, issued).map((enrollment) => ({
-      userId: enrollment.user.id,
-      displayName: enrollment.user.displayName,
-      email: enrollment.user.email,
-      courseId: enrollment.course.id,
-      courseTitle: enrollment.course.title
-    }));
-
-    return { candidates };
+    return { updated: changed.length };
   });
 
-  // Emisión admin: emite el diploma a nombre de un colaborador con inscripción
-  // COMPLETED y sin diploma vigente. Reutiliza el MISMO núcleo atómico que el
-  // autoservicio (folio, notificación, XP idempotente). Si el diploma previo fue
-  // revocado, la emisión reutiliza esa fila con folio y código nuevos.
-  server.post("/admin/certificates", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-    if (!isAdmin(auth)) {
-      return reply.code(403).send({ error: "Admin role required" });
-    }
-
-    const parsed = adminIssueSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const course = await getPrisma().course.findUnique({
-      where: { id: parsed.data.courseId },
-      include: {
-        enrollments: { where: { userId: parsed.data.userId }, take: 1 },
-        certificates: { where: { userId: parsed.data.userId }, take: 1 },
-        templateLinks: { include: { template: true }, take: 1 }
-      }
-    });
-    if (!course) {
-      return reply.code(404).send({ error: "No se encontró el curso" });
-    }
-    const student = await getPrisma().user.findUnique({
-      where: { id: parsed.data.userId },
-      select: { id: true, displayName: true }
-    });
-    if (!student) {
-      return reply.code(404).send({ error: "No se encontró al colaborador" });
-    }
-
-    const existing = course.certificates[0] ?? null;
-    const decision = adminIssueDecision({
-      enrollmentStatus: course.enrollments[0]?.status ?? null,
-      existingStatus: existing?.status ?? null
-    });
-    if (decision.kind === "blocked") {
-      return reply.code(409).send({
-        error:
-          decision.reason === "not_completed"
-            ? "El colaborador todavía no completa este curso, así que no se puede emitir el diploma."
-            : "El colaborador ya tiene un diploma vigente de este curso."
-      });
-    }
-
-    const issuedAt = new Date();
-    let issued: IssuedCertificateResult;
-    try {
-      issued = await getPrisma().$transaction((tx) =>
-        issueCertificateWithinTx(tx, {
-          userId: student.id,
-          courseId: course.id,
-          courseTitle: course.title,
-          templateId: course.templateLinks[0]?.templateId ?? null,
-          issuedAt,
-          reissueCertificateId: decision.kind === "reissue" ? existing!.id : null
-        })
-      );
-    } catch (error) {
-      // Carreras: admin vs autoservicio del alumno (P2002 del @@unique) o dos
-      // admins reemitiendo a la vez (la fila dejó de estar revocada). En ambos
-      // casos el diploma vigente ya existe: 409 claro, nunca un 500.
-      if (isUniqueViolation(error) || error instanceof CertificateReissueConflictError) {
-        return reply.code(409).send({ error: "El colaborador ya tiene un diploma vigente de este curso." });
-      }
-      throw error;
-    }
-    const { certificate, xpDelta } = issued;
-
-    // targetId = colaborador: así el evento aparece en la "Auditoría reciente"
-    // de su expediente (el dossier filtra por targetId del usuario). El diploma
-    // concreto viaja en metadata.
-    await logAdminAction({
-      actorId: auth.userId,
-      action: "CERTIFICATE_ISSUED_BY_ADMIN",
-      summary: `Emitió el diploma de ${student.displayName} en ${course.title} (folio ${certificate.folio})`,
-      targetType: "user",
-      targetId: student.id,
-      metadata: {
-        certificateId: certificate.id,
-        courseId: course.id,
-        folio: certificate.folio,
-        reissued: decision.kind === "reissue",
-        xpDelta
-      },
-      logger: request.log
-    });
-
-    return reply.code(201).send({ certificate: serializeCertificate(certificate) });
-  });
-
-  // Revocación admin: conserva la fila (status REVOKED + revokedAt). La
-  // verificación pública responde que fue revocado, el alumno deja de verlo y
-  // el XP histórico del ledger NO se resta (decisión de producto).
-  server.post("/admin/certificates/:certificateId/revoke", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-    if (!isAdmin(auth)) {
-      return reply.code(403).send({ error: "Admin role required" });
-    }
-
-    const parsed = certificateRefSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const certificate = await getPrisma().certificate.findUnique({
-      where: { id: parsed.data.certificateId },
-      include: certInclude
-    });
-    if (!certificate) {
-      return reply.code(404).send({ error: "No se encontró el diploma" });
-    }
-    if (certificate.status === "REVOKED") {
-      return reply.code(409).send({ error: "Este diploma ya está revocado." });
-    }
-
-    const revoked = await getPrisma().certificate.update({
-      where: { id: certificate.id },
-      data: { status: "REVOKED", revokedAt: new Date() },
-      include: certInclude
-    });
-
-    // targetId = colaborador (igual que la emisión admin): el expediente filtra
-    // su auditoría por targetId del usuario.
-    await logAdminAction({
-      actorId: auth.userId,
-      action: "CERTIFICATE_REVOKED",
-      summary: `Revocó el diploma de ${revoked.user.displayName} en ${revoked.course.title} (folio ${revoked.folio})`,
-      targetType: "user",
-      targetId: revoked.user.id,
-      metadata: { certificateId: revoked.id, courseId: revoked.course.id, folio: revoked.folio },
-      logger: request.log
-    });
-
-    return { certificate: serializeCertificate(revoked) };
-  });
-
-  server.get("/certificates/:certificateId/html", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-
-    const parsed = certificateRefSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const certificate = await getPrisma().certificate.findUnique({
-      where: { id: parsed.data.certificateId },
-      include: {
-        user: true,
-        course: true,
-        template: true
-      }
-    });
-
-    if (!certificate) {
-      return reply.code(404).send({ error: "No se encontró el diploma" });
-    }
-
-    if (!canReadCertificate(auth, certificate.userId, certificate.course.teacherId)) {
-      return reply.code(403).send({ error: "No tienes acceso a este diploma" });
-    }
-
-    // Un diploma revocado ya no se entrega como documento (410). El admin
-    // conserva la vista para inspección.
-    if (certificate.status === "REVOKED" && !isAdmin(auth)) {
-      return reply.code(410).send({ error: "Este diploma fue revocado y ya no es válido." });
-    }
-
-    // Si el diploma se emitió con una plantilla vinculada, se renderiza desde su
-    // diseño; si no, el camino por defecto queda intacto.
-    const templateBody = resolveCertificateTemplateBody(certificate.template?.body ?? null);
-    return reply
-      .header("content-type", "text/html; charset=utf-8")
-      .send(renderCertificateHtml(buildCertificateView(certificate, config), templateBody));
-  });
-
-  server.get("/certificates/:certificateId/pdf", async (request, reply) => {
-    const auth = await requireAuth(server, request, reply);
-    if (!auth) {
-      return;
-    }
-
-    const parsed = certificateRefSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const certificate = await getPrisma().certificate.findUnique({
-      where: { id: parsed.data.certificateId },
-      include: { user: true, course: true, template: true }
-    });
-
-    if (!certificate) {
-      return reply.code(404).send({ error: "No se encontró el diploma" });
-    }
-
-    if (!canReadCertificate(auth, certificate.userId, certificate.course.teacherId)) {
-      return reply.code(403).send({ error: "No tienes acceso a este diploma" });
-    }
-
-    if (certificate.status === "REVOKED" && !isAdmin(auth)) {
-      return reply.code(410).send({ error: "Este diploma fue revocado y ya no es válido." });
-    }
-
-    const templateBody = resolveCertificateTemplateBody(certificate.template?.body ?? null);
-    const pdf = await renderCertificatePdf(buildCertificateView(certificate, config), {
-      backgroundPath: config.certificateBackgroundPath,
-      template: templateBody ?? undefined
-    });
-
-    return reply
-      .header("content-type", "application/pdf")
-      .header("content-disposition", `attachment; filename="diploma-${certificate.folio}.pdf"`)
-      .send(Buffer.from(pdf));
-  });
-
-  server.get("/certificates/verify/:verificationCode", async (request, reply) => {
-    const parsed = verificationSchema.safeParse(request.params);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: parsed.error.flatten() });
-    }
-
-    const certificate = await getPrisma().certificate.findUnique({
-      where: { verificationCode: parsed.data.verificationCode },
-      include: {
-        user: { select: { displayName: true } },
-        course: { select: { title: true } }
-      }
-    });
-
-    const outcome = certificateVerifyOutcome(certificate);
-    if (!certificate || outcome === "not_found") {
-      return reply.code(404).send({ valid: false });
-    }
-    if (outcome === "revoked") {
-      // Se informa la revocación sin exponer datos del diploma ni del titular.
-      return reply.code(410).send({ valid: false, revoked: true, error: "Este diploma fue revocado y ya no es válido." });
-    }
-
-    return {
-      valid: true,
-      certificate: {
-        folio: certificate.folio,
-        issuedAt: certificate.issuedAt,
-        studentName: certificate.user.displayName,
-        courseTitle: certificate.course.title
-      }
-    };
-  });
-
-  // Public: serves the diploma background image so the HTML view and PDF do not
-  // depend on the legacy WordPress host. Referenced via CSS/<img>, hence no auth.
-  server.get("/certificates/diploma-background.jpg", async (_request, reply) => {
-    const backgroundPath = config.certificateBackgroundPath ?? DEFAULT_CERTIFICATE_BACKGROUND_PATH;
-
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(backgroundPath);
-    } catch {
-      return reply.code(404).send({ error: "Certificate background not found" });
-    }
-
-    return reply
-      .header("content-type", "image/jpeg")
-      .header("cache-control", "public, max-age=86400")
-      .send(bytes);
+  server.post("/certificates/print", async (request, reply) => {
+    const auth = await authorize(request, "CERTIFICATES_ISSUE");
+    const { ids } = parse(z.object({ ids: z.array(idField).min(1).max(100) }), request.body);
+    const rows = await managedCertificates(auth, ids);
+    assertNoneRevoked(rows);
+    const pdf = await renderCertificates(await Promise.all(rows.map(printableCertificate)), "print");
+    return sendPdf(reply, pdf, `Constancias ${formatShortDate(new Date())}.pdf`, true);
   });
 }
 
-function buildCertificateView(
-  certificate: {
-    id: string;
-    folio: string;
-    verificationCode: string;
-    issuedAt: Date;
-    user: { displayName: string };
-    course: { title: string };
-  },
-  config: AppConfig
-): CertificateView {
-  return {
-    id: certificate.id,
-    folio: certificate.folio,
-    verificationCode: certificate.verificationCode,
-    issuedAt: certificate.issuedAt,
-    studentName: certificate.user.displayName,
-    courseTitle: certificate.course.title,
-    ...(config.certificateBackgroundUrl ? { backgroundUrl: config.certificateBackgroundUrl } : {})
-  };
+const freshCertificate = (id: string): Promise<CertificateData> =>
+  getPrisma().certificate.findUniqueOrThrow({ where: { id }, select: certificateSelect });
+
+async function toRow(certificate: CertificateData): Promise<CertificateRow> {
+  const [row] = await certificateRows([certificate], new Date());
+  return row!;
 }
 
-// Solo el admin ve los diplomas revocados (con su pill de estado en el Ops
-// Center). Para alumnos e instructores un diploma revocado desaparece de las
-// listas: dejó de ser un documento vigente.
-function certificateAccessWhere(auth: AuthContext): Prisma.CertificateWhereInput {
-  if (isAdmin(auth)) {
-    return {};
+/** Título del curso si se puede emitir, o el motivo por el que no. */
+async function assertCanIssue(userId: string, courseId: string, now: Date): Promise<string> {
+  const prisma = getPrisma();
+  const [course, person, enrollment] = await Promise.all([
+    prisma.course.findUnique({ where: { id: courseId }, select: { title: true, certificateEnabled: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { displayName: true } }),
+    prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+      select: { status: true, completedAt: true, accreditedAt: true, accreditedUntil: true }
+    })
+  ]);
+  if (!course) {
+    throw notFound("No encontramos ese curso.");
   }
-
-  if (auth.roles.includes("TEACHER")) {
-    return {
-      status: "ISSUED",
-      OR: [{ userId: auth.userId }, { course: { teacherId: auth.userId } }]
-    };
+  // Vale para todos: ni quien imparte el curso ni un administrador se emiten una sin acreditarlo.
+  if (!enrollment || !(isAccredited(enrollment, now) || enrollment.completedAt)) {
+    throw conflict(`${person.displayName} no tiene acreditado ${course.title}. La constancia sale cuando termine el curso.`, "NOT_ACCREDITED");
   }
-
-  return { userId: auth.userId, status: "ISSUED" };
+  if (!course.certificateEnabled) {
+    throw conflict(`${course.title} no entrega constancia. Enciéndela en los datos del curso y vuelve a intentarlo.`);
+  }
+  return course.title;
 }
 
-function canReadCertificate(auth: AuthContext, userId: string, teacherId: string | null) {
-  return isAdmin(auth) || auth.userId === userId || (auth.roles.includes("TEACHER") && teacherId === auth.userId);
+/** Le dice a su dueño, o a TSC, por qué ya no se descarga y con quién hablarlo. */
+async function revokedError(row: CertificateData) {
+  const { support } = await getSettings();
+  const since = row.revokedAt ? ` el ${formatLongDate(row.revokedAt)}` : "";
+  const reason = row.revokeReason ? ` Motivo: ${sentence(row.revokeReason)}` : "";
+  return gone(`Esta constancia se revocó${since} y ya no se puede descargar.${reason} Si tienes dudas, habla con ${support.name}.`, "REVOKED");
 }
 
-// Prisma unique-constraint violation. Here it can only come from Certificate's
-// @@unique (userId+courseId, or the day-derived folio for the same user+course),
-// meaning "already issued" — never a 500 (idempotent success in self-service,
-// 409 in the admin route). Exported for tests.
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "P2002"
-  );
+function sendPdf(reply: FastifyReply, pdf: Buffer, name: string, download: boolean) {
+  const disposition = attachment(name);
+  return reply
+    .type("application/pdf")
+    .header("content-disposition", download ? disposition : disposition.replace("attachment", "inline"))
+    .send(pdf);
 }
 
-function serializeCertificate(certificate: {
-  id: string;
-  status: string;
-  folio: string;
-  verificationCode: string;
-  pdfStorageKey: string;
-  issuedAt: Date;
-  revokedAt: Date | null;
-  user: { id: string; displayName: string; email: string };
-  course: { id: string; title: string; slug: string; teacherId: string | null };
-}) {
-  return {
-    id: certificate.id,
-    status: certificate.status,
-    folio: certificate.folio,
-    verificationCode: certificate.verificationCode,
-    pdfStorageKey: certificate.pdfStorageKey,
-    issuedAt: certificate.issuedAt,
-    revokedAt: certificate.revokedAt,
-    user: certificate.user,
-    course: {
-      id: certificate.course.id,
-      title: certificate.course.title,
-      slug: certificate.course.slug
-    }
-  };
+/** Queda en la historia de cada persona, sea una constancia o un lote. */
+function log(request: FastifyRequest, auth: AuthContext, action: AuditActionName, summary: string, rows: CertificateData[]) {
+  const userIds = [...new Set(rows.map((row) => row.userId))];
+  return logAdminAction({
+    actorId: auth.userId,
+    action,
+    summary,
+    ...(userIds.length === 1 ? { targetType: "USER", targetId: userIds[0]! } : {}),
+    metadata: { userIds, certificateIds: rows.map((row) => row.id) },
+    logger: request.log
+  });
 }
